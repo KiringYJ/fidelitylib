@@ -27,7 +27,7 @@ both for itself and all its minors.
 * `Matroid.InvariantCardinalRank` : a typeclass capturing the idea that a matroid and all its minors
   have a well-behaved cardinal-valued rank function.
 * `Matroid.cRank M` is the supremum of the cardinalities of the bases of matroid `M`.
-* `Matroid.cRk M X` is the supremum of the cardinalities of the bases of a set `X` in a matroid `M`.
+* `Matroid.cRk M X` is the supremum of the cardinalities of the bases of `X ∩ M.E` in `M`.
 * `invariantCardinalRank_of_finitary` is the instance
   showing that `Finitary` matroids are `InvariantCardinalRank`.
 * `cRk_inter_add_cRk_union_le` states that cardinal rank is submodular.
@@ -79,9 +79,10 @@ variable {κ : Cardinal}
 See `Matroid.eRank` for a better-behaved `ℕ∞`-valued version. -/
 noncomputable def cRank (M : Matroid α) := ⨆ B : {B // M.IsBase B}, #B
 
-/-- The rank (supremum of the cardinalities of bases) of a set `X` in a matroid `M`,
-as a `Cardinal`. See `Matroid.eRk` for a better-behaved `ℕ∞`-valued version. -/
-noncomputable def cRk (M : Matroid α) (X : Set α) := (M ↾ X).cRank
+/-- The supremum of the cardinalities of the bases of `X ∩ M.E`.
+This is defined for every ambient `X`, even when bases need not be equicardinal. -/
+noncomputable def cRk (M : Matroid α) (X : Set α) :=
+  (M ↾ ⟨X ∩ M.E, inter_subset_right⟩).val.cRank
 
 theorem IsBase.cardinalMk_le_cRank (hB : M.IsBase B) : #B ≤ M.cRank :=
   le_ciSup (f := fun B : {B // M.IsBase B} ↦ #B.1) bddAbove_of_small ⟨B, hB⟩
@@ -97,7 +98,7 @@ theorem cRank_eq_iSup_cardinalMk_indep : M.cRank = ⨆ I : {I // M.Indep I}, #I 
       le_ciSup_of_le bddAbove_of_small ⟨B, isBase⟩ (mk_le_mk_of_subset hIB)
 
 theorem IsBasis'.cardinalMk_le_cRk (hIX : M.IsBasis' I X) : #I ≤ M.cRk X :=
-  (isBase_restrict_iff'.2 hIX).cardinalMk_le_cRank
+  hIX.isBase_restrict.cardinalMk_le_cRank
 
 theorem IsBasis.cardinalMk_le_cRk (hIX : M.IsBasis I X) : #I ≤ M.cRk X :=
   hIX.isBasis'.cardinalMk_le_cRk
@@ -106,19 +107,31 @@ theorem cRank_le_iff : M.cRank ≤ κ ↔ ∀ ⦃B⦄, M.IsBase B → #B ≤ κ 
   ⟨fun h _ hB ↦ (hB.cardinalMk_le_cRank.trans h), fun h ↦ ciSup_le fun ⟨_, hB⟩ ↦ h hB⟩
 
 theorem cRk_le_iff : M.cRk X ≤ κ ↔ ∀ ⦃I⦄, M.IsBasis' I X → #I ≤ κ := by
-  simp_rw [cRk, cRank_le_iff, isBase_restrict_iff']
+  simp_rw [cRk, cRank_le_iff, isBase_restrict_inter_ground_iff]
 
 theorem Indep.cardinalMk_le_cRk_of_subset (hI : M.Indep I) (hIX : I ⊆ X) : #I ≤ M.cRk X :=
   let ⟨_, hJ, hIJ⟩ := hI.subset_isBasis'_of_subset hIX
   (mk_le_mk_of_subset hIJ).trans hJ.cardinalMk_le_cRk
 
+/-- Cardinal rank is the supremum over independent subsets of the ambient input,
+without any equicardinality assumption on bases. -/
+theorem cRk_eq_iSup_cardinalMk_indep :
+    M.cRk X = ⨆ I : {I // M.Indep I ∧ I ⊆ X}, #I := by
+  refine le_antisymm (cRk_le_iff.mpr fun I hI ↦ ?_) ?_
+  · exact le_ciSup_of_le bddAbove_of_small ⟨I, hI.indep, hI.subset⟩ le_rfl
+  exact ciSup_le' fun I ↦ I.2.1.cardinalMk_le_cRk_of_subset I.2.2
+
 theorem cRk_le_cardinalMk (M : Matroid α) (X : Set α) : M.cRk X ≤ #X :=
-  ciSup_le fun ⟨_, hI⟩ ↦ mk_le_mk_of_subset hI.subset_ground
+  cRk_le_iff.mpr fun _ hI ↦ mk_le_mk_of_subset hI.subset
+
+@[simp] theorem cRank_restrict (M : Matroid α) (R : Set.Iic M.E) :
+    (M ↾ R).val.cRank = M.cRk R.val := by
+  have h : (⟨R.val ∩ M.E, inter_subset_right⟩ : Set.Iic M.E) = R :=
+    Subtype.ext (inter_eq_self_of_subset_left R.property)
+  rw [cRk, h]
 
 @[simp] theorem cRk_ground (M : Matroid α) : M.cRk M.E = M.cRank := by
-  rw [cRk, restrict_ground_eq_self]
-
-@[simp] theorem cRank_restrict (M : Matroid α) (X : Set α) : (M ↾ X).cRank = M.cRk X := rfl
+  simpa only [restrict_ground_eq_self] using (M.cRank_restrict ⟨M.E, Subset.rfl⟩).symm
 
 theorem cRk_mono (M : Matroid α) : Monotone M.cRk := by
   simp only [Monotone, cRk_le_iff]
@@ -133,16 +146,26 @@ theorem cRk_le_of_subset (M : Matroid α) (hXY : X ⊆ Y) : M.cRk X ≤ M.cRk Y 
   (M.cRk_le_of_subset inter_subset_left).antisymm <| cRk_le_iff.2
     fun _ h ↦ h.isBasis_inter_ground.cardinalMk_le_cRk
 
-theorem cRk_restrict_subset (M : Matroid α) (hYX : Y ⊆ X) : (M ↾ X).cRk Y = M.cRk Y := by
-  have aux : ∀ ⦃I⦄, M.IsBasis' I Y ↔ (M ↾ X).IsBasis' I Y := by
-    simp_rw [isBasis'_restrict_iff, inter_eq_self_of_subset_left hYX, iff_self_and]
-    exact fun I h ↦ h.subset.trans hYX
-  simp_rw [le_antisymm_iff, cRk_le_iff]
-  exact ⟨fun I hI ↦ (aux.2 hI).cardinalMk_le_cRk, fun I hI ↦ (aux.1 hI).cardinalMk_le_cRk⟩
+@[simp] theorem cRk_restrict (M : Matroid α) (R : Set.Iic M.E) (X : Set α) :
+    (M ↾ R).val.cRk X = M.cRk (X ∩ R.val) := by
+  apply le_antisymm
+  · exact cRk_le_iff.mpr fun _ hI ↦ (isBasis'_restrict_iff.mp hI).cardinalMk_le_cRk
+  exact cRk_le_iff.mpr fun _ hI ↦
+    ((isBasis'_restrict_iff (R := R)).mpr hI).cardinalMk_le_cRk
 
-theorem cRk_restrict (M : Matroid α) (X Y : Set α) : (M ↾ X).cRk Y = M.cRk (X ∩ Y) := by
-  rw [← cRk_inter_ground, restrict_ground_eq, cRk_restrict_subset _ inter_subset_right,
-    inter_comm]
+theorem cRk_restrict_subset (M : Matroid α) {R : Set.Iic M.E} (hXR : X ⊆ R.val) :
+    (M ↾ R).val.cRk X = M.cRk X := by
+  rw [cRk_restrict, inter_eq_self_of_subset_left hXR]
+
+@[simp] theorem cRk_extendByLoops (M : Matroid α) (E : Set.Ici M.E) (X : Set α) :
+    (M.extendByLoops E).cRk X = M.cRk X := by
+  apply le_antisymm
+  · exact cRk_le_iff.mpr fun _ hI ↦ (extendByLoops_isBasis'_iff.mp hI).cardinalMk_le_cRk
+  exact cRk_le_iff.mpr fun _ hI ↦
+    ((extendByLoops_isBasis'_iff (E := E)).mpr hI).cardinalMk_le_cRk
+
+@[simp] theorem cRank_extendByLoops (M : Matroid α) (E : Set.Ici M.E) :
+    (M.extendByLoops E).cRank = M.cRank := rfl
 
 theorem Indep.cRk_eq_cardinalMk (hI : M.Indep I) : #I = M.cRk I :=
   (M.cRk_le_cardinalMk I).antisymm' (hI.isBasis_self.cardinalMk_le_cRk)
@@ -151,7 +174,7 @@ theorem Indep.cRk_eq_cardinalMk (hI : M.Indep I) : #I = M.cRk I :=
     (hX : X ⊆ M.E := by aesop_mat) : lift.{u, v} ((M.map f hf).cRk (f '' X)) = lift (M.cRk X) := by
   nth_rw 1 [cRk, cRank, le_antisymm_iff, lift_iSup bddAbove_of_small, cRk, cRank, cRk, cRank]
   nth_rw 2 [lift_iSup bddAbove_of_small]
-  simp only [ciSup_le_iff bddAbove_of_small, Subtype.forall, isBase_restrict_iff',
+  simp only [ciSup_le_iff bddAbove_of_small, Subtype.forall, isBase_restrict_inter_ground_iff,
     isBasis'_iff_isBasis hX, isBasis'_iff_isBasis (show f '' X ⊆ (M.map f hf).E from image_mono hX)]
   refine ⟨fun I hI ↦ ?_, fun I hI ↦ ?_⟩
   · obtain ⟨I, X', hIX, rfl, hXX'⟩ := map_isBasis_iff'.1 hI
@@ -174,7 +197,7 @@ theorem cRk_map_eq {β : Type u} {f : α → β} {X : Set β} (M : Matroid α) (
     lift.{v, u} ((M.comap f).cRk X) = lift (M.cRk (f '' X)) := by
   nth_rw 1 [cRk, cRank, le_antisymm_iff, lift_iSup bddAbove_of_small, cRk, cRank, cRk, cRank]
   nth_rw 2 [lift_iSup bddAbove_of_small]
-  simp only [ciSup_le_iff bddAbove_of_small, Subtype.forall, isBase_restrict_iff',
+  simp only [ciSup_le_iff bddAbove_of_small, Subtype.forall, isBase_restrict_inter_ground_iff,
     comap_isBasis'_iff, and_imp]
   refine ⟨fun I hI hfI hIX ↦ ?_, fun I hIX ↦ ?_⟩
   · rw [← mk_image_eq_of_injOn_lift _ _ hfI, lift_le]
@@ -256,13 +279,20 @@ theorem IsBase.cardinalMk_eq_cRank (hB : M.IsBase B) : #B = M.cRank := by
   simp [cRank, hrw]
 
 /-- Restrictions of matroids with cardinal rank functions have cardinal rank functions. -/
-instance invariantCardinalRank_restrict : InvariantCardinalRank (M ↾ X) := by
+instance invariantCardinalRank_restrict (R : Set.Iic M.E) :
+    InvariantCardinalRank (M ↾ R).val := by
   refine ⟨fun I J Y hI hJ ↦ ?_⟩
-  rw [isBasis_restrict_iff'] at hI hJ
+  rw [isBasis_restrict_iff] at hI hJ
   exact hI.1.cardinalMk_sdiff_comm hJ.1
 
-theorem IsBasis'.cardinalMk_eq_cRk (hIX : M.IsBasis' I X) : #I = M.cRk X := by
-  rw [cRk, (isBase_restrict_iff'.2 hIX).cardinalMk_eq_cRank]
+instance invariantCardinalRank_extendByLoops (E : Set.Ici M.E) :
+    InvariantCardinalRank (M.extendByLoops E) := by
+  refine ⟨fun I J Y hI hJ ↦ ?_⟩
+  exact (extendByLoops_isBasis'_iff.mp hI.isBasis').cardinalMk_sdiff_comm
+    (extendByLoops_isBasis'_iff.mp hJ.isBasis')
+
+theorem IsBasis'.cardinalMk_eq_cRk (hIX : M.IsBasis' I X) : #I = M.cRk X :=
+  hIX.isBase_restrict.cardinalMk_eq_cRank
 
 theorem IsBasis.cardinalMk_eq_cRk (hIX : M.IsBasis I X) : #I = M.cRk X :=
   hIX.isBasis'.cardinalMk_eq_cRk
@@ -313,8 +343,10 @@ section Instances
 instance invariantCardinalRank_of_finitary [Finitary M] : InvariantCardinalRank M := by
   suffices aux : ∀ ⦃B B'⦄ ⦃N : Matroid α⦄, Finitary N → N.IsBase B → N.IsBase B' →
       #(B \ B' : Set α) ≤ #(B' \ B : Set α) from
-    ⟨fun I J X hI hJ ↦ (aux (restrict_finitary X) hI.isBase_restrict hJ.isBase_restrict).antisymm
-      (aux (restrict_finitary X) hJ.isBase_restrict hI.isBase_restrict)⟩
+    ⟨fun I J X hI hJ ↦
+      have hfin := restrict_finitary (M := M) ⟨X, hI.subset_ground⟩
+      (aux hfin hI.isBase_restrict hJ.isBase_restrict).antisymm
+        (aux hfin hJ.isBase_restrict hI.isBase_restrict)⟩
   intro B B' N hfin hB hB'
   by_cases h : (B' \ B).Finite
   · rw [← cast_ncard h, ← cast_ncard, hB.ncard_sdiff_comm hB']
@@ -384,7 +416,7 @@ theorem rankInfinite_iff_aleph0_le_cRank : M.RankInfinite ↔ ℵ₀ ≤ M.cRank
   rw [← not_lt, ← rankFinite_iff_cRank_lt_aleph0, not_rankFinite_iff]
 
 theorem isRkFinite_iff_cRk_lt_aleph0 : M.IsRkFinite X ↔ M.cRk X < ℵ₀ := by
-  rw [IsRkFinite, rankFinite_iff_cRank_lt_aleph0, cRank_restrict]
+  rw [IsRkFinite, rankFinite_iff_cRank_lt_aleph0, cRk]
 
 theorem Indep.isBase_of_cRank_le [M.RankFinite] (ind : M.Indep I) (le : M.cRank ≤ #I) :
     M.IsBase I :=

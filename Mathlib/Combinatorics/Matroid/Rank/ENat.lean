@@ -37,7 +37,7 @@ which is why mathlib defines matroids using bases/independence. )
 ## Main Declarations
 
 * `Matroid.eRank M` is the `ℕ∞`-valued cardinality of each base of `M`.
-* `Matroid.eRk M X` is the `ℕ∞`-valued cardinality of each `M`-basis of `X`.
+* `Matroid.eRk M X` is the `ℕ∞`-valued cardinality of each `M`-basis of `X ∩ M.E`.
 * `Matroid.eRk_inter_add_eRk_union_le` : the function `M.eRk` is submodular.
 * `Matroid.dual_eRk_add_eRank` : a subtraction-free formula for the dual rank of a set.
 
@@ -73,19 +73,23 @@ section Basic
 (See `Matroid.cRank` for a worse-behaved cardinal-valued version) -/
 noncomputable def eRank (M : Matroid α) : ℕ∞ := ⨆ B : {B // M.IsBase B}, B.1.encard
 
-/-- The rank `Matroid.eRk M X` of a set `X` is the `ℕ∞`-valued cardinality of each basis of `X`.
-(See `Matroid.cRk` for a worse-behaved cardinal-valued version) -/
-noncomputable def eRk (M : Matroid α) (X : Set α) : ℕ∞ := (M ↾ X).eRank
+/-- The rank of an ambient set `X` counts the elements of a basis of `X ∩ M.E`.
+Every independent subset of `X` lies in this intersection. -/
+noncomputable def eRk (M : Matroid α) (X : Set α) : ℕ∞ :=
+  (M ↾ ⟨X ∩ M.E, inter_subset_right⟩).val.eRank
+
+@[simp]
+lemma eRank_restrict (M : Matroid α) (R : Set.Iic M.E) : (M ↾ R).val.eRank = M.eRk R.val := by
+  have h : (⟨R.val ∩ M.E, inter_subset_right⟩ : Set.Iic M.E) = R :=
+    Subtype.ext (inter_eq_self_of_subset_left R.property)
+  rw [eRk, h]
 
 lemma eRank_def (M : Matroid α) : M.eRank = M.eRk M.E := by
-  rw [eRk, restrict_ground_eq_self]
+  simpa only [restrict_ground_eq_self] using M.eRank_restrict ⟨M.E, Subset.rfl⟩
 
 @[simp]
 lemma eRk_ground (M : Matroid α) : M.eRk M.E = M.eRank :=
   M.eRank_def.symm
-
-@[simp]
-lemma eRank_restrict (M : Matroid α) (X : Set α) : (M ↾ X).eRank = M.eRk X := rfl
 
 lemma IsBase.encard_eq_eRank (hB : M.IsBase B) : B.encard = M.eRank := by
   simp [eRank, show ∀ B' : {B // M.IsBase B}, B'.1.encard = B.encard from
@@ -182,16 +186,27 @@ lemma eRk_insert_closure_eq (M : Matroid α) (e : α) (X : Set α) :
     M.eRk (insert e (M.closure X)) = M.eRk (insert e X) := by
   rw [← union_singleton, eRk_union_closure_left_eq, union_singleton]
 
-/-- A version of `Matroid.restrict_eRk_eq` with no `X ⊆ R` hypothesis and thus a less simple RHS. -/
+/-- In a restriction, the independent subsets of `X` are exactly the independent subsets
+of `X ∩ R.val` in the original matroid. -/
 @[simp]
-lemma restrict_eRk_eq' (M : Matroid α) (R X : Set α) : (M ↾ R).eRk X = M.eRk (X ∩ R) := by
-  obtain ⟨I, hI⟩ := (M ↾ R).exists_isBasis' X
-  rw [hI.eRk_eq_encard]
-  rw [isBasis'_iff_isBasis_inter_ground, isBasis_restrict_iff', restrict_ground_eq] at hI
-  rw [← eRk_inter_ground, ← hI.1.eRk_eq_encard]
+lemma restrict_eRk_eq' (M : Matroid α) (R : Set.Iic M.E) (X : Set α) :
+    (M ↾ R).val.eRk X = M.eRk (X ∩ R.val) := by
+  obtain ⟨I, hI⟩ := (M ↾ R).val.exists_isBasis' X
+  exact hI.eRk_eq_encard.trans (isBasis'_restrict_iff.mp hI).encard_eq_eRk
 
-lemma restrict_eRk_eq (M : Matroid α) {R : Set α} (h : X ⊆ R) : (M ↾ R).eRk X = M.eRk X := by
+lemma restrict_eRk_eq (M : Matroid α) {R : Set.Iic M.E} (h : X ⊆ R.val) :
+    (M ↾ R).val.eRk X = M.eRk X := by
   rw [restrict_eRk_eq', inter_eq_self_of_subset_left h]
+
+@[simp]
+lemma extendByLoops_eRk_eq (M : Matroid α) (E : Set.Ici M.E) (X : Set α) :
+    (M.extendByLoops E).eRk X = M.eRk X := by
+  obtain ⟨I, hI⟩ := (M.extendByLoops E).exists_isBasis' X
+  exact hI.eRk_eq_encard.trans (extendByLoops_isBasis'_iff.mp hI).encard_eq_eRk
+
+@[simp]
+lemma eRank_extendByLoops (M : Matroid α) (E : Set.Ici M.E) :
+    (M.extendByLoops E).eRank = M.eRank := rfl
 
 lemma IsBasis'.eRk_eq_eRk_union (hIX : M.IsBasis' I X) (Y : Set α) :
     M.eRk (I ∪ Y) = M.eRk (X ∪ Y) := by
@@ -574,8 +589,9 @@ lemma spanning_iff_eRk_le [RankFinite M] (hX : X ⊆ M.E := by aesop_mat) :
     M.Spanning X ↔ M.eRank ≤ M.eRk X := by
   rw [spanning_iff_eRk_le', and_iff_left hX]
 
-lemma Spanning.eRank_restrict (hX : M.Spanning X) : (M ↾ X).eRank = M.eRank := by
-  rw [eRank_def, restrict_ground_eq, restrict_eRk_eq _ rfl.subset, hX.eRk_eq]
+lemma Spanning.eRank_restrict (hX : M.Spanning X) :
+    (M ↾ ⟨X, hX.subset_ground⟩).val.eRank = M.eRank :=
+  (M.eRank_restrict ⟨X, hX.subset_ground⟩).trans hX.eRk_eq
 
 /-! ### Constructions -/
 

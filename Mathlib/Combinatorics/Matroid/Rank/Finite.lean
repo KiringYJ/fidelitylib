@@ -10,15 +10,13 @@ public import Mathlib.Combinatorics.Matroid.Closure
 /-!
 # Finite-rank sets
 
-`Matroid.IsRkFinite M X`  means that every basis of the set `X` in the matroid `M` is finite,
-or equivalently that the restriction of `M` to `X` is `Matroid.RankFinite`.
+`Matroid.IsRkFinite M X` means that every basis of `X ∩ M.E` is finite,
+or equivalently that the restriction of `M` to `X ∩ M.E` is `Matroid.RankFinite`.
 Sets in a matroid with `IsRkFinite` are the largest class of sets for which one can do nontrivial
 integer arithmetic involving the rank function.
 
-## Implementation Details
-
-Unlike most set predicates on matroids, a set `X` with `M.IsRkFinite X` need not satisfy `X ⊆ M.E`,
-so may contain junk elements. This seems to be what makes the definition easiest to use.
+Only the elements of `X` in `M.E` can occur in an independent subset of `X`. This gives an
+ambient predicate on all sets, invariant under intersection with the ground.
 -/
 
 @[expose] public section
@@ -29,17 +27,21 @@ open Set
 
 namespace Matroid
 
-/-- `Matroid.IsRkFinite M X` means that every basis of `X` in `M` is finite. -/
-def IsRkFinite (M : Matroid α) (X : Set α) : Prop := (M ↾ X).RankFinite
+/-- An ambient set has finite rank if its intersection with the ground has a finite basis. -/
+def IsRkFinite (M : Matroid α) (X : Set α) : Prop :=
+  (M ↾ ⟨X ∩ M.E, inter_subset_right⟩).val.RankFinite
 
-lemma IsRkFinite.rankFinite (hX : M.IsRkFinite X) : (M ↾ X).RankFinite :=
+lemma IsRkFinite.rankFinite (hX : M.IsRkFinite X) :
+    (M ↾ ⟨X ∩ M.E, inter_subset_right⟩).val.RankFinite :=
   hX
 
 @[simp] lemma RankFinite.isRkFinite [RankFinite M] (X : Set α) : M.IsRkFinite X :=
-  inferInstanceAs (M ↾ X).RankFinite
+  inferInstanceAs (M ↾ ⟨X ∩ M.E, inter_subset_right⟩).val.RankFinite
 
-lemma IsBasis'.finite_iff_isRkFinite (hI : M.IsBasis' I X) : I.Finite ↔ M.IsRkFinite X :=
-  ⟨fun h ↦ ⟨I, hI, h⟩, fun (_ : (M ↾ X).RankFinite) ↦ hI.isBase_restrict.finite⟩
+lemma IsBasis'.finite_iff_isRkFinite (hI : M.IsBasis' I X) : I.Finite ↔ M.IsRkFinite X := by
+  refine ⟨fun h ↦ ⟨I, hI.isBase_restrict, h⟩, fun h ↦ ?_⟩
+  have := h.rankFinite
+  exact hI.isBase_restrict.finite
 
 alias ⟨_, IsBasis'.finite_of_isRkFinite⟩ := IsBasis'.finite_iff_isRkFinite
 
@@ -49,22 +51,22 @@ lemma IsBasis.finite_iff_isRkFinite (hI : M.IsBasis I X) : I.Finite ↔ M.IsRkFi
 alias ⟨_, IsBasis.finite_of_isRkFinite⟩ := IsBasis.finite_iff_isRkFinite
 
 lemma IsBasis'.isRkFinite_of_finite (hI : M.IsBasis' I X) (hIfin : I.Finite) : M.IsRkFinite X :=
-  ⟨I, hI, hIfin⟩
+  hI.finite_iff_isRkFinite.mp hIfin
 
 lemma IsBasis.isRkFinite_of_finite (hI : M.IsBasis I X) (hIfin : I.Finite) : M.IsRkFinite X :=
-  ⟨I, hI.isBasis', hIfin⟩
+  hI.finite_iff_isRkFinite.mp hIfin
 
 /-- A basis' of an `IsRkFinite` set is finite. -/
 lemma IsRkFinite.finite_of_isBasis' (h : M.IsRkFinite X) (hI : M.IsBasis' I X) : I.Finite :=
-  have := h.rankFinite
-  (isBase_restrict_iff'.2 hI).finite
+  hI.finite_of_isRkFinite h
 
 lemma IsRkFinite.finite_of_isBasis (h : M.IsRkFinite X) (hI : M.IsBasis I X) : I.Finite :=
   h.finite_of_isBasis' hI.isBasis'
 
 /-- An `IsRkFinite` set has a finite basis' -/
 lemma IsRkFinite.exists_finite_isBasis' (h : M.IsRkFinite X) : ∃ I, M.IsBasis' I X ∧ I.Finite :=
-  h.exists_finite_isBase
+  let ⟨I, hI, hf⟩ := h.rankFinite.exists_finite_isBase
+  ⟨I, isBase_restrict_inter_ground_iff.mp hI, hf⟩
 
 /-- An `IsRkFinite` set has a finset basis' -/
 lemma IsRkFinite.exists_finset_isBasis' (h : M.IsRkFinite X) : ∃ (I : Finset α), M.IsBasis' I X :=
@@ -74,6 +76,16 @@ lemma IsRkFinite.exists_finset_isBasis' (h : M.IsRkFinite X) : ∃ (I : Finset �
 /-- A set satisfies `IsRkFinite` iff it has a finite basis' -/
 lemma isRkFinite_iff_exists_isBasis' : M.IsRkFinite X ↔ ∃ I, M.IsBasis' I X ∧ I.Finite :=
   ⟨IsRkFinite.exists_finite_isBasis', fun ⟨_, hIX, hI⟩ ↦ hIX.isRkFinite_of_finite hI⟩
+
+@[simp]
+lemma isRkFinite_restrict_iff {R : Set.Iic M.E} :
+    (M ↾ R).val.IsRkFinite X ↔ M.IsRkFinite (X ∩ R.val) := by
+  simp_rw [isRkFinite_iff_exists_isBasis', isBasis'_restrict_iff]
+
+@[simp]
+lemma isRkFinite_extendByLoops_iff {E : Set.Ici M.E} :
+    (M.extendByLoops E).IsRkFinite X ↔ M.IsRkFinite X := by
+  simp_rw [isRkFinite_iff_exists_isBasis', extendByLoops_isBasis'_iff]
 
 lemma IsRkFinite.subset (h : M.IsRkFinite X) (hXY : Y ⊆ X) : M.IsRkFinite Y := by
   obtain ⟨I, hI⟩ := M.exists_isBasis' Y
@@ -123,10 +135,19 @@ lemma IsRkFinite.finite_of_indep_subset (hX : M.IsRkFinite X) (hI : M.Indep I) (
 
 @[simp]
 lemma isRkFinite_ground_iff_rankFinite : M.IsRkFinite M.E ↔ M.RankFinite := by
-  rw [IsRkFinite, restrict_ground_eq_self]
+  have h : (⟨M.E ∩ M.E, inter_subset_right⟩ : Set.Iic M.E) = ⟨M.E, Subset.rfl⟩ :=
+    Subtype.ext (inter_self M.E)
+  rw [IsRkFinite, h, restrict_ground_eq_self]
 
 lemma isRkFinite_ground (M : Matroid α) [RankFinite M] : M.IsRkFinite M.E := by
   rwa [isRkFinite_ground_iff_rankFinite]
+
+/-- Finite rank tests exactly the independent subsets of the ambient input. -/
+lemma isRkFinite_iff_forall_indep :
+    M.IsRkFinite X ↔ ∀ ⦃I⦄, I ⊆ X → M.Indep I → I.Finite := by
+  obtain ⟨I, hI⟩ := M.exists_isBasis' X
+  exact ⟨fun h _ hJX hJ ↦ h.finite_of_indep_subset hJ hJX,
+    fun h ↦ hI.isRkFinite_of_finite (h hI.subset hI.indep)⟩
 
 lemma Indep.finite_of_subset_isRkFinite (hI : M.Indep I) (hIX : I ⊆ X) (hX : M.IsRkFinite X) :
     I.Finite :=

@@ -50,7 +50,7 @@ In matroids arising from graphs, circuits correspond to graphical cycles.
 
 @[expose] public section
 
-variable {α : Type*} {M : Matroid α} {C C' I X Y R : Set α} {e f x : α}
+variable {α : Type*} {M : Matroid α} {C C' I X Y : Set α} {e f x : α}
 
 open Set
 
@@ -189,16 +189,17 @@ lemma IsCircuit.isBasis_iff_insert_eq (hC : M.IsCircuit C) :
 
 /-! ### Restriction -/
 
-lemma IsCircuit.isCircuit_restrict_of_subset (hC : M.IsCircuit C) (hCR : C ⊆ R) :
-    (M ↾ R).IsCircuit C := by
+lemma IsCircuit.isCircuit_restrict_of_subset {R : Set.Iic M.E} (hC : M.IsCircuit C)
+    (hCR : C ⊆ R.val) : (M ↾ R).val.IsCircuit C := by
   simp_rw [isCircuit_iff, restrict_dep_iff, dep_iff, and_imp] at *
   exact ⟨⟨hC.1.1, hCR⟩, fun I hI _ hIC ↦ hC.2 hI (hIC.trans hC.1.2) hIC⟩
 
-lemma restrict_isCircuit_iff (hR : R ⊆ M.E := by aesop_mat) :
-    (M ↾ R).IsCircuit C ↔ M.IsCircuit C ∧ C ⊆ R := by
+lemma restrict_isCircuit_iff {R : Set.Iic M.E} :
+    (M ↾ R).val.IsCircuit C ↔ M.IsCircuit C ∧ C ⊆ R.val := by
   refine ⟨?_, fun h ↦ h.1.isCircuit_restrict_of_subset h.2⟩
   simp_rw [isCircuit_iff, restrict_dep_iff, and_imp, dep_iff]
-  exact fun hC hCR h ↦ ⟨⟨⟨hC,hCR.trans hR⟩,fun I hI hIC ↦ h hI.1 (hIC.trans hCR) hIC⟩,hCR⟩
+  exact fun hC hCR h ↦ ⟨⟨⟨hC, hCR.trans R.property⟩,
+    fun I hI hIC ↦ h hI.1 (hIC.trans hCR) hIC⟩, hCR⟩
 
 /-! ### Fundamental IsCircuits -/
 
@@ -298,21 +299,21 @@ lemma IsCircuit.eq_fundCircuit_of_subset (hC : M.IsCircuit C) (hI : M.Indep I)
   refine insert_subset heC <| (sInter_subset_of_mem (t := C \ {e}) ?_).trans sdiff_subset
   exact ⟨hCeI, heCcl⟩
 
-lemma FundCircuitExists.restrict {R : Set α} (h : M.FundCircuitExists e I) (hIR : I ⊆ R)
-    (heR : e ∈ R) : (M ↾ R).FundCircuitExists e I := by
-  refine ⟨(restrict_indep_iff).2 ⟨h.indep, hIR⟩, ?_, h.notMem⟩
-  rw [restrict_closure_eq', inter_eq_self_of_subset_left hIR]
-  exact .inl ⟨h.mem_closure, heR⟩
+lemma FundCircuitExists.restrict {R : Set.Iic M.E} (h : M.FundCircuitExists e I)
+    (hIR : I ⊆ R.val) (heR : e ∈ R.val) : (M ↾ R).val.FundCircuitExists e I := by
+  refine ⟨restrict_indep_iff.2 ⟨h.indep, hIR⟩, ?_, h.notMem⟩
+  rw [restrict_closure_eq M (R := R) hIR]
+  exact ⟨h.mem_closure, heR⟩
 
-lemma fundCircuit_restrict {R : Set α} (h : M.FundCircuitExists e I) (hIR : I ⊆ R)
-    (heR : e ∈ R) (hR : R ⊆ M.E) :
-    (M ↾ R).fundCircuit e I (h.restrict hIR heR) = M.fundCircuit e I h := by
+lemma fundCircuit_restrict {R : Set.Iic M.E} (h : M.FundCircuitExists e I)
+    (hIR : I ⊆ R.val) (heR : e ∈ R.val) :
+    (M ↾ R).val.fundCircuit e I (h.restrict hIR heR) = M.fundCircuit e I h := by
   simp_rw [fundCircuit_eq_sInter]
   congr 2
   ext J
   simp only [mem_ofPred_eq, and_congr_right_iff]
   intro hJI
-  rw [restrict_closure_eq _ (hJI.trans hIR) hR]
+  rw [restrict_closure_eq M (R := R) (hJI.trans hIR)]
   simp [heR]
 
 /-! ### Dependence -/

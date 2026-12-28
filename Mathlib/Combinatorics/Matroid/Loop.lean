@@ -197,24 +197,30 @@ lemma closure_loops_union_eq (M : Matroid α) (X : Set α) :
 
 @[deprecated (since := "2026-06-03")] alias closure_diff_loops_eq := closure_sdiff_loops_eq
 
-/-- A version of `restrict_loops_eq` without the hypothesis that `R ⊆ M.E` -/
-lemma restrict_loops_eq' (M : Matroid α) (R : Set α) :
-    (M ↾ R).loops = (M.loops ∩ R) ∪ (R \ M.E) := by
+@[simp]
+lemma restrict_loops_eq (M : Matroid α) (R : Set.Iic M.E) :
+    (M ↾ R).val.loops = M.loops ∩ R.val := by
   rw [← closure_empty, ← closure_empty, restrict_closure_eq', empty_inter]
 
-lemma restrict_loops_eq {R : Set α} (hR : R ⊆ M.E) : (M ↾ R).loops = M.loops ∩ R := by
-  rw [restrict_loops_eq', sdiff_eq_empty.2 hR, union_empty]
+@[simp]
+lemma restrict_isLoop_iff {R : Set.Iic M.E} :
+    (M ↾ R).val.IsLoop e ↔ e ∈ R.val ∧ M.IsLoop e := by
+  rw [isLoop_iff, restrict_loops_eq, mem_inter_iff, and_comm, isLoop_iff]
+
+/-- Loop extension keeps the old loops and adds exactly the new ground elements. -/
+@[simp]
+lemma extendByLoops_loops_eq (M : Matroid α) (E : Set.Ici M.E) :
+    (M.extendByLoops E).loops = M.loops ∪ (E.val \ M.E) := by
+  rw [← closure_empty, ← closure_empty, extendByLoops_closure_eq]
 
 @[simp]
-lemma restrict_isLoop_iff {R : Set α} : (M ↾ R).IsLoop e ↔ e ∈ R ∧ (M.IsLoop e ∨ e ∉ M.E) := by
-  simp only [isLoop_iff, restrict_closure_eq', empty_inter, mem_union, mem_inter_iff, mem_sdiff,
-    ← closure_empty]
-  tauto
+lemma extendByLoops_isLoop_iff {E : Set.Ici M.E} :
+    (M.extendByLoops E).IsLoop e ↔ M.IsLoop e ∨ e ∈ E.val \ M.E := by
+  rw [isLoop_iff, extendByLoops_loops_eq, mem_union, isLoop_iff]
 
 lemma IsRestriction.isLoop_iff (hNM : N ≤r M) : N.IsLoop e ↔ e ∈ N.E ∧ M.IsLoop e := by
-  obtain ⟨R, hR, rfl⟩ := hNM
-  simp only [restrict_isLoop_iff, restrict_ground_eq, and_congr_right_iff, or_iff_left_iff_imp]
-  exact fun heR heE ↦ (heE (hR heR)).elim
+  obtain ⟨R, rfl⟩ := hNM.exists_eq_restrict
+  exact restrict_isLoop_iff
 
 lemma IsLoop.of_isRestriction (he : N.IsLoop e) (hNM : N ≤r M) : M.IsLoop e :=
   ((hNM.isLoop_iff).1 he).2
@@ -251,9 +257,10 @@ lemma eq_loopyOn_iff_loops {E : Set α} : M = loopyOn E ↔ M.loops = E ∧ M.E 
   mp h := by rw [h, loops]; simp
   mpr | ⟨h, h'⟩ => by rw [← h', ← closure_empty_eq_ground_iff, ← loops, h, h']
 
-lemma restrict_subset_loops_eq (hX : X ⊆ M.loops) : M ↾ X = loopyOn X := by
-  rw [eq_loopyOn_iff_loops, restrict_loops_eq', inter_eq_self_of_subset_right hX,
-    union_eq_self_of_subset_right sdiff_subset, and_iff_left M.restrict_ground_eq]
+lemma restrict_subset_loops_eq (hX : X ⊆ M.loops) :
+    (M ↾ ⟨X, hX.trans M.loops_subset_ground⟩).val = loopyOn X := by
+  rw [eq_loopyOn_iff_loops, restrict_loops_eq, inter_eq_self_of_subset_right hX]
+  exact ⟨rfl, rfl⟩
 
 @[simp]
 lemma freeOn_not_isLoop (E : Set α) (e : α) : ¬ (freeOn E).IsLoop e := by
@@ -416,17 +423,24 @@ lemma IsNonloop.rankPos (h : M.IsNonloop e) : M.RankPos :=
   h.indep.rankPos_of_nonempty (singleton_nonempty e)
 
 @[simp]
-lemma restrict_isNonloop_iff {R : Set α} : (M ↾ R).IsNonloop e ↔ M.IsNonloop e ∧ e ∈ R := by
+lemma restrict_isNonloop_iff {R : Set.Iic M.E} :
+    (M ↾ R).val.IsNonloop e ↔ M.IsNonloop e ∧ e ∈ R.val := by
   rw [← indep_singleton, restrict_indep_iff, singleton_subset_iff, indep_singleton]
 
-lemma IsNonloop.of_restrict {R : Set α} (h : (M ↾ R).IsNonloop e) : M.IsNonloop e :=
+@[simp]
+lemma extendByLoops_isNonloop_iff {E : Set.Ici M.E} :
+    (M.extendByLoops E).IsNonloop e ↔ M.IsNonloop e := by
+  rw [← indep_singleton, extendByLoops_indep_iff, indep_singleton]
+
+lemma IsNonloop.of_restrict {R : Set.Iic M.E} (h : (M ↾ R).val.IsNonloop e) : M.IsNonloop e :=
   (restrict_isNonloop_iff.1 h).1
 
 lemma IsNonloop.of_isRestriction (h : N.IsNonloop e) (hNM : N ≤r M) : M.IsNonloop e := by
-  obtain ⟨R, -, rfl⟩ := hNM; exact h.of_restrict
+  obtain ⟨R, rfl⟩ := hNM.exists_eq_restrict
+  exact h.of_restrict
 
-lemma isNonloop_iff_restrict_of_mem {R : Set α} (he : e ∈ R) :
-    M.IsNonloop e ↔ (M ↾ R).IsNonloop e :=
+lemma isNonloop_iff_restrict_of_mem {R : Set.Iic M.E} (he : e ∈ R.val) :
+    M.IsNonloop e ↔ (M ↾ R).val.IsNonloop e :=
   ⟨fun h ↦ restrict_isNonloop_iff.2 ⟨h, he⟩, fun h ↦ h.of_restrict⟩
 
 @[simp]
@@ -746,13 +760,14 @@ lemma coloops_indep (M : Matroid α) : M.Indep M.coloops := by
   rw [← empty_union M.coloops, union_coloops_indep_iff]
   exact M.empty_indep
 
-lemma restrict_isColoop_iff {R : Set α} (hRE : R ⊆ M.E) :
-    (M ↾ R).IsColoop e ↔ e ∉ M.closure (R \ {e}) ∧ e ∈ R := by
-  wlog heR : e ∈ R
-  · exact iff_of_false (fun h ↦ heR h.mem_ground) fun h ↦ heR h.2
-  rw [isColoop_iff_forall_notMem_isCircuit heR, mem_closure_iff_exists_isCircuit (by simp)]
-  simp only [restrict_isCircuit_iff hRE, insert_sdiff_singleton]
-  aesop
+lemma restrict_isColoop_iff {R : Set.Iic M.E} :
+    (M ↾ R).val.IsColoop e ↔ e ∉ M.closure (R.val \ {e}) ∧ e ∈ R.val := by
+  by_cases heR : e ∈ R.val
+  · rw [isColoop_iff_forall_notMem_isCircuit (M := (M ↾ R).val) heR,
+      mem_closure_iff_exists_isCircuit (by simp)]
+    simp only [restrict_isCircuit_iff, insert_sdiff_singleton]
+    aesop
+  exact iff_of_false (fun h ↦ heR h.mem_ground) fun h ↦ heR h.2
 
 /-- If two matroids agree on loops and coloops, and have the same independent sets after
   loops/coloops are removed, they are equal. -/
@@ -821,8 +836,11 @@ lemma Loopless.ground_eq (M : Matroid α) [Loopless M] : M.E = {e | M.IsNonloop 
   Set.ext fun _ ↦ ⟨fun he ↦ isNonloop_of_loopless he, IsNonloop.mem_ground⟩
 
 lemma IsRestriction.loopless [M.Loopless] (hR : N ≤r M) : N.Loopless := by
-  obtain ⟨R, hR, rfl⟩ := hR
-  rw [loopless_iff, restrict_loops_eq hR, M.loops_eq_empty, empty_inter]
+  obtain ⟨R, rfl⟩ := hR.exists_eq_restrict
+  rw [loopless_iff, restrict_loops_eq, M.loops_eq_empty, empty_inter]
+
+instance restrict_loopless [M.Loopless] (R : Set.Iic M.E) : (M ↾ R).val.Loopless :=
+  (M ↾ R).property.loopless
 
 instance {M : Matroid α} [M.Nonempty] [Loopless M] : RankPos M :=
   M.ground_nonempty.elim fun _ he ↦ (isNonloop_of_loopless he).rankPos
@@ -831,9 +849,11 @@ instance {M : Matroid α} [M.Nonempty] [Loopless M] : RankPos M :=
   simp [loopless_iff_forall_not_isLoop, eq_empty_iff_forall_notMem]
 
 /-- The loopless matroid obtained from `M` by deleting all its loops. -/
-def removeLoops (M : Matroid α) : Matroid α := M ↾ {e | M.IsNonloop e}
+def removeLoops (M : Matroid α) : Matroid α :=
+  (M ↾ ⟨{e | M.IsNonloop e}, fun _ h ↦ IsNonloop.mem_ground h⟩).val
 
-lemma removeLoops_eq_restrict (M : Matroid α) : M.removeLoops = M ↾ {e | M.IsNonloop e} := rfl
+lemma removeLoops_eq_restrict (M : Matroid α) :
+    M.removeLoops = (M ↾ ⟨{e | M.IsNonloop e}, fun _ h ↦ IsNonloop.mem_ground h⟩).val := rfl
 
 lemma removeLoops_ground_eq (M : Matroid α) : M.removeLoops.E = {e | M.IsNonloop e} := rfl
 
@@ -842,7 +862,8 @@ instance removeLoops_loopless (M : Matroid α) : Loopless M.removeLoops := by
 
 @[simp]
 lemma removeLoops_eq_self (M : Matroid α) [Loopless M] : M.removeLoops = M := by
-  rw [removeLoops, ← Loopless.ground_eq, restrict_ground_eq_self]
+  rw [removeLoops, restrict_eq_self_iff]
+  exact (Loopless.ground_eq M).symm
 
 lemma removeLoops_eq_self_iff : M.removeLoops = M ↔ M.Loopless := by
   refine ⟨fun h ↦ ?_, fun h ↦ M.removeLoops_eq_self⟩
@@ -850,12 +871,7 @@ lemma removeLoops_eq_self_iff : M.removeLoops = M ↔ M.Loopless := by
   infer_instance
 
 lemma removeLoops_isRestriction (M : Matroid α) : M.removeLoops ≤r M :=
-  restrict_isRestriction _ _ (fun _ h ↦ IsNonloop.mem_ground h)
-
-lemma eq_restrict_removeLoops (M : Matroid α) : M.removeLoops ↾ M.E = M := by
-  rw [removeLoops, ext_iff_indep]
-  simp only [restrict_ground_eq, restrict_indep_iff, true_and]
-  exact fun I hIE ↦ ⟨ fun hI ↦ hI.1.1, fun hI ↦ ⟨⟨hI,fun e heI ↦ hI.isNonloop_of_mem heI⟩, hIE⟩⟩
+  (M ↾ ⟨{e | M.IsNonloop e}, fun _ h ↦ IsNonloop.mem_ground h⟩).property
 
 @[simp]
 lemma removeLoops_indep_eq : M.removeLoops.Indep = M.Indep := by
@@ -883,18 +899,29 @@ lemma IsNonloop.removeLoops_isNonloop (he : M.IsNonloop e) : M.removeLoops.IsNon
 lemma removeLoops_idem (M : Matroid α) : M.removeLoops.removeLoops = M.removeLoops := by
   simp
 
-lemma removeLoops_restrict_eq_restrict (hX : X ⊆ {e | M.IsNonloop e}) :
-    M.removeLoops ↾ X = M ↾ X := by
-  rwa [removeLoops_eq_restrict, restrict_restrict_eq]
+lemma removeLoops_restrict_eq_restrict (X : Set.Iic M.removeLoops.E) :
+    (M.removeLoops ↾ X).val =
+      (M ↾ ⟨X.val, Set.Subset.trans X.property M.removeLoops_isRestriction.subset⟩).val :=
+  restrict_restrict_eq M ⟨{e | M.IsNonloop e}, fun _ h ↦ IsNonloop.mem_ground h⟩ X
 
-@[simp]
-lemma restrict_univ_removeLoops_eq : (M ↾ univ).removeLoops = M.removeLoops := by
-  rw [removeLoops_eq_restrict, restrict_restrict_eq _ (subset_univ _), removeLoops_eq_restrict]
-  simp
+/-- Restoring the original ground by adding loops recovers the original matroid. -/
+@[simp] lemma removeLoops_extendByLoops (M : Matroid α) :
+    M.removeLoops.extendByLoops ⟨M.E, M.removeLoops_isRestriction.subset⟩ = M := by
+  refine ext_indep ?_ fun I _ ↦ ?_
+  · rfl
+  rw [extendByLoops_indep_iff, removeLoops_indep_eq]
+
+@[simp] lemma extendByLoops_removeLoops (M : Matroid α) (E : Set.Ici M.E) :
+    (M.extendByLoops E).removeLoops = M.removeLoops := by
+  refine ext_indep ?_ fun I _ ↦ ?_
+  · rw [removeLoops_ground_eq, removeLoops_ground_eq]
+    exact Set.ext fun _ ↦ extendByLoops_isNonloop_iff
+  rw [removeLoops_indep_eq, removeLoops_indep_eq, extendByLoops_indep_iff]
 
 lemma IsRestriction.isRestriction_removeLoops (hNM : N ≤r M) [N.Loopless] : N ≤r M.removeLoops := by
-  obtain ⟨R, hR, rfl⟩ := hNM.exists_eq_restrict
-  exact IsRestriction.of_subset M fun e heR ↦ ((M ↾ R).isNonloop_of_loopless heR).of_restrict
+  refine ⟨fun e he ↦ ?_, fun I ↦ ?_⟩
+  · exact (N.isNonloop_of_loopless he).of_isRestriction hNM
+  rw [removeLoops_indep_eq, hNM.indep_iff]
 
 lemma removeLoops_mono_isRestriction (hNM : N ≤r M) : N.removeLoops ≤r M.removeLoops :=
   ((removeLoops_isRestriction _).trans hNM).isRestriction_removeLoops

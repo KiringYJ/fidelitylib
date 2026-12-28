@@ -16,6 +16,10 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Matroid restrictions.** For `R : Set.Iic M.E`, `M ↾ R` carries a proof that its
+  underlying matroid is a restriction of `M`. Use `M.extendByLoops` for a specified
+  larger ground. Rank and deletion still accept ambient sets.
+  See [#297](https://github.com/KiringYJ/fidelitylib/issues/297).
 - **Graph regularity.** `Finpartition.NonuniformCuts` certifies the cuts for both
   orientations of each nonuniform pair together. A `SzemerediRegularity.Refinement`
   carries these cuts and the partitions used throughout the energy increment proof.

@@ -132,13 +132,17 @@ lemma Coindep.coindep_contract_of_disjoint (hX : M.Coindep X) (hXC : Disjoint X 
 
 lemma Indep.contract_isBase_iff (hI : M.Indep I) :
     (M ／ I).IsBase B ↔ M.IsBase (B ∪ I) ∧ Disjoint B I := by
+  have hs : M✶.Spanning (M.E \ I) := by
+    rwa [← dual_ground, ← coindep_iff_compl_spanning, dual_coindep_iff]
+  have hbase {A : Set α} : M✶.IsBasis A (M.E \ I) ↔ M✶.IsBase A ∧ A ⊆ M.E \ I :=
+    (isBase_restrict_iff (M := M✶) (R := ⟨M.E \ I, hs.subset_ground⟩)).symm.trans
+      hs.isBase_restrict_iff
   rw [← dual_delete_dual, dual_isBase_iff', delete_ground, dual_ground, delete_isBase_iff,
     subset_sdiff, ← and_assoc, and_congr_left_iff, ← dual_dual M, dual_isBase_iff', dual_dual,
     dual_dual, union_comm, dual_ground, union_subset_iff, and_iff_right hI.subset_ground,
-    and_congr_left_iff, ← isBase_restrict_iff, sdiff_sdiff, Spanning.isBase_restrict_iff,
+    and_congr_left_iff, sdiff_sdiff, hbase,
     and_iff_left (sdiff_subset_sdiff_right subset_union_left)]
-  · simp
-  rwa [← dual_ground, ← coindep_iff_compl_spanning, dual_coindep_iff]
+  simp
 
 lemma Indep.contract_indep_iff (hI : M.Indep I) :
     (M ／ I).Indep J ↔ Disjoint J I ∧ M.Indep (J ∪ I) := by
@@ -535,29 +539,56 @@ lemma contract_delete_sdiff (M : Matroid α) (C D : Set α) : M ／ C ＼ D = M 
 
 @[deprecated (since := "2026-06-03")] alias contract_delete_diff := contract_delete_sdiff
 
-lemma contract_restrict_eq_restrict_contract (M : Matroid α) (h : Disjoint C R) :
-    (M ／ C) ↾ R = (M ↾ (R ∪ C)) ／ C := by
-  refine ext_indep (by simp [h.sdiff_eq_right]) fun I (hI : I ⊆ R) ↦ ?_
-  obtain ⟨J, hJ⟩ := (M ↾ (R ∪ C)).exists_isBasis' C
-  have hJ' : M.IsBasis' J C := by
-    simpa [inter_eq_self_of_subset_left subset_union_right] using (isBasis'_restrict_iff.1 hJ).1
-  rw [restrict_indep_iff, hJ.contract_indep_iff, hJ'.contract_indep_iff, restrict_indep_iff]
-  have hJC := hJ'.subset
-  tauto_set
+/-- To restrict a contraction to `R`, first restrict the parent to `R.val ∪ (C ∩ M.E)`.
+Contracting `C` in this intermediate restriction leaves exactly the ground `R.val`. -/
+lemma contract_restrict_eq_restrict_contract (M : Matroid α) (R : Set.Iic (M ／ C).E) :
+    (M ／ C ↾ R).val =
+      (M ↾ ⟨R.val ∪ (C ∩ M.E), union_subset
+        (Set.Subset.trans R.property (M.contract_ground_subset_ground C))
+        inter_subset_right⟩).val ／ C := by
+  have hR : R.val ⊆ M.E \ C := R.property
+  let S : Set.Iic M.E :=
+    ⟨R.val ∪ (C ∩ M.E), union_subset (hR.trans sdiff_subset) inter_subset_right⟩
+  obtain ⟨J, hJ⟩ := M.exists_isBasis' C
+  have hJS : (M ↾ S).val.IsBasis' J C := by
+    rw [isBasis'_restrict_iff, isBasis'_iff_isBasis_inter_ground,
+      show C ∩ S.val ∩ M.E = C ∩ M.E by dsimp [S]; tauto_set]
+    exact hJ.isBasis_inter_ground
+  change (M ／ C ↾ R).val = (M ↾ S).val ／ C
+  refine ext_indep ?_ fun I (hI : I ⊆ R.val) ↦ ?_
+  · change R.val = (R.val ∪ (C ∩ M.E)) \ C
+    ext e
+    simp only [mem_sdiff, mem_union, mem_inter_iff]
+    exact ⟨fun he ↦ ⟨Or.inl he, (hR he).2⟩,
+      fun he ↦ he.1.resolve_right fun h ↦ he.2 h.1⟩
+  have hIJ : I ∪ J ⊆ S.val :=
+    union_subset_union hI hJ.isBasis_inter_ground.subset
+  rw [restrict_indep_iff, and_iff_left hI, hJ.contract_indep_iff, hJS.contract_indep_iff,
+    restrict_indep_iff, and_iff_left hIJ]
 
-lemma restrict_contract_eq_contract_restrict (M : Matroid α) (hCR : C ⊆ R) :
-    (M ↾ R) ／ C = (M ／ C) ↾ (R \ C) := by
-  rw [contract_restrict_eq_restrict_contract _ disjoint_sdiff_right]
-  simp [union_eq_self_of_subset_right hCR]
+/-- Restriction commutes with contraction when the retained ground contains the
+contracted elements of the parent. Elements of `C` outside `M.E` have no effect. -/
+lemma restrict_contract_eq_contract_restrict (M : Matroid α) (R : Set.Iic M.E)
+    (hCR : C ∩ M.E ⊆ R.val) :
+    (M ↾ R).val ／ C = (M ／ C ↾ ⟨R.val \ C, sdiff_subset_sdiff_left R.property⟩).val := by
+  rw [contract_restrict_eq_restrict_contract]
+  apply congrArg (fun S : Set.Iic M.E ↦ (M ↾ S).val ／ C)
+  apply Subtype.ext
+  change R.val = R.val \ C ∪ (C ∩ M.E)
+  have hCE : C ∩ M.E = R.val ∩ C :=
+    Subset.antisymm (subset_inter hCR inter_subset_left)
+      (subset_inter inter_subset_right (inter_subset_left.trans R.property))
+  rw [hCE, sdiff_union_inter]
 
 /-- Contraction and deletion commute for disjoint sets. -/
 lemma contract_delete_comm (M : Matroid α) (hCD : Disjoint C D) : M ／ C ＼ D = M ＼ D ／ C := by
-  wlog hCE : C ⊆ M.E generalizing C with aux
-  · rw [← contract_inter_ground_eq, aux (hCD.mono_left inter_subset_left) inter_subset_right,
-      contract_eq_contract_iff, inter_assoc, delete_ground,
-      inter_eq_self_of_subset_right sdiff_subset]
-  rw [delete_eq_restrict, delete_eq_restrict, contract_ground, sdiff_sdiff_comm,
-    restrict_contract_eq_contract_restrict _ (by simpa [hCE, subset_sdiff])]
+  let R : Set.Iic M.E := ⟨M.E \ D, sdiff_subset⟩
+  have hCR : C ∩ M.E ⊆ R.val :=
+    subset_sdiff.mpr ⟨inter_subset_right, hCD.mono_left inter_subset_left⟩
+  rw [delete_eq_restrict, delete_eq_restrict, restrict_contract_eq_contract_restrict M R hCR]
+  apply congrArg (fun S : Set.Iic (M ／ C).E ↦ (M ／ C ↾ S).val)
+  apply Subtype.ext
+  exact Set.sdiff_sdiff_comm
 
 /-- A version of `contract_delete_comm` without the disjointness hypothesis,
 and hence a less simple RHS. -/

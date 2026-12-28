@@ -199,7 +199,7 @@ variable {α ι : Type*} {M : ι → Matroid α}
 as a matroid on `α` -/
 protected def disjointSigma (M : ι → Matroid α) (h : Pairwise (Disjoint on fun i ↦ (M i).E)) :
     Matroid α :=
-  (Matroid.sigma (fun i ↦ (M i).restrictSubtype (M i).E)).mapEmbedding
+  (Matroid.sigma (fun i ↦ (M i).restrictSubtype ⟨(M i).E, Subset.rfl⟩)).mapEmbedding
     (Function.Embedding.sigmaSet h)
 
 @[simp] lemma disjointSigma_ground_eq {h} : (Matroid.disjointSigma M h).E = ⋃ i : ι, (M i).E := by
@@ -266,7 +266,8 @@ variable {α : Type*} {M N : Matroid α}
 
 /-- The sum of two matroids on `α` with disjoint ground sets, as a `Matroid α`. -/
 def disjointSum (M N : Matroid α) (h : Disjoint M.E N.E) : Matroid α :=
-  ((M.restrictSubtype M.E).sum (N.restrictSubtype N.E)).mapEmbedding <| Function.Embedding.sumSet h
+  ((M.restrictSubtype ⟨M.E, Subset.rfl⟩).sum (N.restrictSubtype ⟨N.E, Subset.rfl⟩)).mapEmbedding
+    (Function.Embedding.sumSet h)
 
 @[simp] lemma disjointSum_ground_eq {h} : (M.disjointSum N h).E = M.E ∪ N.E := by
   simp [disjointSum, restrictSubtype, mapEmbedding]

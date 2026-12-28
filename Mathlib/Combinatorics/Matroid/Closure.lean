@@ -920,8 +920,9 @@ lemma Indep.eq_of_spanning_subset (hI : M.Indep I) (hS : M.Spanning S) (hSI : S 
 lemma IsBasis.spanning_iff_spanning (hIX : M.IsBasis I X) : M.Spanning I ↔ M.Spanning X := by
   rw [spanning_iff_closure_eq, spanning_iff_closure_eq, hIX.closure_eq_closure]
 
-lemma Spanning.isBase_restrict_iff (hS : M.Spanning S) : (M ↾ S).IsBase B ↔ M.IsBase B ∧ B ⊆ S := by
-  rw [isBase_restrict_iff', isBasis'_iff_isBasis]
+lemma Spanning.isBase_restrict_iff (hS : M.Spanning S) :
+    (M ↾ ⟨S, hS.subset_ground⟩).val.IsBase B ↔ M.IsBase B ∧ B ⊆ S := by
+  rw [Matroid.isBase_restrict_iff]
   refine ⟨fun h ↦ ⟨?_, h.subset⟩, fun h ↦ h.1.indep.isBasis_of_subset_of_subset_closure h.2 ?_⟩
   · exact h.indep.isBase_of_spanning <| by rwa [h.spanning_iff_spanning]
   rw [h.1.closure_eq]
@@ -938,10 +939,10 @@ lemma Indep.exists_isBase_subset_spanning (hI : M.Indep I) (hS : M.Spanning S) (
   obtain ⟨B, hB⟩ := hI.subset_isBasis_of_subset hIS
   exact ⟨B, hB.1.isBase_of_spanning hS, hB.2, hB.1.subset⟩
 
-lemma Restriction.isBase_iff_of_spanning {N : Matroid α} (hR : N ≤r M) (hN : M.Spanning N.E) :
-    N.IsBase B ↔ (M.IsBase B ∧ B ⊆ N.E) := by
-  obtain ⟨R, hR : R ⊆ M.E, rfl⟩ := hR
-  rw [Spanning.isBase_restrict_iff (show M.Spanning R from hN), restrict_ground_eq]
+lemma IsRestriction.isBase_iff_of_spanning {N : Matroid α} (hR : N ≤r M) (hN : M.Spanning N.E) :
+    N.IsBase B ↔ M.IsBase B ∧ B ⊆ N.E := by
+  obtain ⟨R, rfl⟩ := hR.exists_eq_restrict
+  exact (show M.Spanning R.val from hN).isBase_restrict_iff
 
 lemma ext_spanning {M M' : Matroid α} (h : M.E = M'.E)
     (hsp : ∀ S, S ⊆ M.E → (M.Spanning S ↔ M'.Spanning S)) : M = M' := by
@@ -972,29 +973,44 @@ end Spanning
 
 section Constructions
 
-variable {R S : Set α}
+variable {S : Set α}
 
-@[simp] lemma restrict_closure_eq' (M : Matroid α) (X R : Set α) :
-    (M ↾ R).closure X = (M.closure (X ∩ R) ∩ R) ∪ (R \ M.E) := by
-  obtain ⟨I, hI⟩ := (M ↾ R).exists_isBasis' X
-  obtain ⟨hI', hIR⟩ := isBasis'_restrict_iff.1 hI
+/-- Restriction takes the closure of the retained input and keeps only retained elements.
+The proof compares independent sets, so it also applies to sets of infinite rank. -/
+@[simp] lemma restrict_closure_eq' (M : Matroid α) (X : Set α) (R : Set.Iic M.E) :
+    (M ↾ R).val.closure X = M.closure (X ∩ R.val) ∩ R.val := by
+  obtain ⟨I, hI⟩ := (M ↾ R).val.exists_isBasis' X
+  have hI' := isBasis'_restrict_iff.mp hI
   ext e
-  rw [← hI.closure_eq_closure, ← hI'.closure_eq_closure, hI.indep.mem_closure_iff', mem_union,
-    mem_inter_iff, hI'.indep.mem_closure_iff', restrict_ground_eq, restrict_indep_iff, mem_sdiff]
-  by_cases he : M.Indep (insert e I)
-  · simp [he, and_comm, insert_subset_iff, hIR, (he.subset_ground (mem_insert ..)),
-      imp_or_left_iff_true]
-  tauto
+  rw [← hI.closure_eq_closure, ← hI'.closure_eq_closure, hI.indep.mem_closure_iff',
+    mem_inter_iff, hI'.indep.mem_closure_iff', restrict_ground_eq, restrict_indep_iff]
+  exact ⟨fun ⟨he, h⟩ ↦ ⟨⟨R.property he, fun hi ↦ h ⟨hi, insert_subset he hI.indep.subset_ground⟩⟩,
+    he⟩, fun ⟨⟨_, h⟩, he⟩ ↦ ⟨he, fun hi ↦ h hi.1⟩⟩
 
-lemma restrict_closure_eq (M : Matroid α) (hXR : X ⊆ R) (hR : R ⊆ M.E := by aesop_mat) :
-    (M ↾ R).closure X = M.closure X ∩ R := by
-  rw [restrict_closure_eq', sdiff_eq_empty.mpr hR, union_empty, inter_eq_self_of_subset_left hXR]
+lemma restrict_closure_eq (M : Matroid α) {R : Set.Iic M.E} (hXR : X ⊆ R.val) :
+    (M ↾ R).val.closure X = M.closure X ∩ R.val := by
+  rw [restrict_closure_eq', inter_eq_self_of_subset_left hXR]
+
+/-- Adjoining loops adds the new elements to the closure of every set. -/
+@[simp] lemma extendByLoops_closure_eq (M : Matroid α) (E : Set.Ici M.E) (X : Set α) :
+    (M.extendByLoops E).closure X = M.closure X ∪ (E.val \ M.E) := by
+  obtain ⟨I, hI⟩ := (M.extendByLoops E).exists_isBasis' X
+  have hI' := extendByLoops_isBasis'_iff.mp hI
+  ext e
+  rw [← hI.closure_eq_closure, ← hI'.closure_eq_closure, hI.indep.mem_closure_iff',
+    mem_union, hI'.indep.mem_closure_iff', extendByLoops_ground, extendByLoops_indep_iff, mem_sdiff]
+  by_cases he : e ∈ M.E
+  · simp [he, E.property he]
+  have hdep : ¬ M.Indep (insert e I) := fun h ↦ he (h.subset_ground (mem_insert ..))
+  simp [he, hdep]
 
 @[simp] lemma emptyOn_closure_eq (X : Set α) : (emptyOn α).closure X = ∅ :=
   (closure_subset_ground ..).antisymm <| empty_subset _
 
 @[simp] lemma loopyOn_closure_eq (E X : Set α) : (loopyOn E).closure X = E := by
-  simp [loopyOn, restrict_closure_eq']
+  rw [loopyOn, extendByLoops_closure_eq, emptyOn_closure_eq]
+  change ∅ ∪ (E \ ∅) = E
+  simp
 
 @[simp] lemma loopyOn_spanning_iff {E : Set α} : (loopyOn E).Spanning X ↔ X ⊆ E := by
   rw [spanning_iff, loopyOn_closure_eq, loopyOn_ground, and_iff_right rfl]
@@ -1005,8 +1021,11 @@ lemma restrict_closure_eq (M : Matroid α) (hXR : X ⊆ R) (hR : R ⊆ M.E := by
 
 @[simp] lemma uniqueBaseOn_closure_eq (I E X : Set α) :
     (uniqueBaseOn I E).closure X = (X ∩ I ∩ E) ∪ (E \ I) := by
-  rw [uniqueBaseOn, restrict_closure_eq', freeOn_closure_eq, inter_right_comm,
-    inter_assoc (c := E), inter_self, inter_right_comm, freeOn_ground]
+  rw [uniqueBaseOn, extendByLoops_closure_eq, freeOn_closure_eq]
+  change X ∩ (I ∩ E) ∪ (E \ (I ∩ E)) = _
+  ext e
+  simp only [mem_union, mem_inter_iff, mem_sdiff]
+  tauto
 
 lemma closure_empty_eq_ground_iff : M.closure ∅ = M.E ↔ M = loopyOn M.E := by
   refine ⟨fun h ↦ ext_closure ?_, fun h ↦ by rw [h, loopyOn_closure_eq, loopyOn_ground]⟩
@@ -1052,16 +1071,16 @@ lemma closure_empty_eq_ground_iff : M.closure ∅ = M.E ↔ M = loopyOn M.E := b
   have hrw := image_insert_eq ▸ hJI
   rwa [← hrw, map_image_indep_iff (insert_subset hxE hI.subset_ground)] at hJ
 
-lemma restrict_spanning_iff (hSR : S ⊆ R) (hR : R ⊆ M.E := by aesop_mat) :
-    (M ↾ R).Spanning S ↔ R ⊆ M.closure S := by
-  rw [spanning_iff, restrict_ground_eq, and_iff_left hSR, restrict_closure_eq _ hSR, inter_eq_right]
+lemma restrict_spanning_iff {R : Set.Iic M.E} (hSR : S ⊆ R.val) :
+    (M ↾ R).val.Spanning S ↔ R.val ⊆ M.closure S := by
+  rw [spanning_iff, restrict_ground_eq, and_iff_left hSR,
+    restrict_closure_eq M (R := R) hSR, inter_eq_right]
 
-lemma restrict_spanning_iff' : (M ↾ R).Spanning S ↔ R ∩ M.E ⊆ M.closure S ∧ S ⊆ R := by
-  rw [spanning_iff, restrict_closure_eq', restrict_ground_eq, and_congr_left_iff,
-    sdiff_eq_compl_inter, ← union_inter_distrib_right, inter_eq_right, union_comm,
-    ← sdiff_subset_iff, sdiff_compl]
+lemma restrict_spanning_iff' {R : Set.Iic M.E} :
+    (M ↾ R).val.Spanning S ↔ R.val ⊆ M.closure S ∧ S ⊆ R.val := by
+  rw [spanning_iff, restrict_ground_eq, and_congr_left_iff]
   intro hSR
-  rw [inter_eq_self_of_subset_left hSR]
+  rw [restrict_closure_eq M (R := R) hSR, inter_eq_right]
 
 end Constructions
 

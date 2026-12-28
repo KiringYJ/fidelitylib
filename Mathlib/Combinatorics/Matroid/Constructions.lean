@@ -21,13 +21,13 @@ For `E : Set α`, ...
 * `loopyOn E` is the matroid on `E` whose elements are all loops, or equivalently in which `∅`
   is the only base.
 * `freeOn E` is the 'free matroid' whose ground set `E` is the only base.
-* For `I ⊆ E`, `uniqueBaseOn I E` is the matroid with ground set `E` in which `I` is the only base.
+* `uniqueBaseOn I E` has ground set `E` and unique base `I ∩ E`.
 
 ## Implementation details
 
 To avoid the tedious process of certifying the matroid axioms for each of these easy examples,
 we bootstrap the definitions starting with `emptyOn α` (which `simp` can prove is a matroid)
-and then construct the other examples using duality and restriction.
+and then construct the other examples using duality and extension by loops.
 
 -/
 
@@ -67,7 +67,8 @@ theorem ground_eq_empty_iff : (M.E = ∅) ↔ M = emptyOn α := by
 @[simp] theorem emptyOn_dual_eq : (emptyOn α)✶ = emptyOn α := by
   rw [← ground_eq_empty_iff]; rfl
 
-@[simp] theorem restrict_empty (M : Matroid α) : M ↾ (∅ : Set α) = emptyOn α := by
+@[simp] theorem restrict_empty (M : Matroid α) :
+    (M ↾ ⟨∅, empty_subset _⟩).val = emptyOn α := by
   simp [← ground_eq_empty_iff]
 
 theorem eq_emptyOn_or_nonempty (M : Matroid α) : M = emptyOn α ∨ Matroid.Nonempty M := by
@@ -87,7 +88,7 @@ section LoopyOn
 
 /-- The `Matroid α` with ground set `E` whose only base is `∅`.
 The elements are all 'loops' - see `Matroid.IsLoop` and `Matroid.loopyOn_isLoop_iff`. -/
-def loopyOn (E : Set α) : Matroid α := emptyOn α ↾ E
+def loopyOn (E : Set α) : Matroid α := (emptyOn α).extendByLoops ⟨E, empty_subset _⟩
 
 @[simp] theorem loopyOn_ground (E : Set α) : (loopyOn E).E = E := rfl
 
@@ -95,8 +96,7 @@ def loopyOn (E : Set α) : Matroid α := emptyOn α ↾ E
   rw [← ground_eq_empty_iff, loopyOn_ground]
 
 @[simp] theorem loopyOn_indep_iff : (loopyOn E).Indep I ↔ I = ∅ := by
-  simp only [loopyOn, restrict_indep_iff, emptyOn_indep_iff, and_iff_left_iff_imp]
-  rintro rfl; apply empty_subset
+  rw [loopyOn, extendByLoops_indep_iff, emptyOn_indep_iff]
 
 theorem eq_loopyOn_iff : M = loopyOn E ↔ M.E = E ∧ ∀ X ⊆ M.E, M.Indep X → X = ∅ := by
   simp only [ext_iff_indep, loopyOn_ground, loopyOn_indep_iff, and_congr_right_iff]
@@ -116,10 +116,10 @@ instance loopyOn_rankFinite : RankFinite (loopyOn E) :=
 theorem Finite.loopyOn_finite (hE : E.Finite) : Matroid.Finite (loopyOn E) :=
   ⟨hE⟩
 
-@[simp] theorem loopyOn_restrict (E R : Set α) : (loopyOn E) ↾ R = loopyOn R := by
-  refine ext_indep rfl ?_
-  simp only [restrict_ground_eq, restrict_indep_iff, loopyOn_indep_iff, and_iff_left_iff_imp]
-  exact fun _ h _ ↦ h
+@[simp] theorem loopyOn_restrict (E : Set α) (R : Set.Iic (loopyOn E).E) :
+    (loopyOn E ↾ R).val = loopyOn R.val := by
+  refine ext_indep rfl fun I (hI : I ⊆ R.val) ↦ ?_
+  rw [restrict_indep_iff, and_iff_left hI, loopyOn_indep_iff, loopyOn_indep_iff]
 
 theorem empty_isBase_iff : M.IsBase ∅ ↔ M = loopyOn M.E := by
   simp only [isBase_iff_maximal_indep, Maximal, empty_indep, empty_subset,
@@ -178,14 +178,16 @@ theorem eq_freeOn_iff : M = freeOn E ↔ M.E = E ∧ M.Indep E := by
 theorem ground_indep_iff_eq_freeOn : M.Indep M.E ↔ M = freeOn M.E := by
   simp [eq_freeOn_iff]
 
-theorem freeOn_restrict (h : R ⊆ E) : (freeOn E) ↾ R = freeOn R := by
-  simp [h, eq_freeOn_iff]
+theorem freeOn_restrict (E : Set α) (R : Set.Iic (freeOn E).E) :
+    (freeOn E ↾ R).val = freeOn R.val := by
+  exact eq_freeOn_iff.mpr ⟨rfl, freeOn_indep R.property, Subset.rfl⟩
 
-theorem restrict_eq_freeOn_iff : M ↾ I = freeOn I ↔ M.Indep I := by
-  rw [eq_freeOn_iff, and_iff_right M.restrict_ground_eq, restrict_indep_iff,
-    and_iff_left Subset.rfl]
+theorem restrict_eq_freeOn_iff {R : Set.Iic M.E} :
+    (M ↾ R).val = freeOn R.val ↔ M.Indep R.val := by
+  simp [eq_freeOn_iff]
 
-theorem Indep.restrict_eq_freeOn (hI : M.Indep I) : M ↾ I = freeOn I := by
+theorem Indep.restrict_eq_freeOn (hI : M.Indep I) :
+    (M ↾ ⟨I, hI.subset_ground⟩).val = freeOn I := by
   rwa [restrict_eq_freeOn_iff]
 
 instance freeOn_finitary : Finitary (freeOn E) := by
@@ -199,27 +201,26 @@ end FreeOn
 
 section uniqueBaseOn
 
-/-- The matroid on `E` whose unique base is the subset `I` of `E`.
-Intended for use when `I ⊆ E`; if this is not the case, then the base is `I ∩ E`. -/
-def uniqueBaseOn (I E : Set α) : Matroid α := freeOn I ↾ E
+/-- The matroid on `E` with unique base `I ∩ E`. Its elements in `E ∖ I` are loops. -/
+def uniqueBaseOn (I E : Set α) : Matroid α :=
+  (freeOn (I ∩ E)).extendByLoops ⟨E, inter_subset_right⟩
 
-@[simp] theorem uniqueBaseOn_ground : (uniqueBaseOn I E).E = E :=
-  rfl
+@[simp] theorem uniqueBaseOn_ground : (uniqueBaseOn I E).E = E := rfl
 
 theorem uniqueBaseOn_isBase_iff (hIE : I ⊆ E) : (uniqueBaseOn I E).IsBase B ↔ B = I := by
-  rw [uniqueBaseOn, isBase_restrict_iff', freeOn_isBasis'_iff, inter_eq_self_of_subset_right hIE]
+  rw [uniqueBaseOn, extendByLoops_isBase_iff, freeOn_isBase_iff, inter_eq_self_of_subset_left hIE]
 
 theorem uniqueBaseOn_inter_ground_eq (I E : Set α) :
     uniqueBaseOn (I ∩ E) E = uniqueBaseOn I E := by
-  simp only [uniqueBaseOn, restrict_eq_restrict_iff, freeOn_indep_iff, subset_inter_iff]
-  tauto
+  refine ext_indep rfl fun J _ ↦ ?_
+  rw [uniqueBaseOn, uniqueBaseOn, extendByLoops_indep_iff, extendByLoops_indep_iff,
+    freeOn_indep_iff, freeOn_indep_iff, inter_assoc, inter_self]
 
 @[simp] theorem uniqueBaseOn_indep_iff' : (uniqueBaseOn I E).Indep J ↔ J ⊆ I ∩ E := by
-  rw [uniqueBaseOn, restrict_indep_iff, freeOn_indep_iff, subset_inter_iff]
+  rw [uniqueBaseOn, extendByLoops_indep_iff, freeOn_indep_iff]
 
 theorem uniqueBaseOn_indep_iff (hIE : I ⊆ E) : (uniqueBaseOn I E).Indep J ↔ J ⊆ I := by
-  rw [uniqueBaseOn, restrict_indep_iff, freeOn_indep_iff, and_iff_left_iff_imp]
-  exact fun h ↦ h.trans hIE
+  rw [uniqueBaseOn_indep_iff', inter_eq_self_of_subset_left hIE]
 
 theorem uniqueBaseOn_isBasis_iff (hX : X ⊆ E) : (uniqueBaseOn I E).IsBasis J X ↔ J = X ∩ I := by
   rw [isBasis_iff_maximal]
@@ -239,20 +240,19 @@ theorem uniqueBaseOn_inter_isBasis (hX : X ⊆ E) : (uniqueBaseOn I E).IsBasis (
     fun h ↦ by rw [h, inter_comm I]; simp⟩
 
 @[simp] theorem uniqueBaseOn_self (I : Set α) : uniqueBaseOn I I = freeOn I := by
-  rw [uniqueBaseOn, freeOn_restrict rfl.subset]
+  refine ext_indep rfl fun J _ ↦ ?_
+  simp
 
 @[simp] theorem uniqueBaseOn_empty (I : Set α) : uniqueBaseOn ∅ I = loopyOn I := by
   rw [← dual_inj, uniqueBaseOn_dual_eq, sdiff_empty, uniqueBaseOn_self, loopyOn_dual_eq]
 
-theorem uniqueBaseOn_restrict' (I E R : Set α) :
-    (uniqueBaseOn I E) ↾ R = uniqueBaseOn (I ∩ R ∩ E) R := by
-  simp_rw [ext_iff_indep, restrict_ground_eq, uniqueBaseOn_ground, true_and,
-    restrict_indep_iff, uniqueBaseOn_indep_iff', subset_inter_iff]
-  tauto
-
-theorem uniqueBaseOn_restrict (h : I ⊆ E) (R : Set α) :
-    (uniqueBaseOn I E) ↾ R = uniqueBaseOn (I ∩ R) R := by
-  rw [uniqueBaseOn_restrict', inter_right_comm, inter_eq_self_of_subset_left h]
+theorem uniqueBaseOn_restrict (I E : Set α) (R : Set.Iic (uniqueBaseOn I E).E) :
+    (uniqueBaseOn I E ↾ R).val = uniqueBaseOn (I ∩ R.val) R.val := by
+  refine ext_indep rfl fun J hJ ↦ ?_
+  have hJR : J ⊆ R.val := hJ
+  rw [restrict_indep_iff]
+  have hJE : J ⊆ E := hJR.trans R.property
+  simp only [uniqueBaseOn_indep_iff', subset_inter_iff, hJR, hJE, and_true]
 
 lemma uniqueBaseOn_rankFinite (hI : I.Finite) : RankFinite (uniqueBaseOn I E) := by
   rw [← uniqueBaseOn_inter_ground_eq]

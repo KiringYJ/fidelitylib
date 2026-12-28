@@ -14,14 +14,10 @@ For `M : Matroid α` and `X : Set α`, the *deletion* of `X` from `M` is the mat
 with ground set `M.E \ X`, in which a subset of `M.E \ X` is independent if and only if it is
 independent in `M`.
 
-The deletion `M ＼ X` is equal to the restriction `M ↾ (M.E \ X)`, but is of special importance
-in the theory because it is the dual notion of *contraction*, and thus plays a more central
-and natural role than restriction in many contexts.
-
-Because of the implementation of the restriction `M ↾ R` allowing `R` to not be a subset of `M.E`,
-the relation `M ↾ R ≤r M` holds only with the assumption `R ⊆ M.E`,
-whereas `M ＼ D`, being defined as `M ↾ (M.E \ D)`, satisfies `M ＼ D ≤r M` unconditionally.
-This is often quite convenient.
+Deletion is dual to contraction. It accepts every ambient set `X` because the
+remaining ground `M.E \ X` is always a subset of `M.E`. The underlying matroid
+of this restriction carries the deletion notation, and `delete_isRestriction`
+gives the corresponding order witness.
 
 ## Main Declarations
 
@@ -48,25 +44,31 @@ section Delete
 
 /-- The deletion `M ＼ D` is the restriction of a matroid `M` to `M.E \ D`.
 Its independent sets are the `M`-independent subsets of `M.E \ D`. -/
-def delete (M : Matroid α) (D : Set α) : Matroid α := M ↾ (M.E \ D)
+def delete (M : Matroid α) (D : Set α) : Matroid α :=
+  (M ↾ ⟨M.E \ D, sdiff_subset⟩).val
 
 /-- `M ＼ D` refers to the deletion of a set `D` from the matroid `M`. -/
 scoped infixl:75 " ＼ " => Matroid.delete
 
-lemma delete_eq_restrict (M : Matroid α) (D : Set α) : M ＼ D = M ↾ (M.E \ D) := rfl
+lemma delete_eq_restrict (M : Matroid α) (D : Set α) :
+    M ＼ D = (M ↾ ⟨M.E \ D, sdiff_subset⟩).val := rfl
 
-lemma restrict_compl (M : Matroid α) (D : Set α) : M ↾ (M.E \ D) = M ＼ D := rfl
+lemma restrict_compl (M : Matroid α) (D : Set α) :
+    (M ↾ ⟨M.E \ D, sdiff_subset⟩).val = M ＼ D := rfl
 
 @[simp]
-lemma delete_compl (hR : R ⊆ M.E := by aesop_mat) : M ＼ (M.E \ R) = M ↾ R := by
-  rw [← restrict_compl, sdiff_sdiff_cancel_left hR]
+lemma delete_compl (hR : R ⊆ M.E := by aesop_mat) :
+    M ＼ (M.E \ R) = (M ↾ ⟨R, hR⟩).val := by
+  rw [delete_eq_restrict]
+  apply congrArg (fun X : Set.Iic M.E ↦ (M ↾ X).val)
+  exact Subtype.ext (sdiff_sdiff_cancel_left hR)
 
 @[simp]
 lemma delete_isRestriction (M : Matroid α) (D : Set α) : M ＼ D ≤r M :=
-  restrict_isRestriction _ _ sdiff_subset
+  (M ↾ ⟨M.E \ D, sdiff_subset⟩).property
 
 lemma IsRestriction.exists_eq_delete (hNM : N ≤r M) : ∃ D ⊆ M.E, N = M ＼ D :=
-  ⟨M.E \ N.E, sdiff_subset, by obtain ⟨R, hR, rfl⟩ := hNM; rw [delete_compl, restrict_ground_eq]⟩
+  ⟨M.E \ N.E, sdiff_subset, by rw [delete_compl hNM.subset, hNM.eq_restrict]⟩
 
 lemma isRestriction_iff_exists_eq_delete : N ≤r M ↔ ∃ D ⊆ M.E, N = M ＼ D :=
   ⟨IsRestriction.exists_eq_delete, by rintro ⟨D, -, rfl⟩; apply delete_isRestriction⟩
@@ -89,15 +91,21 @@ lemma deleteElem_eq_self (he : e ∉ M.E) : M ＼ {e} = M := by
 
 @[simp]
 lemma delete_delete (M : Matroid α) (D₁ D₂ : Set α) : M ＼ D₁ ＼ D₂ = M ＼ (D₁ ∪ D₂) := by
-  rw [← restrict_compl, ← restrict_compl, ← restrict_compl, restrict_restrict_eq,
-    restrict_ground_eq, sdiff_sdiff]
-  simp
+  let R : Set.Iic M.E := ⟨M.E \ D₁, sdiff_subset⟩
+  refine (M.restrict_restrict_eq R ⟨R.val \ D₂, sdiff_subset⟩).trans ?_
+  rw [delete_eq_restrict]
+  apply congrArg (fun X : Set.Iic M.E ↦ (M ↾ X).val)
+  apply Subtype.ext
+  simp only [R, sdiff_sdiff]
 
 lemma delete_comm (M : Matroid α) (D₁ D₂ : Set α) : M ＼ D₁ ＼ D₂ = M ＼ D₂ ＼ D₁ := by
   rw [delete_delete, union_comm, delete_delete]
 
 lemma delete_inter_ground_eq (M : Matroid α) (D : Set α) : M ＼ (D ∩ M.E) = M ＼ D := by
-  rw [← restrict_compl, ← restrict_compl, sdiff_inter_self_eq_sdiff]
+  rw [delete_eq_restrict, delete_eq_restrict]
+  apply congrArg (fun X : Set.Iic M.E ↦ (M ↾ X).val)
+  apply Subtype.ext
+  exact sdiff_inter_self_eq_sdiff
 
 lemma delete_eq_delete_iff {D₁ D₂ : Set α} : M ＼ D₁ = M ＼ D₂ ↔ D₁ ∩ M.E = D₂ ∩ M.E := by
   rw [← delete_inter_ground_eq, ← M.delete_inter_ground_eq D₂]
@@ -213,7 +221,10 @@ lemma isNonloop_iff_delete_of_notMem (he : e ∉ D) : M.IsNonloop e ↔ (M ＼ D
   ⟨fun h ↦ delete_isNonloop_iff.2 ⟨h, he⟩, fun h ↦ h.of_delete⟩
 
 lemma delete_loops_eq_removeLoops (M : Matroid α) : M ＼ M.loops = M.removeLoops := by
-  rw [removeLoops, delete_eq_restrict, compl_loops_eq]
+  rw [removeLoops, delete_eq_restrict]
+  apply congrArg (fun X : Set.Iic M.E ↦ (M ↾ X).val)
+  apply Subtype.ext
+  exact compl_loops_eq _
 
 @[simp]
 lemma delete_isCircuit_iff {C : Set α} :
@@ -232,8 +243,9 @@ lemma circuit_iff_delete_of_disjoint {C : Set α} (hCD : Disjoint C D) :
 @[simp]
 lemma delete_closure_eq (M : Matroid α) (D X : Set α) :
     (M ＼ D).closure X = M.closure (X \ D) \ D := by
-  rw [← restrict_compl, restrict_closure_eq', sdiff_sdiff_self, bot_eq_empty, union_empty,
-    sdiff_eq, inter_comm M.E, ← inter_assoc X, ← sdiff_eq, closure_inter_ground,
+  rw [← restrict_compl, restrict_closure_eq']
+  dsimp only
+  rw [sdiff_eq, inter_comm M.E, ← inter_assoc X, ← sdiff_eq, closure_inter_ground,
     ← inter_assoc, ← sdiff_eq, inter_eq_left]
   exact sdiff_subset.trans (M.closure_subset_ground _)
 
@@ -247,19 +259,18 @@ lemma delete_loops_eq (M : Matroid α) (D : Set α) : (M ＼ D).loops = M.loops 
 
 lemma delete_isColoop_iff (M : Matroid α) (D : Set α) :
     (M ＼ D).IsColoop e ↔ e ∉ M.closure ((M.E \ D) \ {e}) ∧ e ∈ M.E ∧ e ∉ D := by
-  rw [delete_eq_restrict, restrict_isColoop_iff sdiff_subset, mem_sdiff, and_congr_left_iff]
-  simp
+  rw [delete_eq_restrict, restrict_isColoop_iff, mem_sdiff]
 
 /-! ### Finiteness -/
 
 instance delete_finitary (M : Matroid α) [Finitary M] (D : Set α) : Finitary (M ＼ D) :=
-  inferInstanceAs <| Finitary (M ↾ (M.E \ D))
+  inferInstanceAs <| Finitary (M ↾ ⟨M.E \ D, sdiff_subset⟩).val
 
 instance delete_finite [M.Finite] : (M ＼ D).Finite :=
   ⟨M.ground_finite.sdiff⟩
 
 instance delete_rankFinite [RankFinite M] : RankFinite (M ＼ D) :=
-  restrict_rankFinite _
+  restrict_rankFinite (M := M) ⟨M.E \ D, sdiff_subset⟩
 
 end Delete
 

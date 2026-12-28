@@ -39,7 +39,8 @@ In the definitions below, `M` and `N` are matroids on `α` and `β` respectively
   `f '' I` is independent in `N`.
   (For each nonloop `x` of `N`, the set `f ⁻¹' {x}` is a parallel class of `N.comap f`)
 
-* `Matroid.comapOn N f E` is the restriction of `N.comap f` to `E` for some `E : Set α`.
+* `Matroid.comapOn N E f` is the pullback on the specified ground `E`. Elements of `E`
+  mapping outside `N.E` are explicitly adjoined as loops.
 
 * For an embedding `f : M.E ↪ β` defined on the subtype `↑M.E`,
   `Matroid.mapSetEmbedding M f` is the matroid on `β` with ground set `range f`
@@ -59,8 +60,8 @@ In the definitions below, `M` and `N` are matroids on `α` and `β` respectively
 * `Matroid.mapSetEquiv f` is a version of `Matroid.map` where `f : M.E ≃ E` is an equivalence on
   subtypes. It gives a matroid on `β` with ground set `E`.
 
-* For `X : Set α`, `Matroid.restrictSubtype M X` is the `Matroid ↥X` with ground set
-  `univ : Set ↥X`. This matroid is isomorphic to `M ↾ X`.
+* For `X : Set.Iic M.E`, `M.restrictSubtype X` has type `Matroid X.val` and ground set
+  `univ`. Mapping by the subtype inclusion recovers `(M ↾ X).val`.
 
 ## Implementation details
 
@@ -114,9 +115,8 @@ variable {α β : Type*} {f : α → β} {E I : Set α} {M : Matroid α} {N : Ma
 section comap
 
 /-- The pullback of a matroid on `β` by a function `f : α → β` to a matroid on `α`.
-Elements with the same (nonloop) image are parallel and the ground set is `f ⁻¹' M.E`.
-The matroids `M.comap f` and `M ↾ range f` have isomorphic simplifications;
-the preimage of each nonloop of `M ↾ range f` is a parallel class. -/
+The ground set is `f ⁻¹' N.E`. The preimage of each nonloop in `range f ∩ N.E`
+is a parallel class. -/
 def comap (N : Matroid β) (f : α → β) : Matroid α :=
   IndepMatroid.matroid <|
   { E := f ⁻¹' N.E
@@ -126,37 +126,38 @@ def comap (N : Matroid β) (f : α → β) : Matroid α :=
     indep_aug := by
       rintro I B ⟨hI, hIinj⟩ hImax hBmax
       obtain ⟨I', hII', hI', hI'inj⟩ := (not_maximal_subset_iff ⟨hI, hIinj⟩).1 hImax
-      have h₁ : ¬(N ↾ range f).IsBase (f '' I) := by
+      let P := (N ↾ ⟨range f ∩ N.E, inter_subset_right⟩).val
+      have hP {J : Set α} : P.Indep (f '' J) ↔ N.Indep (f '' J) :=
+        restrict_indep_iff.trans <| and_iff_left_of_imp fun h ↦
+          subset_inter (image_subset_range _ _) h.subset_ground
+      have h₁ : ¬ P.IsBase (f '' I) := by
         refine fun hB ↦ hII'.ne ?_
-        have h_im := hB.eq_of_subset_indep (by simpa) (image_mono hII'.subset)
+        have h_im := hB.eq_of_subset_indep (hP.mpr hI') (image_mono hII'.subset)
         rwa [hI'inj.image_eq_image_iff hII'.subset Subset.rfl] at h_im
-      have h₂ : (N ↾ range f).IsBase (f '' B) := by
-        refine Indep.isBase_of_forall_insert (by simpa using hBmax.1.1) ?_
-        rintro _ ⟨⟨e, heB, rfl⟩, hfe⟩ hi
-        rw [restrict_indep_iff, ← image_insert_eq] at hi
+      have h₂ : P.IsBase (f '' B) := by
+        refine Indep.isBase_of_forall_insert (hP.mpr hBmax.1.1) ?_
+        rintro _ ⟨⟨⟨e, rfl⟩, _⟩, hfe⟩ hi
+        rw [← image_insert_eq, hP] at hi
         have hinj : InjOn f (insert e B) := by
           rw [injOn_insert (fun heB ↦ hfe (mem_image_of_mem f heB))]
           exact ⟨hBmax.1.2, hfe⟩
-        refine hBmax.not_prop_of_ssuperset (t := insert e B) (ssubset_insert ?_) ⟨hi.1, hinj⟩
+        refine hBmax.not_prop_of_ssuperset (t := insert e B) (ssubset_insert ?_) ⟨hi, hinj⟩
         exact fun heB ↦ hfe <| mem_image_of_mem f heB
-      obtain ⟨_, ⟨⟨e, he, rfl⟩, he'⟩, hei⟩ := Indep.exists_insert_of_not_isBase (by simpa) h₁ h₂
+      obtain ⟨_, ⟨⟨e, he, rfl⟩, he'⟩, hei⟩ := (hP.mpr hI).exists_insert_of_not_isBase h₁ h₂
       have heI : e ∉ I := fun heI ↦ he' (mem_image_of_mem f heI)
-      rw [← image_insert_eq, restrict_indep_iff] at hei
-      exact ⟨e, ⟨he, heI⟩, hei.1, (injOn_insert heI).2 ⟨hIinj, he'⟩⟩
+      rw [← image_insert_eq, hP] at hei
+      exact ⟨e, ⟨he, heI⟩, hei, (injOn_insert heI).2 ⟨hIinj, he'⟩⟩
 
     indep_maximal := by
       rintro X - I ⟨hI, hIinj⟩ hIX
-      obtain ⟨J, hJ⟩ := (N ↾ range f).existsMaximalSubsetProperty_indep (f '' X) (by simp)
-        (f '' I) (by simpa) (image_mono hIX)
-      simp only [restrict_indep_iff, image_subset_iff, maximal_subset_iff, and_imp,
-        and_assoc] at hJ ⊢
-      obtain ⟨hIJ, hJ, hJf, hJX, hJmax⟩ := hJ
-      obtain ⟨J₀, hIJ₀, hJ₀X, hbj⟩ := hIinj.bijOn_image.exists_extend_of_subset hIX
-        (image_mono hIJ) (image_subset_iff.2 <| preimage_mono hJX)
-      obtain rfl : f '' J₀ = J := by rw [← image_preimage_eq_of_subset hJf, hbj.image_eq]
-      refine ⟨J₀, hIJ₀, hJ, hbj.injOn, hJ₀X, fun K hK hKinj hKX hJ₀K ↦ ?_⟩
-      rw [← hKinj.image_eq_image_iff hJ₀K Subset.rfl, hJmax hK (image_subset_range _ _)
-        (image_mono hKX) (image_mono hJ₀K)]
+      obtain ⟨J, hJ, hIJ⟩ := hI.subset_isBasis'_of_subset (image_mono hIX)
+      obtain ⟨J₀, hIJ₀, hJ₀X, hbj⟩ :=
+        hIinj.bijOn_image.exists_extend_of_subset hIX hIJ hJ.subset
+      obtain rfl : f '' J₀ = J := hbj.image_eq
+      simp only [maximal_subset_iff, and_imp, and_assoc]
+      refine ⟨J₀, hIJ₀, hJ.indep, hbj.injOn, hJ₀X, fun K hK hKinj hKX hJ₀K ↦ ?_⟩
+      rw [← hKinj.image_eq_image_iff hJ₀K Subset.rfl,
+        hJ.eq_of_subset_indep hK (image_mono hJ₀K) (image_mono hKX)]
     subset_ground := fun _ hI e heI ↦ hI.1.subset_ground ⟨e, heI, rfl⟩ }
 
 @[simp] lemma comap_indep_iff : (N.comap f).Indep I ↔ N.Indep (f '' I) ∧ InjOn f I := Iff.rfl
@@ -241,24 +242,25 @@ section comapOn
 
 variable {E B I : Set α}
 
-/-- The pullback of a matroid on `β` by a function `f : α → β` to a matroid on `α`,
-restricted to a ground set `E`.
-The matroids `M.comapOn f E` and `M ↾ (f '' E)` have isomorphic simplifications;
-elements with the same nonloop image are parallel. -/
-def comapOn (N : Matroid β) (E : Set α) (f : α → β) : Matroid α := (N.comap f) ↾ E
-
-lemma comapOn_preimage_eq (N : Matroid β) (f : α → β) : N.comapOn (f ⁻¹' N.E) f = N.comap f := by
-  rw [comapOn, restrict_eq_self_iff]; rfl
+/-- Pull back to the specified ground `E`. Restrict first to elements whose images
+belong to `N.E` and adjoin the rest of `E` as loops. -/
+def comapOn (N : Matroid β) (E : Set α) (f : α → β) : Matroid α :=
+  (N.comap f ↾ ⟨E ∩ (N.comap f).E, inter_subset_right⟩).val.extendByLoops
+    ⟨E, inter_subset_left⟩
 
 @[simp] lemma comapOn_indep_iff :
     (N.comapOn E f).Indep I ↔ (N.Indep (f '' I) ∧ InjOn f I ∧ I ⊆ E) := by
-  simp [comapOn, and_assoc]
+  rw [comapOn, restrict_extendByLoops_indep_iff, comap_indep_iff, and_assoc]
+
+lemma comapOn_preimage_eq (N : Matroid β) (f : α → β) : N.comapOn (f ⁻¹' N.E) f = N.comap f := by
+  refine ext_indep rfl fun I (hI : I ⊆ f ⁻¹' N.E) ↦ ?_
+  rw [comapOn_indep_iff, comap_indep_iff, and_iff_left hI]
 
 @[simp] lemma comapOn_ground_eq : (N.comapOn E f).E = E := rfl
 
 lemma comapOn_isBase_iff :
     (N.comapOn E f).IsBase B ↔ N.IsBasis' (f '' B) (f '' E) ∧ B.InjOn f ∧ B ⊆ E := by
-  rw [comapOn, isBase_restrict_iff', comap_isBasis'_iff]
+  rw [comapOn, extendByLoops_isBase_iff, isBase_restrict_inter_ground_iff, comap_isBasis'_iff]
 
 lemma comapOn_isBase_iff_of_surjOn (h : SurjOn f E N.E) :
     (N.comapOn E f).IsBase B ↔ (N.IsBase (f '' B) ∧ InjOn f B ∧ B ⊆ E) := by
@@ -629,90 +631,99 @@ end mapEquiv
 
 section restrictSubtype
 
-variable {E X I : Set α} {M : Matroid α}
+variable {E I : Set α} {M : Matroid α} {X : Set.Iic M.E}
 
-/-- Given `M : Matroid α` and `X : Set α`, the restriction of `M` to `X`,
-viewed as a matroid on type `X` with ground set `univ`.
-Always isomorphic to `M ↾ X`. If `X = M.E`, then isomorphic to `M`. -/
-def restrictSubtype (M : Matroid α) (X : Set α) : Matroid X := (M ↾ X).comap (↑)
+/-- Restriction to a grounded subset with its own elements as the ambient type.
+Mapping along the inclusion recovers the restriction on `α`. -/
+def restrictSubtype (M : Matroid α) (X : Set.Iic M.E) : Matroid X.val :=
+  (M ↾ X).val.comap (↑)
 
 @[simp] lemma restrictSubtype_ground : (M.restrictSubtype X).E = univ := by
   simp [restrictSubtype]
 
-@[simp] lemma restrictSubtype_indep_iff {I : Set X} :
+@[simp] lemma restrictSubtype_indep_iff {I : Set X.val} :
     (M.restrictSubtype X).Indep I ↔ M.Indep ((↑) '' I) := by
   simp [restrictSubtype, Subtype.val_injective.injOn]
 
-lemma restrictSubtype_indep_iff_of_subset (hIX : I ⊆ X) :
-    (M.restrictSubtype X).Indep (X ↓∩ I) ↔ M.Indep I := by
+lemma restrictSubtype_indep_iff_of_subset (hIX : I ⊆ X.val) :
+    (M.restrictSubtype X).Indep (X.val ↓∩ I) ↔ M.Indep I := by
   rw [restrictSubtype_indep_iff, image_preimage_eq_iff.2]; simpa
 
 lemma restrictSubtype_inter_indep_iff :
-    (M.restrictSubtype X).Indep (X ↓∩ I) ↔ M.Indep (X ∩ I) := by
+    (M.restrictSubtype X).Indep (X.val ↓∩ I) ↔ M.Indep (X.val ∩ I) := by
   simp [restrictSubtype, Subtype.val_injective.injOn]
 
-lemma restrictSubtype_isBasis_iff {Y : Set α} {I X : Set Y} :
-    (M.restrictSubtype Y).IsBasis I X ↔ M.IsBasis' I X := by
+lemma restrictSubtype_isBasis_iff {Y : Set.Iic M.E} {I X : Set Y.val} :
+    (M.restrictSubtype Y).IsBasis I X ↔ M.IsBasis I X := by
   rw [restrictSubtype, comap_isBasis_iff, and_iff_right Subtype.val_injective.injOn,
-    and_iff_left_of_imp, isBasis_restrict_iff', isBasis'_iff_isBasis_inter_ground]
+    and_iff_left_of_imp, isBasis_restrict_iff]
   · simp
   exact fun h ↦ (image_subset_image_iff Subtype.val_injective).1 h.subset
 
-lemma restrictSubtype_isBase_iff {B : Set X} : (M.restrictSubtype X).IsBase B ↔ M.IsBasis' B X := by
+lemma restrictSubtype_isBase_iff {B : Set X.val} :
+    (M.restrictSubtype X).IsBase B ↔ M.IsBasis B X.val := by
   rw [restrictSubtype, comap_isBase_iff]
-  simp [Subtype.val_injective.injOn, isBasis_restrict_iff',
-    isBasis'_iff_isBasis_inter_ground]
+  simp [Subtype.val_injective.injOn, isBasis_restrict_iff]
 
 @[simp] lemma restrictSubtype_ground_isBase_iff {B : Set M.E} :
-    (M.restrictSubtype M.E).IsBase B ↔ M.IsBase B := by
-  rw [restrictSubtype_isBase_iff, isBasis'_iff_isBasis, isBasis_ground_iff]
+    (M.restrictSubtype ⟨M.E, Subset.rfl⟩).IsBase B ↔ M.IsBase B := by
+  rw [restrictSubtype_isBase_iff, isBasis_ground_iff]
 
+-- Stating the carrier explicitly lets the simplifier match sets on the original ground.
 @[simp] lemma restrictSubtype_ground_isBasis_iff {I X : Set M.E} :
-    (M.restrictSubtype M.E).IsBasis I X ↔ M.IsBasis I X := by
-  rw [restrictSubtype_isBasis_iff, isBasis'_iff_isBasis]
+    @Matroid.IsBasis M.E (M.restrictSubtype ⟨M.E, Subset.rfl⟩) I X ↔ M.IsBasis I X :=
+  restrictSubtype_isBasis_iff
 
 lemma eq_of_restrictSubtype_eq {N : Matroid α} (hM : M.E = E) (hN : N.E = E)
-    (h : M.restrictSubtype E = N.restrictSubtype E) : M = N := by
-  subst hM
-  refine ext_indep (by rw [hN]) (fun I hI ↦ ?_)
-  rwa [← restrictSubtype_indep_iff_of_subset hI, h, restrictSubtype_indep_iff_of_subset]
+    (h : M.restrictSubtype ⟨E, hM.ge⟩ = N.restrictSubtype ⟨E, hN.ge⟩) : M = N := by
+  refine ext_indep (hM.trans hN.symm) fun I hI ↦ ?_
+  have hIE := hI.trans hM.le
+  rw [← restrictSubtype_indep_iff_of_subset (X := ⟨E, hM.ge⟩) hIE, h,
+    restrictSubtype_indep_iff_of_subset hIE]
 
-@[simp] lemma restrictSubtype_dual : (M.restrictSubtype M.E)✶ = M✶.restrictSubtype M.E := by
-  rw [restrictSubtype, ← comapOn_preimage_eq, comapOn_dual_eq_of_bijOn, restrict_ground_eq_self,
-    ← dual_ground, comapOn_preimage_eq, restrictSubtype, restrict_ground_eq_self]
+@[simp] lemma restrictSubtype_dual :
+    (M.restrictSubtype ⟨M.E, Subset.rfl⟩)✶ = M✶.restrictSubtype ⟨M.E, Subset.rfl⟩ := by
+  rw [restrictSubtype, restrict_ground_eq_self, ← comapOn_preimage_eq,
+    comapOn_dual_eq_of_bijOn]
+  · exact (comapOn_preimage_eq M✶ (Subtype.val : M.E → α)).trans
+      (congrArg (fun N : Matroid α ↦ N.comap (Subtype.val : M.E → α))
+        (restrict_ground_eq_self M✶).symm)
   exact ⟨by simp [MapsTo], Subtype.val_injective.injOn, by simp [SurjOn]⟩
 
-lemma restrictSubtype_dual' (hM : M.E = E) : (M.restrictSubtype E)✶ = M✶.restrictSubtype E := by
-  rw [← hM, restrictSubtype_dual]
+lemma restrictSubtype_dual' (hM : M.E = E) :
+    (M.restrictSubtype ⟨E, hM.ge⟩)✶ = M✶.restrictSubtype ⟨E, hM.ge⟩ := by
+  subst E
+  exact restrictSubtype_dual
 
 set_option backward.isDefEq.respectTransparency false in
-/-- `M.restrictSubtype X` is isomorphic to `M ↾ X`. -/
-@[simp] lemma map_val_restrictSubtype_eq (M : Matroid α) (X : Set α) :
-    (M.restrictSubtype X).map (↑) Subtype.val_injective.injOn = M ↾ X := by
+/-- `M.restrictSubtype X` is isomorphic to `(M ↾ X).val`. -/
+@[simp] lemma map_val_restrictSubtype_eq (M : Matroid α) (X : Set.Iic M.E) :
+    (M.restrictSubtype X).map (↑) Subtype.val_injective.injOn = (M ↾ X).val := by
   simp [restrictSubtype, map_comap]
 
-/-- `M.restrictSubtype M.E` is isomorphic to `M`. -/
-lemma map_val_restrictSubtype_ground_eq (M : Matroid α) :
-    (M.restrictSubtype M.E).map (↑) Subtype.val_injective.injOn = M := by
-  simp
+/-- `M.restrictSubtype ⟨M.E, Subset.rfl⟩` is isomorphic to `M`. -/
+@[simp] lemma map_val_restrictSubtype_ground_eq (M : Matroid α) :
+    @Matroid.map M.E α (M.restrictSubtype ⟨M.E, Subset.rfl⟩)
+      Subtype.val Subtype.val_injective.injOn = M :=
+  (M.map_val_restrictSubtype_eq ⟨M.E, Subset.rfl⟩).trans (restrict_ground_eq_self M)
 
-instance [M.Finitary] {X : Set α} : (M.restrictSubtype X).Finitary := by
+instance [M.Finitary] : (M.restrictSubtype X).Finitary := by
   rw [restrictSubtype]; infer_instance
 
-instance [M.RankFinite] {X : Set α} : (M.restrictSubtype X).RankFinite := by
+instance [M.RankFinite] : (M.restrictSubtype X).RankFinite := by
   rw [restrictSubtype]; infer_instance
 
-instance [M.Finite] : (M.restrictSubtype M.E).Finite :=
+instance [M.Finite] : (M.restrictSubtype ⟨M.E, Subset.rfl⟩).Finite :=
   have := M.ground_finite.to_subtype
   ⟨Finite.ground_finite⟩
 
-instance [M.Nonempty] : (M.restrictSubtype M.E).Nonempty :=
+instance [M.Nonempty] : (M.restrictSubtype ⟨M.E, Subset.rfl⟩).Nonempty :=
   have := M.ground_nonempty.coe_sort
   ⟨by simp⟩
 
-instance [M.RankPos] : (M.restrictSubtype M.E).RankPos := by
-  obtain ⟨B, hB⟩ := (M.restrictSubtype M.E).exists_isBase
-  have hB' : M.IsBase ↑B := by simpa using hB.map Subtype.val_injective.injOn
+instance [M.RankPos] : (M.restrictSubtype ⟨M.E, Subset.rfl⟩).RankPos := by
+  obtain ⟨B, hB⟩ := (M.restrictSubtype ⟨M.E, Subset.rfl⟩).exists_isBase
+  have hB' : M.IsBase ↑B := restrictSubtype_ground_isBase_iff.mp hB
   exact hB.rankPos_of_nonempty <| by simpa using hB'.nonempty
 
 end restrictSubtype
