@@ -134,14 +134,14 @@ example {α : Type*} {m : SigmaAlgebra α} [mα : SigmaAlgebra α] (hm : m ≤ m
 section CondProb
 
 variable {α E : Type*} {m : SigmaAlgebra α} [mα : SigmaAlgebra α] {μ : Measure α}
-  [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  [NormedAddCommGroup E] [NormedSpace ℝ E]
 
 -- For a fixed integrand, versions of the conditional expectations of its indicators are additive
 -- on differences of null-measurable sets that need not be `m`-measurable.
-example {f g g' : α → E} {s t : Set α} (hs : NullMeasurableSet s μ) (ht : NullMeasurableSet t μ)
-    (hts : t ⊆ s) (hf : IntegrableOn f s μ) (hg : IsCondExp m μ (s.indicator f) g)
+example {f g g' : α → E} {s t : Set α} (ht : NullMeasurableSet t μ)
+    (hts : t ⊆ s) (hf : IntegrableOn f t μ) (hg : IsCondExp m μ (s.indicator f) g)
     (hg' : IsCondExp m μ (t.indicator f) g') : IsCondExp m μ ((s \ t).indicator f) (g - g') :=
-  hg.indicator_sdiff hg' hs ht hts hf
+  hg.indicator_sdiff hg' hts (.inr (hf.integrable_indicator₀ ht))
 
 -- The conditional probability of `∅` is `0` and that of `Set.univ` is `1` wherever they are
 -- defined; for a finite measure and a sub-σ-algebra, that of a complement is `1` minus that of the
@@ -155,7 +155,7 @@ example (h : HasUniqueCondExp m μ (Set.univ.indicator fun _ ↦ (1 : ℝ))) :
 
 example [IsFiniteMeasure μ] (hm : m ≤ mα) {s : Set α} (hs : NullMeasurableSet s μ) :
     μ⟦sᶜ | m⟧ = 1 - μ⟦s | m⟧ := by
-  rw [condExp_indicator_compl_one hs]
+  rw [condExp_indicator_compl_one hs (measure_ne_top μ _)]
 
 -- Versions of the conditional probabilities are countably additive on pairwise disjoint
 -- null-measurable sets.

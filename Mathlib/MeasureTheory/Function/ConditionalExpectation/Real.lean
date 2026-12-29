@@ -260,12 +260,13 @@ theorem IsCondExp.integral_norm_rpow_le {p : ℝ} (hp : 1 ≤ p) (hm : m ≤ m0)
         setIntegral_le_integral hfp.bochnerIntegralExists (.of_forall fun x ↦ by positivity)
           hfp.restrict.bochnerIntegralExists
 
+omit [CompleteSpace E] in
 /-- The integral of the norm of a conditional expectation of an integrable function is at most that
 of the norm of the function. -/
 theorem IsCondExp.integral_norm_le (hm : m ≤ m0) (h : IsCondExp m μ f g) (hf : Integrable f μ) :
     integral μ (fun x ↦ ‖g x‖) (h.integrable hf).norm.bochnerIntegralExists ≤
       integral μ _ hf.norm.bochnerIntegralExists := by
-  simpa using h.integral_norm_rpow_le le_rfl hm hf (by simpa using hf.norm)
+  simpa only [L1.norm_of_fun_eq_integral_norm] using h.norm_toL1_le hm hf
 
 theorem IsCondExp.setIntegral_norm_rpow_le {p : ℝ} (hp : 1 ≤ p) (hm : m ≤ m0)
     (h : IsCondExp m μ f g) (hf : Integrable f μ) (hfp : Integrable (fun x ↦ ‖f x‖ ^ p) μ)
@@ -274,6 +275,7 @@ theorem IsCondExp.setIntegral_norm_rpow_le {p : ℝ} (hp : 1 ≤ p) (hm : m ≤ 
       integral (μ.restrict s) _ hfp.restrict.bochnerIntegralExists :=
   (h.restrict hm hs).integral_norm_rpow_le hp hm hf.restrict hfp.restrict
 
+omit [CompleteSpace E] in
 theorem IsCondExp.setIntegral_norm_le (hm : m ≤ m0) (h : IsCondExp m μ f g) (hf : Integrable f μ)
     {s : Set α} (hs : s ∈ m) :
     integral (μ.restrict s) _ (h.integrable hf).norm.restrict.bochnerIntegralExists ≤

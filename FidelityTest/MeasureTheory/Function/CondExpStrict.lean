@@ -1,4 +1,5 @@
 import Mathlib.MeasureTheory.Function.ConditionalExpectation.Real
+import Mathlib.MeasureTheory.Measure.Count
 import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 import Mathlib.Probability.Martingale.Basic
 import Mathlib.Probability.Martingale.OptionalStopping
@@ -40,6 +41,104 @@ example {ι : Type*} [Countable ι] (hm : m ≤ m₀) {s : ι → Set α} {f : �
   IsCondExp.indicator_iUnion hm h hs hd hf hu
 
 end CountableAdditivity
+
+section ArithmeticTests
+
+open scoped ENNReal Topology
+
+variable {α E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  {m m₀ : SigmaAlgebra α} {μ : Measure α}
+
+example {ι : Type*} {t : Finset ι} {f g : ι → α → E}
+    (h : ∀ i ∈ t, IsCondExp m μ (f i) (g i)) (hf : ∀ i ∈ t, Integrable (f i) μ) :
+    IsCondExp m μ (∑ i ∈ t, f i) (∑ i ∈ t, g i) :=
+  IsCondExp.finsetSum h fun _ hi _ _ ↦ (hi.2 (hf _ hi.1)).elim
+
+example (f g : Empty → α → E) :
+    IsCondExp m μ (∑ i ∈ (∅ : Finset Empty), f i) (∑ i ∈ (∅ : Finset Empty), g i) :=
+  IsCondExp.finsetSum (fun i ↦ i.elim) fun i ↦ i.elim
+
+example {ι : Type*} {t : Finset ι} {f g : ι → α → E}
+    (h : ∀ i ∈ t, IsCondExp m μ (f i) (g i)) (k : ι)
+    (hf : ∀ i ∈ t, i ≠ k → Integrable (f i) μ) :
+    IsCondExp m μ (∑ i ∈ t, f i) (∑ i ∈ t, g i) :=
+  IsCondExp.finsetSum_of_integrable_except h k hf
+
+example {f f' : α → E} (hf : Integrable f μ)
+    (h : HasUniqueCondExp m μ f) (h' : HasUniqueCondExp m μ f') :
+    condExp m μ (f + f') (h.add h' (.inl hf)) = condExp m μ f h + condExp m μ f' h' :=
+  condExp_add (.inl hf) h h' _
+
+example [CompleteSpace E] {F G : ℕ → α → E} {f g : α → E} (hm : m ≤ m₀)
+    (h : ∀ n, IsCondExp m μ (F n) (G n)) (hF : ∀ n, AEStronglyMeasurable (F n) μ)
+    (b : α → ℝ) (hb : Integrable b μ) (hbound : ∀ n, ∀ᵐ x ∂μ, ‖F n x‖ ≤ b x)
+    (hf : ∀ᵐ x ∂μ, Tendsto (fun n ↦ F n x) atTop (𝓝 (f x)))
+    (hg : ∀ᵐ x ∂μ, Tendsto (fun n ↦ G n x) atTop (𝓝 (g x))) :
+    IsCondExp m μ f g :=
+  IsCondExp.of_tendsto hm h hF b hb hbound hf hg
+
+end ArithmeticTests
+
+namespace CondExpArithmeticBoundary
+
+private noncomputable abbrev μ : Measure ℕ := Measure.count
+
+private theorem const_eq_zero {c : ℝ} (h : Integrable (fun _ ↦ c) μ) : c = 0 := by
+  rcases integrable_const_iff.mp h with hc | hμ
+  · exact hc
+  · exact False.elim ((measure_lt_top μ univ).ne (Measure.count_apply_infinite infinite_univ))
+
+-- For a nonzero constant input, the only test event is the empty set.
+private theorem constant_version {c : ℝ} (hc : c ≠ 0) (v : ℝ) :
+    IsCondExp ⊥ μ (fun _ ↦ c) (fun _ ↦ v) := by
+  have empty (s : Set ℕ) (hs : s ∈ (⊥ : SigmaAlgebra ℕ))
+      (h : IntegrableOn (fun _ ↦ c) s μ) : s = ∅ := by
+    rcases SigmaAlgebra.mem_bot_iff.mp hs with rfl | rfl
+    · rfl
+    · exact False.elim (hc (const_eq_zero (integrableOn_univ.mp h)))
+  refine ⟨aestronglyMeasurable_const, fun s hs h ↦ ?_, fun s hs h ↦ ?_⟩
+  · rw [empty s hs h]
+    exact integrableOn_empty
+  · obtain rfl := empty s hs h
+    exact HasBochnerIntegral.empty.completedIntegral_eq.trans
+      HasBochnerIntegral.empty.completedIntegral_eq.symm
+
+-- Cancellation creates a new test event. The sum of these versions fails it.
+example : IsCondExp ⊥ μ (1 : ℕ → ℝ) 1 ∧ IsCondExp ⊥ μ (-1 : ℕ → ℝ) 0 ∧
+    ¬ IsCondExp ⊥ μ ((1 : ℕ → ℝ) + -1) (1 + 0) := by
+  refine ⟨constant_version one_ne_zero 1, constant_version (neg_ne_zero.mpr one_ne_zero) 0, ?_⟩
+  rw [add_neg_cancel, add_zero]
+  exact fun h ↦ one_ne_zero (const_eq_zero (h.integrable (integrable_zero _ _ _)))
+
+-- Even for the integrable input X = 0, the factor for 1 - X is not uniquely determined.
+example : ¬ HasUniqueCondExp ⊥ μ (1 : ℕ → ℝ) := by
+  intro h
+  have he := h.ae_eq_of_isCondExp (constant_version one_ne_zero 1)
+    (constant_version one_ne_zero 0)
+  exact one_ne_zero (Measure.ae_count_iff.mp he 0)
+
+-- The exact domain on real L¹ is the kernel of the integral.
+example {f : ℕ → ℝ} (hf : Integrable f μ) :
+    HasUniqueCondExp ⊥ μ f ↔ integral μ f hf.bochnerIntegralExists = 0 := by
+  rw [integral_eq_iff_hasBochnerIntegral]
+  constructor
+  · intro h
+    obtain ⟨g, hg⟩ := h.exists_isCondExp
+    obtain ⟨u, hu, hgu⟩ := hg.aestronglyMeasurable
+    obtain ⟨v, rfl⟩ := stronglyMeasurable_bot_iff.mp hu
+    obtain rfl := const_eq_zero ((hg.congr_right hgu).integrable hf)
+    exact HasBochnerIntegral.univ_iff.mp (((hg.congr_right hgu).hasBochnerIntegral_iff
+      (⊥ : SigmaAlgebra ℕ).univ_mem hf.integrableOn).mp HasBochnerIntegral.zero)
+  · intro h
+    refine .of_isCondExp bot_le hf (g := 0) ⟨aestronglyMeasurable_const,
+      fun _ _ _ ↦ (integrable_zero _ _ _).integrableOn, fun s hs _ ↦ ?_⟩
+    rcases SigmaAlgebra.mem_bot_iff.mp hs with rfl | rfl
+    · exact HasBochnerIntegral.empty.completedIntegral_eq.trans
+        HasBochnerIntegral.empty.completedIntegral_eq.symm
+    · exact HasBochnerIntegral.zero.completedIntegral_eq.trans
+        (HasBochnerIntegral.univ_iff.mpr h).completedIntegral_eq.symm
+
+end CondExpArithmeticBoundary
 
 /-! The fallback API is gone. -/
 

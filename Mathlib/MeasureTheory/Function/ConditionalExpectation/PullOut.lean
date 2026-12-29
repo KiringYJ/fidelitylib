@@ -51,10 +51,9 @@ conditional expectations exist nor that they are unique. The statements about th
 
 The proof of `IsCondExp.bilin_left` approximates `f` by `m`-simple functions on the `m`-measurable
 sets `{‖f‖ ≤ n}`, where it is bounded, and it combines the pieces with the dominated convergence
-theorem for conditional expectations (`IsCondExp.of_tendsto`). To let `n` tend to infinity, one
-needs that `B f k` is integrable. This follows from the fact that a conditional expectation of an
-integrable function does not increase the `L¹` norm, for every measure
-(`IsCondExp.integral_norm_le`).
+theorem for conditional expectations (`IsCondExp.of_tendsto_of_aestronglyMeasurable`).
+The proposed limit is already almost everywhere strongly measurable for the conditioning
+σ-algebra. Only the input truncations need an integrable bound, even for incomplete targets.
 
 ## Tags
 
@@ -97,13 +96,10 @@ private theorem isCondExp_bilin_simpleFunc (hm : m ≤ mΩ)
     rw [h_indicator, h_indicator]
     exact (h.comp_continuousLinearMap hg (B c)).indicator hm hs
   · obtain ⟨C₁, hC₁⟩ := @SimpleFunc.exists_forall_norm_le _ _ m _ u₁
-    obtain ⟨C₂, hC₂⟩ := @SimpleFunc.exists_forall_norm_le _ _ m _ u₂
     rw [h_add, h_add]
-    exact h₁.add h₂
+    exact h₁.add h₂ (.inl
       (B.integrable_of_bilin_of_bdd_left C₁ (u₁.stronglyMeasurable.mono hm).aestronglyMeasurable
-        (ae_of_all _ hC₁) hg)
-      (B.integrable_of_bilin_of_bdd_left C₂ (u₂.stronglyMeasurable.mono hm).aestronglyMeasurable
-        (ae_of_all _ hC₂) hg)
+        (ae_of_all _ hC₁) hg))
 
 /-- The pull-out property for a bounded `m`-strongly measurable function. Auxiliary lemma for
 `IsCondExp.bilin_left`. -/
@@ -111,25 +107,21 @@ private theorem isCondExp_bilin_of_norm_le (hm : m ≤ mΩ) {f : Ω → F}
     {g k : Ω → E} (h : IsCondExp m μ g k) (hf : StronglyMeasurable[m] f) (hg : Integrable g μ)
     {c : ℝ} (hc : 0 ≤ c) (hf_bound : ∀ ω, ‖f ω‖ ≤ c) :
     IsCondExp m μ (fun ω ↦ B (f ω) (g ω)) (fun ω ↦ B (f ω) (k ω)) := by
-  have hk : Integrable k μ := h.integrable hg
   have hfs_tendsto (ω : Ω) : Tendsto (hf.approxBounded c · ω) atTop (𝓝 (f ω)) :=
     hf.tendsto_approxBounded_of_norm_le (hf_bound ω)
   have hfs_bound := hf.norm_approxBounded_le hc
-  refine IsCondExp.of_tendsto hm (F := fun n ω ↦ B (hf.approxBounded c n ω) (g ω))
+  refine IsCondExp.of_tendsto_of_aestronglyMeasurable hm
+    (F := fun n ω ↦ B (hf.approxBounded c n ω) (g ω))
     (G := fun n ω ↦ B (hf.approxBounded c n ω) (k ω))
     (fun n ↦ isCondExp_bilin_simpleFunc B hm _ h hg)
     (fun n ↦ B.continuous₂.comp_aestronglyMeasurable₂
       ((hf.approxBounded c n).stronglyMeasurable.mono hm).aestronglyMeasurable hg.1)
     (fun ω ↦ ‖B‖ * c * ‖g ω‖) (hg.norm.const_mul _) (fun n ↦ ae_of_all _ fun ω ↦ ?_)
-    (ae_of_all _ fun ω ↦ ?_) (fun ω ↦ ‖B‖ * c * ‖k ω‖) (hk.norm.const_mul _)
-    (fun n ↦ ae_of_all _ fun ω ↦ ?_) (ae_of_all _ fun ω ↦ ?_) ?_
+    (ae_of_all _ fun ω ↦ ?_) (ae_of_all _ fun ω ↦ ?_) ?_
   · grw [B.le_opNorm₂, hfs_bound]
   · exact ((by fun_prop : Continuous (fun x ↦ B x (g ω))).tendsto (f ω)).comp (hfs_tendsto ω)
-  · grw [B.le_opNorm₂, hfs_bound]
   · exact ((by fun_prop : Continuous (fun x ↦ B x (k ω))).tendsto (f ω)).comp (hfs_tendsto ω)
   · exact B.continuous₂.comp_aestronglyMeasurable₂ hf.aestronglyMeasurable h.aestronglyMeasurable
-
-variable [CompleteSpace G]
 
 /-- The pull-out property for an `m`-strongly measurable function. Auxiliary lemma for
 `IsCondExp.bilin_left`. -/
@@ -140,10 +132,6 @@ private theorem isCondExp_bilin_of_stronglyMeasurable (hm : m ≤ mΩ)
   -- the `m`-measurable sets `S n` on which `f` is bounded by `n`, and the truncations of `f`
   let S (n : ℕ) : Set Ω := {ω | ‖f ω‖ ≤ n}
   have hS (n : ℕ) : S n ∈ m := hf.norm.measurable measurableSet_Iic
-  have hS_mono : Monotone S := fun n n' hn ω (hω : ‖f ω‖ ≤ n) ↦
-    show ‖f ω‖ ≤ n' from hω.trans (Nat.cast_le.2 hn)
-  have hS_univ : ⋃ n, S n = Set.univ :=
-    Set.eq_univ_of_forall fun ω ↦ Set.mem_iUnion.2 (exists_nat_ge ‖f ω‖)
   have hS_eventually (ω : Ω) : ∀ᶠ n in atTop, ω ∈ S n := by
     obtain ⟨N, hN⟩ := exists_nat_ge ‖f ω‖
     filter_upwards [eventually_ge_atTop N] with n hn
@@ -163,39 +151,13 @@ private theorem isCondExp_bilin_of_stronglyMeasurable (hm : m ≤ mΩ)
   have hF_int (n : ℕ) : Integrable (fun ω ↦ B (f' n ω) (g ω)) μ :=
     B.integrable_of_bilin_of_bdd_left n ((hf'_meas n).mono hm).aestronglyMeasurable
       (ae_of_all _ (hf'_bound n)) hg
-  have hG_int (n : ℕ) : Integrable (fun ω ↦ B (f' n ω) (k ω)) μ :=
-    (h_piece n).integrable (hF_int n)
   have hF_le (n : ℕ) (ω : Ω) : ‖B (f' n ω) (g ω)‖ ≤ ‖B (f ω) (g ω)‖ := by
     by_cases hω : ω ∈ S n <;> simp [f', hω]
-  have hG_le (n : ℕ) (ω : Ω) : ‖B (f' n ω) (k ω)‖ ≤ ‖B (f ω) (k ω)‖ := by
-    by_cases hω : ω ∈ S n <;> simp [f', hω]
-  -- the limit `B f k` is integrable, as the `L¹` norms of the truncations are bounded
-  have hψ_int : Integrable (fun ω ↦ B (f ω) (k ω)) μ := by
-    refine ⟨B.continuous₂.comp_aestronglyMeasurable₂ (hf.mono hm).aestronglyMeasurable
-      (h.aestronglyMeasurable' hm), hasFiniteIntegral_iff_enorm.2 ?_⟩
-    calc ∫⁻ ω, ‖B (f ω) (k ω)‖ₑ ∂μ
-      _ = ∫⁻ ω in ⋃ n, S n, ‖B (f ω) (k ω)‖ₑ ∂μ := by rw [hS_univ, Measure.restrict_univ]
-      _ = ⨆ n, ∫⁻ ω in S n, ‖B (f ω) (k ω)‖ₑ ∂μ :=
-        setLIntegral_iUnion_of_directed _ hS_mono.directed_le
-      _ ≤ ENNReal.ofReal (integral μ _ hfg.norm.bochnerIntegralExists) := by
-        refine iSup_le fun n ↦ ?_
-        calc ∫⁻ ω in S n, ‖B (f ω) (k ω)‖ₑ ∂μ
-          _ = ∫⁻ ω in S n, ‖B (f' n ω) (k ω)‖ₑ ∂μ :=
-            setLIntegral_congr_fun (hm (hS n)) fun ω hω ↦ by rw [hf'_eq n hω]
-          _ ≤ ∫⁻ ω, ‖B (f' n ω) (k ω)‖ₑ ∂μ := setLIntegral_le_lintegral _ _
-          _ = ENNReal.ofReal (integral μ _ (hG_int n).norm.bochnerIntegralExists) :=
-            (ofReal_integral_norm_eq_lintegral_enorm (hG_int n)).symm
-          _ ≤ ENNReal.ofReal (integral μ _ (hF_int n).norm.bochnerIntegralExists) :=
-            ENNReal.ofReal_le_ofReal ((h_piece n).integral_norm_le hm (hF_int n))
-          _ ≤ ENNReal.ofReal (integral μ _ hfg.norm.bochnerIntegralExists) :=
-            ENNReal.ofReal_le_ofReal (integral_mono (hF_int n).norm.bochnerIntegralExists
-              hfg.norm.bochnerIntegralExists (hF_le n))
-      _ < ∞ := ENNReal.ofReal_lt_top
   -- the truncations are eventually equal to `f`, so dominated convergence concludes
-  refine IsCondExp.of_tendsto hm (F := fun n ω ↦ B (f' n ω) (g ω))
+  refine IsCondExp.of_tendsto_of_aestronglyMeasurable hm
+    (F := fun n ω ↦ B (f' n ω) (g ω))
     (G := fun n ω ↦ B (f' n ω) (k ω)) h_piece (fun n ↦ (hF_int n).1) _ hfg.norm
-    (fun n ↦ ae_of_all _ (hF_le n)) (ae_of_all _ fun ω ↦ ?_) _ hψ_int.norm
-    (fun n ↦ ae_of_all _ (hG_le n)) (ae_of_all _ fun ω ↦ ?_)
+    (fun n ↦ ae_of_all _ (hF_le n)) (ae_of_all _ fun ω ↦ ?_) (ae_of_all _ fun ω ↦ ?_)
     (B.continuous₂.comp_aestronglyMeasurable₂ hf.aestronglyMeasurable h.aestronglyMeasurable)
   · refine tendsto_const_nhds.congr' ((hS_eventually ω).mono fun n hn ↦ ?_)
     dsimp only
@@ -231,7 +193,7 @@ theorem IsCondExp.bilin_right (hm : m ≤ mΩ) {f k : Ω → F} {g : Ω → E}
 /-- **Pull-out property** of the conditional expectation: if `k` is a conditional expectation of an
 integrable function `g` given `m`, `f` is almost everywhere `m`-strongly measurable and `f • g` is
 integrable, then `f • k` is a conditional expectation of `f • g`. -/
-theorem IsCondExp.smul_left [CompleteSpace E] (hm : m ≤ mΩ) {f : Ω → ℝ} {g k : Ω → E}
+theorem IsCondExp.smul_left (hm : m ≤ mΩ) {f : Ω → ℝ} {g k : Ω → E}
     (h : IsCondExp m μ g k) (hf : AEStronglyMeasurable[m] f μ) (hfg : Integrable (f • g) μ)
     (hg : Integrable g μ) : IsCondExp m μ (f • g) (f • k) :=
   h.bilin_left (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] E →L[ℝ] E) hm hf hfg hg
@@ -239,7 +201,7 @@ theorem IsCondExp.smul_left [CompleteSpace E] (hm : m ≤ mΩ) {f : Ω → ℝ} 
 /-- **Pull-out property** of the conditional expectation: if `k` is a conditional expectation of an
 integrable function `f` given `m`, `g` is almost everywhere `m`-strongly measurable and `f • g` is
 integrable, then `k • g` is a conditional expectation of `f • g`. -/
-theorem IsCondExp.smul_right [CompleteSpace E] (hm : m ≤ mΩ) {f k : Ω → ℝ} {g : Ω → E}
+theorem IsCondExp.smul_right (hm : m ≤ mΩ) {f k : Ω → ℝ} {g : Ω → E}
     (h : IsCondExp m μ f k) (hg : AEStronglyMeasurable[m] g μ) (hfg : Integrable (f • g) μ)
     (hf : Integrable f μ) : IsCondExp m μ (f • g) (k • g) :=
   h.bilin_right (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] E →L[ℝ] E) hm hg hfg hf
@@ -290,7 +252,7 @@ theorem condExp_bilin_right (hm : m ≤ mΩ) {f : Ω → F} {g : Ω → E}
 
 /-- **Pull-out property** of the conditional expectation as an almost everywhere class:
 `μ[f • g | m] = f • μ[g | m]`. -/
-theorem condExp_smul_left [CompleteSpace E] (hm : m ≤ mΩ) {f : Ω → ℝ} {g : Ω → E}
+theorem condExp_smul_left (hm : m ≤ mΩ) {f : Ω → ℝ} {g : Ω → E}
     (hf : AEStronglyMeasurable[m] f μ) (hfg : Integrable (f • g) μ) (hg : Integrable g μ)
     (h : HasUniqueCondExp m μ g) (h' : HasUniqueCondExp m μ (f • g)) :
     condExp m μ (f • g) h' = (f : (ae μ).Germ ℝ) • condExp m μ g h := by
@@ -299,7 +261,7 @@ theorem condExp_smul_left [CompleteSpace E] (hm : m ≤ mΩ) {f : Ω → ℝ} {g
 
 /-- **Pull-out property** of the conditional expectation as an almost everywhere class:
 `μ[f • g | m] = μ[f | m] • g`. -/
-theorem condExp_smul_right [CompleteSpace E] (hm : m ≤ mΩ) {f : Ω → ℝ} {g : Ω → E}
+theorem condExp_smul_right (hm : m ≤ mΩ) {f : Ω → ℝ} {g : Ω → E}
     (hg : AEStronglyMeasurable[m] g μ) (hfg : Integrable (f • g) μ) (hf : Integrable f μ)
     (h : HasUniqueCondExp m μ f) (h' : HasUniqueCondExp m μ (f • g)) :
     condExp m μ (f • g) h' = condExp m μ f h • (g : (ae μ).Germ E) := by

@@ -134,30 +134,30 @@ theorem isCondExp_indicator_univ (c : E) :
 
 namespace IsCondExp
 
-/-- Conditional expectations of the indicators of null-measurable sets `t ⊆ s`, for a function
-integrable on `s`, give one of the indicator of `s \ t` by subtraction. -/
+/-- For nested sets, subtracting the versions gives a version on the difference when
+either indicator is integrable. -/
 theorem indicator_sdiff (hs : IsCondExp m μ (s.indicator f) g)
-    (ht : IsCondExp m μ (t.indicator f) g') (hs_null : NullMeasurableSet s μ)
-    (ht_null : NullMeasurableSet t μ) (hts : t ⊆ s) (hf : IntegrableOn f s μ) :
+    (ht : IsCondExp m μ (t.indicator f) g') (hts : t ⊆ s)
+    (hf : Integrable (s.indicator f) μ ∨ Integrable (t.indicator f) μ) :
     IsCondExp m μ ((s \ t).indicator f) (g - g') := by
   rw [Set.indicator_sdiff hts]
-  exact hs.sub ht (hf.integrable_indicator₀ hs_null)
-    ((hf.mono_set hts).integrable_indicator₀ ht_null)
+  exact hs.sub ht hf
 
-/-- Conditional expectations of an integrable function and of its indicator on a null-measurable
-set `s` give one of its indicator on `sᶜ` by subtraction. -/
+/-- The complement identity only needs integrability of the function or its indicator. -/
 theorem indicator_compl (h : IsCondExp m μ f g) (hs : IsCondExp m μ (s.indicator f) g')
-    (hs_null : NullMeasurableSet s μ) (hf : Integrable f μ) :
+    (hf : Integrable f μ ∨ Integrable (s.indicator f) μ) :
     IsCondExp m μ (sᶜ.indicator f) (g - g') := by
   rw [Set.indicator_compl]
-  exact h.sub hs hf (hf.integrableOn.integrable_indicator₀ hs_null)
+  exact h.sub hs hf
 
-/-- For a finite measure, `1` minus a conditional probability of a null-measurable set `s` is a
-conditional probability of its complement. -/
-theorem indicator_compl_one [IsFiniteMeasure μ] {g : α → ℝ}
-    (hs : IsCondExp m μ (s.indicator fun _ ↦ (1 : ℝ)) g) (hs_null : NullMeasurableSet s μ) :
+/-- For a null-measurable set of finite mass, subtracting a conditional probability
+from one gives a conditional probability of the complement. -/
+theorem indicator_compl_one {g : α → ℝ}
+    (hs : IsCondExp m μ (s.indicator fun _ ↦ (1 : ℝ)) g) (hs_null : NullMeasurableSet s μ)
+    (hfin : μ s ≠ ∞) :
     IsCondExp m μ (sᶜ.indicator fun _ ↦ (1 : ℝ)) (1 - g) :=
-  (isCondExp_const (1 : ℝ)).indicator_compl hs hs_null (integrable_const 1)
+  (isCondExp_const (1 : ℝ)).indicator_compl hs
+    (.inr ((integrableOn_const hfin).integrable_indicator₀ hs_null))
 
 open Function in
 /-- For countably many disjoint null-measurable sets, conditional expectations of the indicators
@@ -194,15 +194,15 @@ theorem condExp_indicator_univ_one (h : HasUniqueCondExp m μ (Set.univ.indicato
     condExp m μ (Set.univ.indicator fun _ ↦ (1 : ℝ)) h = 1 :=
   (isCondExp_indicator_univ (1 : ℝ)).condExp_eq h
 
-/-- For a finite measure, the conditional probability of the complement of a null-measurable set is
-`1` minus that of the set. -/
-theorem condExp_indicator_compl_one [IsFiniteMeasure μ] (hs : NullMeasurableSet s μ)
+/-- For a null-measurable set of finite mass, the conditional probability of the complement
+is one minus that of the set whenever both are uniquely determined. -/
+theorem condExp_indicator_compl_one (hs : NullMeasurableSet s μ) (hfin : μ s ≠ ∞)
     (h : HasUniqueCondExp m μ (s.indicator fun _ ↦ (1 : ℝ)))
     (h' : HasUniqueCondExp m μ (sᶜ.indicator fun _ ↦ (1 : ℝ))) :
     condExp m μ (sᶜ.indicator fun _ ↦ (1 : ℝ)) h' =
       1 - condExp m μ (s.indicator fun _ ↦ (1 : ℝ)) h := by
   obtain ⟨g, hg⟩ := h.exists_isCondExp
-  rw [hg.condExp_eq h, (hg.indicator_compl_one hs).condExp_eq h', Germ.coe_sub, Germ.coe_one]
+  rw [hg.condExp_eq h, (hg.indicator_compl_one hs hfin).condExp_eq h', Germ.coe_sub, Germ.coe_one]
 
 /-- Almost everywhere equal sets have the same conditional expectations of indicators. -/
 theorem condExp_indicator_congr_ae_set (hst : s =ᵐ[μ] t) (h : HasUniqueCondExp m μ (s.indicator f))

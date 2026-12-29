@@ -217,10 +217,11 @@ private lemma isCondExp_inter_of_mem_generateFrom (hm' : m' ≤ mΩ) {p : Set (S
     have hv' := hgen v hv
     obtain ⟨gv, hgv⟩ := exists_isCondExp_indicator hm' hv'
     have h_compl : gu =ᵐ[μ] 1 - gv :=
-      hgu.ae_eq hm' (integrable_indicator_one hv'.compl) (hgv.indicator_compl_one hv')
+      hgu.ae_eq hm' (integrable_indicator_one hv'.compl)
+        (hgv.indicator_compl_one hv' (measure_ne_top μ _))
     rw [show t ∩ vᶜ = t \ (t ∩ v) by rw [Set.sdiff_self_inter, Set.sdiff_eq]]
-    refine (hgt.indicator_sdiff (ihv hgv) ht (ht.inter hv') Set.inter_subset_left
-      (integrable_const 1).integrableOn).congr_right ?_
+    refine (hgt.indicator_sdiff (ihv hgv) Set.inter_subset_left
+      (.inl (integrable_indicator_one ht))).congr_right ?_
     filter_upwards [h_compl] with ω hω
     simp only [Pi.sub_apply, Pi.mul_apply, Pi.one_apply] at hω ⊢
     rw [hω]

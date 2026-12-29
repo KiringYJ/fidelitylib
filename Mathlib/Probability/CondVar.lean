@@ -237,8 +237,7 @@ theorem isCondVar_condExp_sq_sub_sq_condExp (hm : m ≤ m₀) (hX : Integrable X
   -- pull-out property: `g * g` is a conditional expectation of `X * g`
   have h_mul : IsCondExp m μ (X * g) (g * g) := hg.mul_right hm hg.aestronglyMeasurable hXg hX
   have h_sq : IsCondExp m μ (g ^ 2) (g ^ 2) := isCondExp_self (hg.aestronglyMeasurable.pow 2)
-  have h := (hk.sub (h_mul.smul (2 : ℝ)) hX_sq (hXg.smul (2 : ℝ))).add h_sq
-    (hX_sq.sub (hXg.smul (2 : ℝ))) hg₂.integrable_sq
+  have h := (hk.sub (h_mul.smul (2 : ℝ)) (.inl hX_sq)).add h_sq (.inr hg₂.integrable_sq)
   refine ⟨g, hg, h.congr (.of_forall fun ω ↦ ?_) (.of_forall fun ω ↦ ?_)⟩
   all_goals
     simp only [Pi.add_apply, Pi.sub_apply, Pi.smul_apply, Pi.mul_apply, Pi.pow_apply, smul_eq_mul]

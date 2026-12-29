@@ -266,6 +266,26 @@ theorem comp_continuousLinearMap (h : IsCondExp m μ f g) (hf : Integrable f μ)
   integrableOn s hs _ := T.integrable_comp (h.integrableOn s hs hf.integrableOn)
   completedIntegral_eq _ hs _ := h.completedIntegral_comp_eq hs hf.integrableOn T
 
+open UniformSpace in
+/-- Reflect a conditional expectation through the completion when the candidate already has
+an almost everywhere strongly measurable representative for the conditioning σ-algebra. -/
+theorem of_comp_toComplL (hm : m ≤ m₀) (hf : Integrable f μ)
+    (hgm : AEStronglyMeasurable[m] g μ)
+    (hj : IsCondExp m μ ((Completion.toComplL : E →L[ℝ] Completion E) ∘ f)
+      ((Completion.toComplL : E →L[ℝ] Completion E) ∘ g)) : IsCondExp m μ f g := by
+  let j : E →L[ℝ] Completion E := Completion.toComplL
+  have hg : Integrable g μ := by
+    have hgm' : AEStronglyMeasurable g μ :=
+      (hgm.stronglyMeasurable_mk.mono hm).aestronglyMeasurable.congr hgm.ae_eq_mk.symm
+    apply (integrable_norm_iff hgm').mp
+    simpa only [Function.comp_apply, j, Completion.coe_toComplL, Completion.norm_coe]
+      using (hj.integrable (j.integrable_comp hf)).norm
+  refine ⟨hgm, fun _ _ _ ↦ hg.integrableOn, fun s hs _ ↦ ?_⟩
+  have h₁ := (j.integrable_comp (hf.restrict (s := s))).hasBochnerIntegral
+  have h₂ := (j.integrable_comp (hg.restrict (s := s))).hasBochnerIntegral
+  rw [L1.completedIntegral_apply, L1.completedIntegral_apply]
+  exact h₂.unique ((hj.hasBochnerIntegral_iff hs (j.integrable_comp hf.restrict)).mpr h₁)
+
 /-- Two conditional expectations agree a.e. The difference of their completed integrals
 vanishes on every conditioning event, so the difference has target-valued integral zero. -/
 theorem ae_eq (hm : m ≤ m₀) (hf : Integrable f μ) (h₁ : IsCondExp m μ f g)
@@ -305,34 +325,97 @@ theorem smul [NormedSpace 𝕜 E] [SMulCommClass ℝ 𝕜 E] (h : IsCondExp m μ
 theorem neg (h : IsCondExp m μ f g) : IsCondExp m μ (-f) (-g) := by
   simpa only [neg_one_smul] using h.smul (-1 : ℝ)
 
-theorem add (h : IsCondExp m μ f g) (h' : IsCondExp m μ f' g') (hf : Integrable f μ)
-    (hf' : Integrable f' μ) : IsCondExp m μ (f + f') (g + g') where
-  aestronglyMeasurable := h.aestronglyMeasurable.add h'.aestronglyMeasurable
-  integrableOn s hs _ :=
-    (h.integrableOn s hs hf.integrableOn).add (h'.integrableOn s hs hf'.integrableOn)
-  completedIntegral_eq s hs _ := by
-    rw [Integrable.toL1_add _ _ (h.integrableOn s hs hf.integrableOn)
-      (h'.integrableOn s hs hf'.integrableOn),
-      Integrable.toL1_add _ _ hf.integrableOn hf'.integrableOn, map_add, map_add,
-      h.completedIntegral_eq s hs hf.integrableOn, h'.completedIntegral_eq s hs hf'.integrableOn]
+/-- Addition of versions is valid when every test event for the sum tests the summands.
+It suffices to check the first summand, since the other is recovered by subtraction. -/
+theorem add_of_integrableOn (h : IsCondExp m μ f g) (h' : IsCondExp m μ f' g')
+    (hf : ∀ s ∈ m, IntegrableOn (f + f') s μ → IntegrableOn f s μ) :
+    IsCondExp m μ (f + f') (g + g') := by
+  have hf' (s) (hs : s ∈ m) (hff' : IntegrableOn (f + f') s μ) : IntegrableOn f' s μ := by
+    simpa only [add_sub_cancel_left] using hff'.sub (hf s hs hff')
+  refine ⟨h.aestronglyMeasurable.add h'.aestronglyMeasurable, fun s hs hff' ↦
+    (h.integrableOn s hs (hf s hs hff')).add (h'.integrableOn s hs (hf' s hs hff')), ?_⟩
+  intro s hs hff'
+  have hi := hf s hs hff'
+  have hi' := hf' s hs hff'
+  rw [Integrable.toL1_add _ _ (h.integrableOn s hs hi) (h'.integrableOn s hs hi'),
+    Integrable.toL1_add _ _ hi hi', map_add, map_add, h.completedIntegral_eq s hs hi,
+    h'.completedIntegral_eq s hs hi']
 
-theorem sub (h : IsCondExp m μ f g) (h' : IsCondExp m μ f' g') (hf : Integrable f μ)
-    (hf' : Integrable f' μ) : IsCondExp m μ (f - f') (g - g') := by
-  simpa only [sub_eq_add_neg] using h.add h'.neg hf hf'.neg
+/-- One integrable summand rules out cancellation of two nonintegrable inputs. -/
+theorem add (h : IsCondExp m μ f g) (h' : IsCondExp m μ f' g')
+    (hf : Integrable f μ ∨ Integrable f' μ) : IsCondExp m μ (f + f') (g + g') := by
+  refine h.add_of_integrableOn h' fun s _ hsum ↦ ?_
+  rcases hf with hf | hf'
+  · exact hf.integrableOn
+  · simpa only [add_sub_cancel_right] using hsum.sub hf'.integrableOn
 
-theorem finsetSum {ι : Type*} {t : Finset ι} {f g : ι → α → E}
-    (h : ∀ i ∈ t, IsCondExp m μ (f i) (g i)) (hf : ∀ i ∈ t, Integrable (f i) μ) :
+/-- Subtraction of versions when each test for the difference tests both inputs. -/
+theorem sub_of_integrableOn (h : IsCondExp m μ f g) (h' : IsCondExp m μ f' g')
+    (hf : ∀ s ∈ m, IntegrableOn (f - f') s μ → IntegrableOn f s μ) :
+    IsCondExp m μ (f - f') (g - g') := by
+  simp only [sub_eq_add_neg] at hf ⊢
+  exact h.add_of_integrableOn h'.neg hf
+
+/-- Versions can be subtracted when either input is integrable. -/
+theorem sub (h : IsCondExp m μ f g) (h' : IsCondExp m μ f' g')
+    (hf : Integrable f μ ∨ Integrable f' μ) : IsCondExp m μ (f - f') (g - g') := by
+  simpa only [sub_eq_add_neg] using h.add h'.neg (hf.imp_right Integrable.neg)
+
+/-- A finite sum of versions is a version if every test event for the sum tests each input. -/
+theorem finsetSum_of_integrableOn {ι : Type*} {t : Finset ι} {f g : ι → α → E}
+    (h : ∀ i ∈ t, IsCondExp m μ (f i) (g i))
+    (hf : ∀ s ∈ m, IntegrableOn (∑ i ∈ t, f i) s μ → ∀ i ∈ t, IntegrableOn (f i) s μ) :
     IsCondExp m μ (∑ i ∈ t, f i) (∑ i ∈ t, g i) := by
   classical
-  induction t using Finset.induction_on with
-  | empty => simpa using zero
-  | insert i t hit ih =>
-    rw [Finset.sum_insert hit, Finset.sum_insert hit]
-    exact (h i (Finset.mem_insert_self i t)).add
-      (ih (fun j hj ↦ h j (Finset.mem_insert_of_mem hj))
-        (fun j hj ↦ hf j (Finset.mem_insert_of_mem hj)))
-      (hf i (Finset.mem_insert_self i t)) (integrable_finsetSum' t fun j hj ↦
-        hf j (Finset.mem_insert_of_mem hj))
+  refine ⟨?_, fun s hs hint ↦ integrable_finsetSum' t fun i hi ↦
+    (h i hi).integrableOn s hs (hf s hs hint i hi), ?_⟩
+  · exact Finset.sum_induction g (fun u ↦ AEStronglyMeasurable[m] u μ)
+      (fun _ _ ↦ AEStronglyMeasurable.add) aestronglyMeasurable_zero
+      (fun i hi ↦ (h i hi).aestronglyMeasurable)
+  intro s hs hint
+  have hi := hf s hs hint
+  have hg (i) (hit : i ∈ t) := (h i hit).integrableOn s hs (hi i hit)
+  have aux (u : Finset ι) (hu : u ⊆ t) :
+      ∀ (hgu : IntegrableOn (∑ i ∈ u, g i) s μ) (hfu : IntegrableOn (∑ i ∈ u, f i) s μ),
+        L1.completedIntegral (Integrable.toL1 _ hgu) =
+          L1.completedIntegral (Integrable.toL1 _ hfu) := by
+    induction u using Finset.induction_on with
+    | empty => simp
+    | insert i u hiu ih =>
+      rw [Finset.sum_insert hiu, Finset.sum_insert hiu]
+      intro hgu hfu
+      obtain ⟨hit, hut⟩ := Finset.insert_subset_iff.mp hu
+      have gu := integrable_finsetSum' u fun j hj ↦ hg j (hut hj)
+      have fu := integrable_finsetSum' u fun j hj ↦ hi j (hut hj)
+      rw [Integrable.toL1_add _ _ (hg i hit) gu, Integrable.toL1_add _ _ (hi i hit) fu,
+        map_add, map_add, (h i hit).completedIntegral_eq s hs (hi i hit), ih hut gu fu]
+  exact aux t (Finset.Subset.refl _) _ _
+
+/-- Versions can be summed over a finite set if at most one input is nonintegrable.
+This includes the empty sum. -/
+theorem finsetSum {ι : Type*} {t : Finset ι} {f g : ι → α → E}
+    (h : ∀ i ∈ t, IsCondExp m μ (f i) (g i))
+    (hf : Set.Subsingleton {i | i ∈ t ∧ ¬ Integrable (f i) μ}) :
+    IsCondExp m μ (∑ i ∈ t, f i) (∑ i ∈ t, g i) := by
+  classical
+  refine finsetSum_of_integrableOn h fun s _ hint i hi ↦ ?_
+  by_cases hfi : Integrable (f i) μ
+  · exact hfi.integrableOn
+  have hrest : Integrable (∑ j ∈ t.erase i, f j) μ := by
+    refine integrable_finsetSum' _ fun j hj ↦ ?_
+    obtain ⟨hne, hjt⟩ := Finset.mem_erase.mp hj
+    exact by_contra fun hfj ↦ hne (hf ⟨hjt, hfj⟩ ⟨hi, hfi⟩)
+  rw [← Finset.sum_erase_add _ _ hi] at hint
+  simpa only [add_sub_cancel_left] using hint.sub hrest.integrableOn
+
+/-- A specified exceptional index need not be integrable. -/
+theorem finsetSum_of_integrable_except {ι : Type*} {t : Finset ι} {f g : ι → α → E}
+    (h : ∀ i ∈ t, IsCondExp m μ (f i) (g i)) (k : ι)
+    (hf : ∀ i ∈ t, i ≠ k → Integrable (f i) μ) :
+    IsCondExp m μ (∑ i ∈ t, f i) (∑ i ∈ t, g i) := by
+  refine finsetSum h ?_
+  rintro i ⟨hi, hfi⟩ j ⟨hj, hfj⟩
+  exact (not_not.mp (mt (hf i hi) hfi)).trans (not_not.mp (mt (hf j hj) hfj)).symm
 
 /-- **Tower property**: a conditional expectation given `m₁ ≤ m₂` of a conditional expectation
 given `m₂` is a conditional expectation given `m₁`. -/
@@ -353,35 +436,6 @@ theorem of_trans {m₁ m₂ : SigmaAlgebra α} {k : α → E} (h₁₂ : m₁ �
   completedIntegral_eq s hs _ :=
     (h₁.completedIntegral_eq s hs hf.integrableOn).trans
       (h₂.completedIntegral_eq s (h₁₂ hs) hf.integrableOn).symm
-
-/-- **Dominated convergence**: if `G n` is a conditional expectation of `F n` for every `n`, and
-`F n` and `G n` converge almost everywhere to `f` and `g` with integrable bounds, then the almost
-everywhere `m`-strongly measurable `g` is a conditional expectation of `f`. -/
-theorem of_tendsto (hm : m ≤ m₀) {F G : ℕ → α → E} (hFG : ∀ n, IsCondExp m μ (F n) (G n))
-    (hF_meas : ∀ n, AEStronglyMeasurable (F n) μ) (bF : α → ℝ) (hbF : Integrable bF μ)
-    (hF_bound : ∀ n, ∀ᵐ x ∂μ, ‖F n x‖ ≤ bF x)
-    (hF : ∀ᵐ x ∂μ, Tendsto (fun n ↦ F n x) atTop (𝓝 (f x))) (bG : α → ℝ) (hbG : Integrable bG μ)
-    (hG_bound : ∀ n, ∀ᵐ x ∂μ, ‖G n x‖ ≤ bG x)
-    (hG : ∀ᵐ x ∂μ, Tendsto (fun n ↦ G n x) atTop (𝓝 (g x))) (hgm : AEStronglyMeasurable[m] g μ) :
-    IsCondExp m μ f g := by
-  have hF_int n : Integrable (F n) μ := hbF.mono' (hF_meas n) (hF_bound n)
-  have hg_bound : ∀ᵐ x ∂μ, ‖g x‖ ≤ bG x := by
-    filter_upwards [hG, ae_all_iff.2 hG_bound] with x hx hxb
-    exact le_of_tendsto' (continuous_norm.tendsto _ |>.comp hx) hxb
-  have hg_int : Integrable g μ :=
-    hbG.mono' ((hgm.stronglyMeasurable_mk.mono hm).aestronglyMeasurable.congr hgm.ae_eq_mk.symm)
-      hg_bound
-  refine ⟨hgm, fun s _ _ ↦ hg_int.integrableOn, fun s hs hf ↦ ?_⟩
-  have h_lim_G := tendsto_toL1_of_dominated_convergence (μ := μ.restrict s)
-    (fun n ↦ ((hFG n).integrable (hF_int n)).restrict) hg_int.restrict hbG.restrict
-    (fun n ↦ ae_restrict_of_ae (hG_bound n)) (ae_restrict_of_ae hG)
-  have h_lim_F := tendsto_toL1_of_dominated_convergence (μ := μ.restrict s)
-    (fun n ↦ (hF_int n).restrict) hf hbF.restrict
-    (fun n ↦ ae_restrict_of_ae (hF_bound n)) (ae_restrict_of_ae hF)
-  have hcont := (L1.completedIntegral (E := E) (μ := μ.restrict s)).continuous
-  refine tendsto_nhds_unique ((hcont.tendsto _).comp h_lim_G)
-    (((hcont.tendsto _).comp h_lim_F).congr' (Eventually.of_forall fun n ↦ ?_))
-  exact ((hFG n).completedIntegral_eq s hs (hF_int n).integrableOn).symm
 
 end IsCondExp
 
@@ -535,17 +589,7 @@ theorem isCondExp_of_forall_setIntegral_eq (hm : m ≤ m₀) [SigmaFinite (μ.tr
     intro s hs hμs
     simpa only [Function.comp_def, Pi.sub_def, map_sub, map_zero] using
       (hg_eq s hs hμs).continuousLinearMap j
-  have hg : Integrable g μ := by
-    have hgm' : AEStronglyMeasurable g μ :=
-      (hgm.stronglyMeasurable_mk.mono hm).aestronglyMeasurable.congr hgm.ae_eq_mk.symm
-    apply (integrable_norm_iff hgm').mp
-    simpa only [Function.comp_apply, j, UniformSpace.Completion.coe_toComplL,
-      UniformSpace.Completion.norm_coe] using (hj.integrable (j.integrable_comp hf)).norm
-  refine ⟨hgm, fun _ _ _ ↦ hg.integrableOn, fun s hs _ ↦ ?_⟩
-  have h₁ := (j.integrable_comp (hf.restrict (s := s))).hasBochnerIntegral
-  have h₂ := (j.integrable_comp (hg.restrict (s := s))).hasBochnerIntegral
-  rw [L1.completedIntegral_apply, L1.completedIntegral_apply]
-  exact h₂.unique ((hj.hasBochnerIntegral_iff hs (j.integrable_comp hf.restrict)).mpr h₁)
+  exact IsCondExp.of_comp_toComplL hm hf hgm hj
 
 /-- For an almost everywhere `m`-measurable function `G` that is finite almost everywhere and a
 null-measurable set `t` of finite measure, `fun x ↦ (G x).toReal` is a conditional expectation of
@@ -660,6 +704,118 @@ theorem restrict (hm : m ≤ m₀) (h : IsCondExp m μ f g) (hs : s ∈ m) :
       rw [Measure.restrict_restrict (hm ht)]
       exact fun hft _ ↦ h.completedIntegral_eq _ (m.inter_mem ht hs) hft
     apply key
+
+private theorem norm_toL1_le_of_complete [CompleteSpace E] (hm : m ≤ m₀) (h : IsCondExp m μ f g)
+    (hf : Integrable f μ) : ‖(h.integrable hf).toL1 g‖ ≤ ‖hf.toL1 f‖ := by
+  obtain ⟨s, hs, hσ, hz⟩ :=
+    exists_mem_sigmaFinite_trim_restrict hm (h.integrable hf) h.aestronglyMeasurable
+  let T := condExpL1CLM E hm (μ.restrict s)
+  have he : T (hf.restrict.toL1 f) = (h.integrable hf).restrict.toL1 g := by
+    apply Lp.ext
+    exact ((isCondExp_condExpL1CLM hm hf.restrict).ae_eq hm hf.restrict
+      (h.restrict hm hs)).trans (h.integrable hf).restrict.coeFn_toL1.symm
+  have hle : ‖((h.integrable hf).restrict (s := s)).toL1 g‖ ≤
+      ‖(hf.restrict (s := s)).toL1 f‖ := by
+    rw [← he]
+    simpa using T.le_of_opNorm_le norm_condExpL1CLM_le (hf.restrict.toL1 f)
+  have hz' : ∫⁻ a in sᶜ, ‖g a‖ₑ ∂μ = 0 := by
+    refine (lintegral_congr_ae ?_).trans lintegral_zero
+    filter_upwards [hz] with a ha
+    simp [ha]
+  rw [← enorm_le_iff_norm_le, Integrable.enorm_toL1, Integrable.enorm_toL1,
+    ← lintegral_add_compl _ (hm hs), hz', add_zero]
+  rw [← enorm_le_iff_norm_le, Integrable.enorm_toL1, Integrable.enorm_toL1] at hle
+  exact hle.trans (lintegral_mono' Measure.restrict_le_self le_rfl)
+
+open UniformSpace in
+/-- The L¹ norm of a supplied version never exceeds the L¹ norm of the input, even if
+the conditioning σ-algebra is not σ-finite. -/
+theorem norm_toL1_le (hm : m ≤ m₀) (h : IsCondExp m μ f g)
+    (hf : Integrable f μ) : ‖(h.integrable hf).toL1 g‖ ≤ ‖hf.toL1 f‖ := by
+  let j : E →L[ℝ] Completion E := Completion.toComplL
+  have hle := (h.comp_continuousLinearMap hf j).norm_toL1_le_of_complete hm
+    (j.integrable_comp hf)
+  simpa only [Integrable.norm_toL1_eq_lintegral_norm, Function.comp_apply, j,
+    Completion.coe_toComplL, Completion.norm_coe] using hle
+
+private theorem restrict_toL1 (s : Set α) (hf : Integrable f μ) :
+    LpToLpRestrictCLM α E ℝ μ 1 s (hf.toL1 f) = hf.restrict.toL1 f := by
+  apply Lp.ext
+  exact (LpToLpRestrictCLM_coeFn ℝ s _).trans
+    (EventuallyEq.trans (ae_restrict_of_ae hf.coeFn_toL1) hf.restrict.coeFn_toL1.symm)
+
+/-- Given input convergence in L¹, the supplied conditional expectations converge in L¹
+to a conditional expectation of the limit. -/
+theorem exists_tendsto_toL1 [CompleteSpace E] (hm : m ≤ m₀) {F G : ℕ → α → E}
+    (hFG : ∀ n, IsCondExp m μ (F n) (G n)) (hF : ∀ n, Integrable (F n) μ)
+    (hf : Integrable f μ)
+    (hlim : Tendsto (fun n ↦ (hF n).toL1 (F n)) atTop (𝓝 (hf.toL1 f))) :
+    ∃ g : α →₁[μ] E, IsCondExp m μ f g ∧
+      Tendsto (fun n ↦ ((hFG n).integrable (hF n)).toL1 (G n)) atTop (𝓝 g) := by
+  have hG n := (hFG n).integrable (hF n)
+  have hc : CauchySeq (fun n ↦ (hG n).toL1 (G n)) := by
+    refine Metric.cauchySeq_iff'.2 fun ε hε ↦ ?_
+    obtain ⟨N, hN⟩ := Metric.cauchySeq_iff'.1 hlim.cauchySeq ε hε
+    refine ⟨N, fun n hn ↦ lt_of_le_of_lt ?_ (hN n hn)⟩
+    rw [_root_.dist_eq_norm, _root_.dist_eq_norm]
+    exact ((hFG n).sub (hFG N) (.inl (hF n))).norm_toL1_le hm ((hF n).sub (hF N))
+  obtain ⟨g, hg⟩ := cauchySeq_tendsto_of_complete hc
+  refine ⟨g, ⟨?_, fun _ _ _ ↦ (L1.integrable_coeFn g).integrableOn, ?_⟩, hg⟩
+  · exact (isClosed_aestronglyMeasurable hm).mem_of_tendsto hg (.of_forall fun n ↦
+      (hFG n).aestronglyMeasurable.congr (hG n).coeFn_toL1.symm)
+  · intro s hs _
+    let T := L1.completedIntegral.comp (LpToLpRestrictCLM α E ℝ μ 1 s)
+    have h := tendsto_nhds_unique ((T.continuous.tendsto _).comp hg)
+      (((T.continuous.tendsto _).comp hlim).congr' (Eventually.of_forall fun n ↦ by
+        simp only [Function.comp_apply, T, ContinuousLinearMap.comp_apply, restrict_toL1]
+        exact ((hFG n).completedIntegral_eq s hs (hF n).integrableOn).symm))
+    rw [← restrict_toL1 s (L1.integrable_coeFn g), Integrable.toL1_coeFn, ← restrict_toL1 s hf]
+    exact h
+
+/-- Dominated convergence for supplied versions in a Banach space. Only the inputs need
+a common integrable bound. The output limit need only be specified almost everywhere. -/
+theorem of_tendsto [CompleteSpace E] (hm : m ≤ m₀) {F G : ℕ → α → E}
+    (hFG : ∀ n, IsCondExp m μ (F n) (G n))
+    (hF_meas : ∀ n, AEStronglyMeasurable (F n) μ) (bF : α → ℝ) (hbF : Integrable bF μ)
+    (hF_bound : ∀ n, ∀ᵐ x ∂μ, ‖F n x‖ ≤ bF x)
+    (hF : ∀ᵐ x ∂μ, Tendsto (fun n ↦ F n x) atTop (𝓝 (f x)))
+    (hG : ∀ᵐ x ∂μ, Tendsto (fun n ↦ G n x) atTop (𝓝 (g x))) :
+    IsCondExp m μ f g := by
+  have hF_int n : Integrable (F n) μ := hbF.mono' (hF_meas n) (hF_bound n)
+  have hf : Integrable f μ :=
+    ⟨aestronglyMeasurable_of_tendsto_ae _ hF_meas hF,
+      hasFiniteIntegral_of_dominated_convergence hbF.hasFiniteIntegral hF_bound hF⟩
+  obtain ⟨v, hv, hlim⟩ := exists_tendsto_toL1 hm hFG hF_int hf
+    (tendsto_toL1_of_dominated_convergence hF_int hf hbF hF_bound hF)
+  obtain ⟨ns, hns, hsub⟩ := (tendstoInMeasure_of_tendsto_Lp hlim).exists_seq_tendsto_ae
+  apply hv.congr_right
+  filter_upwards [hsub, hG, ae_all_iff.2 fun n ↦ ((hFG n).integrable (hF_int n)).coeFn_toL1]
+    with x hx hx' heq
+  exact tendsto_nhds_unique (hx.congr fun n ↦ heq (ns n)) (hx'.comp hns.tendsto_atTop)
+
+open UniformSpace in
+/-- For incomplete targets, an almost everywhere `m`-strongly measurable limit of the
+versions still suffices. No integrable bound on the versions is required. -/
+theorem of_tendsto_of_aestronglyMeasurable (hm : m ≤ m₀) {F G : ℕ → α → E}
+    (hFG : ∀ n, IsCondExp m μ (F n) (G n))
+    (hF_meas : ∀ n, AEStronglyMeasurable (F n) μ) (bF : α → ℝ) (hbF : Integrable bF μ)
+    (hF_bound : ∀ n, ∀ᵐ x ∂μ, ‖F n x‖ ≤ bF x)
+    (hF : ∀ᵐ x ∂μ, Tendsto (fun n ↦ F n x) atTop (𝓝 (f x)))
+    (hG : ∀ᵐ x ∂μ, Tendsto (fun n ↦ G n x) atTop (𝓝 (g x)))
+    (hgm : AEStronglyMeasurable[m] g μ) : IsCondExp m μ f g := by
+  let j : E →L[ℝ] Completion E := Completion.toComplL
+  have hF_int n : Integrable (F n) μ := hbF.mono' (hF_meas n) (hF_bound n)
+  have hf : Integrable f μ :=
+    ⟨aestronglyMeasurable_of_tendsto_ae _ hF_meas hF,
+      hasFiniteIntegral_of_dominated_convergence hbF.hasFiniteIntegral hF_bound hF⟩
+  have hj : IsCondExp m μ (j ∘ f) (j ∘ g) := by
+    refine of_tendsto hm (fun n ↦ (hFG n).comp_continuousLinearMap (hF_int n) j)
+      (fun n ↦ j.continuous.comp_aestronglyMeasurable (hF_meas n)) bF hbF ?_ ?_ ?_
+    · simpa only [Function.comp_apply, j, Completion.coe_toComplL, Completion.norm_coe]
+        using hF_bound
+    · exact hF.mono fun _ hx ↦ (j.continuous.tendsto _).comp hx
+    · exact hG.mono fun _ hx ↦ (j.continuous.tendsto _).comp hx
+  exact of_comp_toComplL hm hf hgm hj
 
 private theorem hasSum_complete [CompleteSpace E] {ι : Type*} [Countable ι] (hm : m ≤ m₀)
     {f g : ι → α → E}
@@ -828,29 +984,6 @@ theorem congr (h : HasUniqueCondExp m μ f) (hf : f =ᵐ[μ] f') : HasUniqueCond
   ae_eq_of_isCondExp _ _ h₁ h₂ :=
     h.ae_eq_of_isCondExp (h₁.congr_left hf.symm) (h₂.congr_left hf.symm)
 
-theorem add (hm : m ≤ m₀) (h : HasUniqueCondExp m μ f) (h' : HasUniqueCondExp m μ f')
-    (hf : Integrable f μ) (hf' : Integrable f' μ) : HasUniqueCondExp m μ (f + f') :=
-  let ⟨_, hg⟩ := h.exists_isCondExp
-  let ⟨_, hg'⟩ := h'.exists_isCondExp
-  .of_isCondExp hm (hf.add hf') (hg.add hg' hf hf')
-
-theorem sub (hm : m ≤ m₀) (h : HasUniqueCondExp m μ f) (h' : HasUniqueCondExp m μ f')
-    (hf : Integrable f μ) (hf' : Integrable f' μ) : HasUniqueCondExp m μ (f - f') :=
-  let ⟨_, hg⟩ := h.exists_isCondExp
-  let ⟨_, hg'⟩ := h'.exists_isCondExp
-  .of_isCondExp hm (hf.sub hf') (hg.sub hg' hf hf')
-
-theorem finsetSum {ι : Type*} {t : Finset ι} {f : ι → α → E} (hm : m ≤ m₀)
-    (h : ∀ i ∈ t, HasUniqueCondExp m μ (f i)) (hf : ∀ i ∈ t, Integrable (f i) μ) :
-    HasUniqueCondExp m μ (∑ i ∈ t, f i) := by
-  have (i : ι) : ∃ g, i ∈ t → IsCondExp m μ (f i) g := by
-    by_cases hi : i ∈ t
-    · obtain ⟨g, hg⟩ := (h i hi).exists_isCondExp
-      exact ⟨g, fun _ ↦ hg⟩
-    · exact ⟨0, fun h' ↦ absurd h' hi⟩
-  choose g hg using this
-  exact .of_isCondExp hm (integrable_finsetSum' t hf) (IsCondExp.finsetSum hg hf)
-
 theorem neg (h : HasUniqueCondExp m μ f) : HasUniqueCondExp m μ (-f) where
   le_eventuallySigmaAlgebra := h.le_eventuallySigmaAlgebra
   exists_isCondExp := let ⟨g, hg⟩ := h.exists_isCondExp; ⟨-g, hg.neg⟩
@@ -858,6 +991,48 @@ theorem neg (h : HasUniqueCondExp m μ f) : HasUniqueCondExp m μ (-f) where
     filter_upwards [h.ae_eq_of_isCondExp (by simpa using h₁.neg) (by simpa using h₂.neg)]
       with x hx
     simpa using hx
+
+/-- Translation by an integrable input with a given version preserves uniqueness. -/
+theorem add_of_integrable_left (h : IsCondExp m μ f g) (h' : HasUniqueCondExp m μ f')
+    (hf : Integrable f μ) : HasUniqueCondExp m μ (f + f') where
+  le_eventuallySigmaAlgebra := h'.le_eventuallySigmaAlgebra
+  exists_isCondExp := by
+    obtain ⟨g', hg'⟩ := h'.exists_isCondExp
+    exact ⟨g + g', h.add hg' (.inl hf)⟩
+  ae_eq_of_isCondExp g₁ g₂ h₁ h₂ := by
+    have aux {u} (hu : IsCondExp m μ (f + f') u) : IsCondExp m μ f' (u - g) := by
+      simpa only [add_sub_cancel_left] using hu.sub h (.inr hf)
+    filter_upwards [h'.ae_eq_of_isCondExp (aux h₁) (aux h₂)] with x hx
+    exact sub_left_injective hx
+
+theorem add (h : HasUniqueCondExp m μ f) (h' : HasUniqueCondExp m μ f')
+    (hf : Integrable f μ ∨ Integrable f' μ) : HasUniqueCondExp m μ (f + f') := by
+  rcases hf with hf | hf'
+  · obtain ⟨_, hg⟩ := h.exists_isCondExp
+    exact add_of_integrable_left hg h' hf
+  · obtain ⟨_, hg'⟩ := h'.exists_isCondExp
+    rw [add_comm]
+    exact add_of_integrable_left hg' h hf'
+
+theorem sub (h : HasUniqueCondExp m μ f) (h' : HasUniqueCondExp m μ f')
+    (hf : Integrable f μ ∨ Integrable f' μ) : HasUniqueCondExp m μ (f - f') := by
+  simpa only [sub_eq_add_neg] using h.add h'.neg (hf.imp_right Integrable.neg)
+
+theorem finsetSum {ι : Type*} {t : Finset ι} {f : ι → α → E} (hm : m ≤ m₀)
+    (h : ∀ i ∈ t, HasUniqueCondExp m μ (f i))
+    (hf : Set.Subsingleton {i | i ∈ t ∧ ¬ Integrable (f i) μ}) :
+    HasUniqueCondExp m μ (∑ i ∈ t, f i) := by
+  classical
+  induction t using Finset.induction_on with
+  | empty => simpa using of_isCondExp hm (integrable_zero α E μ) IsCondExp.zero
+  | insert i t hit ih =>
+    rw [Finset.sum_insert hit]
+    have hi := Finset.mem_insert_self i t
+    refine (h i hi).add (ih (fun j hj ↦ h j (Finset.mem_insert_of_mem hj))
+      (fun _ hj _ hk ↦ hf ⟨Finset.mem_insert_of_mem hj.1, hj.2⟩
+        ⟨Finset.mem_insert_of_mem hk.1, hk.2⟩)) ?_
+    refine or_iff_not_imp_left.mpr fun hfi ↦ integrable_finsetSum' _ fun j hj ↦ ?_
+    exact by_contra fun hfj ↦ hit ((hf ⟨Finset.mem_insert_of_mem hj, hfj⟩ ⟨hi, hfi⟩) ▸ hj)
 
 theorem smul [NormedSpace 𝕜 E] [SMulCommClass ℝ 𝕜 E] (h : HasUniqueCondExp m μ f) {c : 𝕜}
     (hc : c ≠ 0) : HasUniqueCondExp m μ (c • f) where
@@ -983,12 +1158,12 @@ theorem condExp_of_aestronglyMeasurable (h : HasUniqueCondExp m μ f)
     (hf : AEStronglyMeasurable[m] f μ) : condExp m μ f h = f :=
   (isCondExp_self hf).condExp_eq h
 
-theorem condExp_add (hf : Integrable f μ) (hf' : Integrable f' μ) (h : HasUniqueCondExp m μ f)
+theorem condExp_add (hf : Integrable f μ ∨ Integrable f' μ) (h : HasUniqueCondExp m μ f)
     (h' : HasUniqueCondExp m μ f') (h'' : HasUniqueCondExp m μ (f + f')) :
     condExp m μ (f + f') h'' = condExp m μ f h + condExp m μ f' h' := by
   obtain ⟨g, hg⟩ := h.exists_isCondExp
   obtain ⟨g', hg'⟩ := h'.exists_isCondExp
-  rw [hg.condExp_eq h, hg'.condExp_eq h', ← Germ.coe_add, (hg.add hg' hf hf').condExp_eq h'']
+  rw [hg.condExp_eq h, hg'.condExp_eq h', ← Germ.coe_add, (hg.add hg' hf).condExp_eq h'']
 
 theorem condExp_smul [NormedSpace 𝕜 E] [SMulCommClass ℝ 𝕜 E] (c : 𝕜) (h : HasUniqueCondExp m μ f)
     (h' : HasUniqueCondExp m μ (c • f)) : condExp m μ (c • f) h' = c • condExp m μ f h := by
@@ -1000,12 +1175,12 @@ theorem condExp_neg (h : HasUniqueCondExp m μ f) (h' : HasUniqueCondExp m μ (-
   obtain ⟨g, hg⟩ := h.exists_isCondExp
   rw [hg.condExp_eq h, ← Germ.coe_neg, hg.neg.condExp_eq h']
 
-theorem condExp_sub (hf : Integrable f μ) (hf' : Integrable f' μ) (h : HasUniqueCondExp m μ f)
+theorem condExp_sub (hf : Integrable f μ ∨ Integrable f' μ) (h : HasUniqueCondExp m μ f)
     (h' : HasUniqueCondExp m μ f') (h'' : HasUniqueCondExp m μ (f - f')) :
     condExp m μ (f - f') h'' = condExp m μ f h - condExp m μ f' h' := by
   obtain ⟨g, hg⟩ := h.exists_isCondExp
   obtain ⟨g', hg'⟩ := h'.exists_isCondExp
-  rw [hg.condExp_eq h, hg'.condExp_eq h', ← Germ.coe_sub, (hg.sub hg' hf hf').condExp_eq h'']
+  rw [hg.condExp_eq h, hg'.condExp_eq h', ← Germ.coe_sub, (hg.sub hg' hf).condExp_eq h'']
 
 /-- The conditional expectation given a sub-σ-algebra is monotone on integrable functions. -/
 theorem condExp_mono [CompleteSpace E] [PartialOrder E] [ClosedIciTopology E] [IsOrderedAddMonoid E]

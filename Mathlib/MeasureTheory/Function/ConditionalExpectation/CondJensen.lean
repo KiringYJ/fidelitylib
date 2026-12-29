@@ -167,7 +167,7 @@ private lemma ConvexOn.map_condExp_le_of_hereditarilyLindelofSpace [IsFiniteMeas
   have hw : ∀ᵐ a ∂μ, ∀ i : ℕ, L i (g a) + c i ≤ k a := by
     refine ae_all_iff.2 fun i => ?_
     have hi := (hg.comp_continuousLinearMap hf_int (L i)).add (isCondExp_const (c i))
-      ((L i).integrable_comp hf_int) (integrable_const (c i))
+      (.inl ((L i).integrable_comp hf_int))
     refine hi.mono hm hk (((L i).integrable_comp hf_int).add (integrable_const (c i))) hφ_int ?_
     filter_upwards [hf] with a ha using hLc1 i ⟨f a, ha⟩
   have hconvex : Convex ℝ s := by simpa only [Set.image_id] using hφ_cvx.1

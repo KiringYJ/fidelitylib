@@ -91,17 +91,15 @@ theorem isCondVar_of_ae_eq_zero_or_one (hm : m ≤ m₀) (hX : Integrable X μ)
 
 /-- If a random variable is ae equal to `0` or `1`, then its conditional variance is the product of
 the conditional probabilities that it equals `1` and that it equals `0`:
-`Var[X; μ | m] = μ[X | m] * μ[1 - X | m]`. -/
-theorem condVar_of_ae_eq_zero_or_one (hm : m ≤ m₀) [IsFiniteMeasure μ] (hX : AEMeasurable X μ)
+`Var[X; μ | m] = μ[X | m] * μ[1 - X | m]`. On an infinite measure the factor for
+`1 - X` still requires its own uniqueness hypothesis. -/
+theorem condVar_of_ae_eq_zero_or_one (hm : m ≤ m₀) (hX_int : Integrable X μ)
     (hX01 : ∀ᵐ ω ∂μ, X ω = 0 ∨ X ω = 1) (h : HasCondVar m μ X)
     (h' : HasUniqueCondExp m μ (1 - X)) :
     condVar m μ X h = condExp m μ X h.hasUniqueCondExp * condExp m μ (1 - X) h' := by
-  have hX_int : Integrable X μ := .of_bound hX.aestronglyMeasurable 1 <| by
-    filter_upwards [hX01]
-    rintro ω (hω | hω) <;> simp [hω]
   obtain ⟨g, hg⟩ := h.hasUniqueCondExp.exists_isCondExp
   have h_one_sub : IsCondExp m μ (1 - X) (1 - g) :=
-    (isCondExp_const 1).sub hg (integrable_const 1) hX_int
+    (isCondExp_const 1).sub hg (.inr hX_int)
   rw [(isCondVar_of_ae_eq_zero_or_one hm hX_int hX01 hg).condVar_eq h, hg.condExp_eq,
     h_one_sub.condExp_eq, Filter.Germ.coe_mul]
 /-- A bounded binary random variable belongs to `L²` for a finite measure. -/

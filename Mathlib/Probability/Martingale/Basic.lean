@@ -164,7 +164,7 @@ lemma congr (hf : Martingale f ℱ μ) (hg : StronglyAdapted ℱ g) (h_eq : ∀ 
 
 theorem add (hf : Martingale f ℱ μ) (hg : Martingale g ℱ μ) : Martingale (f + g) ℱ μ :=
   ⟨hf.stronglyAdapted.add hg.stronglyAdapted,
-    fun _ j hij => (hf.isCondExp hij).add (hg.isCondExp hij) (hf.integrable j) (hg.integrable j),
+    fun _ j hij => (hf.isCondExp hij).add (hg.isCondExp hij) (.inl (hf.integrable j)),
     fun i => (hf.integrable i).add (hg.integrable i)⟩
 
 theorem neg (hf : Martingale f ℱ μ) : Martingale (-f) ℱ μ :=
@@ -272,7 +272,7 @@ theorem add [Preorder E] [AddLeftMono E] (hf : Supermartingale f ℱ μ)
   refine ⟨hf.1.add hg.1, fun i j hij => ?_, fun i => (hf.2.2 i).add (hg.2.2 i)⟩
   obtain ⟨k, hk, hk_le⟩ := hf.exists_isCondExp_ae_le hij
   obtain ⟨k', hk', hk'_le⟩ := hg.exists_isCondExp_ae_le hij
-  refine ⟨k + k', hk.add hk' (hf.integrable j) (hg.integrable j), ?_⟩
+  refine ⟨k + k', hk.add hk' (.inl (hf.integrable j)), ?_⟩
   filter_upwards [hk_le, hk'_le] with ω h₁ h₂
   exact add_le_add h₁ h₂
 
@@ -340,7 +340,7 @@ theorem add [Preorder E] [AddLeftMono E] (hf : Submartingale f ℱ μ)
   refine ⟨hf.1.add hg.1, fun i j hij => ?_, fun i => (hf.2.2 i).add (hg.2.2 i)⟩
   obtain ⟨k, hk, hk_le⟩ := hf.exists_ae_le_isCondExp hij
   obtain ⟨k', hk', hk'_le⟩ := hg.exists_ae_le_isCondExp hij
-  refine ⟨k + k', hk.add hk' (hf.integrable j) (hg.integrable j), ?_⟩
+  refine ⟨k + k', hk.add hk' (.inl (hf.integrable j)), ?_⟩
   filter_upwards [hk_le, hk'_le] with ω h₁ h₂
   exact add_le_add h₁ h₂
 
@@ -484,8 +484,7 @@ theorem submartingale_of_isCondExp_sub_nonneg [PartialOrder E] [IsOrderedAddMono
   refine ⟨hadp, fun i j hij => ?_, hint⟩
   obtain ⟨g, hg, hg_nonneg⟩ := hf i j hij
   have h' : IsCondExp (ℱ i) μ (f j) (g + f i) := by
-    simpa using hg.add (isCondExp_self (hadp i).aestronglyMeasurable) ((hint j).sub (hint i))
-      (hint i)
+    simpa using hg.add (isCondExp_self (hadp i).aestronglyMeasurable) (.inr (hint i))
   refine ⟨g + f i, h', ?_⟩
   filter_upwards [hg_nonneg] with ω hω
   simpa using hω
@@ -497,7 +496,7 @@ theorem Submartingale.isCondExp_sub_nonneg [PartialOrder E] [IsOrderedAddMonoid 
     (hg : IsCondExp (ℱ i) μ (f j - f i) g) : 0 ≤ᵐ[μ] g := by
   have h' : IsCondExp (ℱ i) μ (f j) (g + f i) := by
     simpa using hg.add (isCondExp_self (hf.stronglyAdapted i).aestronglyMeasurable)
-      ((hf.integrable j).sub (hf.integrable i)) (hf.integrable i)
+      (.inr (hf.integrable i))
   filter_upwards [hf.ae_le_isCondExp hij h'] with ω hω
   simpa using hω
 
@@ -509,8 +508,8 @@ theorem submartingale_iff_isCondExp_sub_nonneg [PartialOrder E] [IsOrderedAddMon
     fun ⟨hadp, hint, h⟩ => submartingale_of_isCondExp_sub_nonneg hadp hint h⟩
   obtain ⟨g, hg, -⟩ := h.exists_ae_le_isCondExp hij
   have hg' : IsCondExp (ℱ i) μ (f j - f i) (g - f i) :=
-    hg.sub (isCondExp_self (h.stronglyAdapted i).aestronglyMeasurable) (h.integrable j)
-      (h.integrable i)
+    hg.sub (isCondExp_self (h.stronglyAdapted i).aestronglyMeasurable)
+      (.inl (h.integrable j))
   exact ⟨g - f i, hg', h.isCondExp_sub_nonneg hij hg'⟩
 
 end Submartingale
@@ -656,7 +655,7 @@ theorem submartingale_of_isCondExp_sub_nonneg_nat {f : ℕ → Ω → E}
   obtain ⟨g, hg, hg_nonneg⟩ := hf i
   have h' : IsCondExp (𝒢 i) μ (f (i + 1)) (g + f i) := by
     simpa using hg.add (isCondExp_self (hadp i).aestronglyMeasurable)
-      ((hint (i + 1)).sub (hint i)) (hint i)
+      (.inr (hint i))
   refine ⟨g + f i, h', ?_⟩
   filter_upwards [hg_nonneg] with ω hω
   simpa using hω
@@ -730,7 +729,7 @@ theorem martingale_of_isCondExp_sub_eq_zero_nat {f : ℕ → Ω → E} (hadp : S
     Martingale f 𝒢 μ :=
   martingale_nat hadp hint fun i ↦ by
     simpa using (hf i).add (isCondExp_self (hadp i).aestronglyMeasurable)
-      ((hint (i + 1)).sub (hint i)) (hint i)
+      (.inr (hint i))
 
 /-- A predictable martingale is a.e. equal to its initial state. -/
 theorem Martingale.eq_zero_of_predictable {f : ℕ → Ω → E} (hfmgle : Martingale f 𝒢 μ)
@@ -816,13 +815,12 @@ theorem Submartingale.sum_smul_sub {R : ℝ}
     have hd_int : Integrable (u - f k) μ := hu_int.sub (hf.integrable _)
     -- `ξ k • (u - f k)` is a conditional expectation of the increment given `𝒢 k`
     have hξd : IsCondExp (𝒢 k) μ (ξ k • (f (k + 1) - f k)) (ξ k • (u - f k)) :=
-      (hu.sub (isCondExp_self (hf.stronglyAdapted k).aestronglyMeasurable) (hf.integrable _)
-        (hf.integrable _)).smul_left (𝒢.le k) (hξ k).aestronglyMeasurable (hint_inc k)
+      (hu.sub (isCondExp_self (hf.stronglyAdapted k).aestronglyMeasurable)
+        (.inr (hf.integrable _))).smul_left (𝒢.le k) (hξ k).aestronglyMeasurable (hint_inc k)
         ((hf.integrable _).sub (hf.integrable _))
     -- `R • (a - b)` is a conditional expectation of `R • (u - f k)` given `𝒢 i`
     have hab : IsCondExp (𝒢 i) μ (R • (u - f k)) (R • (a - b)) :=
-      ((IsCondExp.of_trans (𝒢.mono hik) (hf.integrable _) hu ha).sub hb hu_int
-        (hf.integrable _)).smul R
+      ((IsCondExp.of_trans (𝒢.mono hik) (hf.integrable _) hu ha).sub hb (.inl hu_int)).smul R
     have h0 : 0 ≤ᵐ[μ] ξ k • (u - f k) := by
       filter_upwards [hfu] with ω hω
       exact _root_.smul_nonneg (hnonneg k ω) (sub_nonneg.2 hω)
@@ -838,7 +836,7 @@ theorem Submartingale.sum_smul_sub {R : ℝ}
   refine ⟨∑ k ∈ Finset.Ico i j, w i k, ?_, ?_⟩
   · rw [← Finset.sum_Ico_eq_sub _ hij]
     exact IsCondExp.finsetSum (fun k hk ↦ (hw i k (Finset.mem_Ico.1 hk).1).1)
-      fun k _ ↦ hint_inc k
+      fun k hk _ _ ↦ (hk.2 (hint_inc k)).elim
   · have h_all : ∀ᵐ ω ∂μ, ∀ k ∈ Finset.Ico i j, 0 ≤ w i k ω :=
       (Filter.eventually_all_finset _).2 fun k hk ↦ (hw i k (Finset.mem_Ico.1 hk).1).2
     filter_upwards [h_all] with ω hω

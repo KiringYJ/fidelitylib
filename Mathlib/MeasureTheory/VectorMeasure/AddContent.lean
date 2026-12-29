@@ -367,7 +367,7 @@ theorem exists_extension_of_semiringOfSets_of_le_measure [NormedSpace ℝ E]
       F (s ∪ t) = F s + F t := by
     have H : IsCondExp M μ ((s ∪ t).indicator 1) (g s + g t) := by
       rw [Set.indicator_union_of_disjoint hd]
-      exact (hg s hs).add (hg t ht) (h_ind hs) (h_ind ht)
+      exact (hg s hs).add (hg t ht) (.inl (h_ind hs))
     exact (hF (hs.union ht) ((g_meas s hs).add (g_meas t ht)) H).unique
       ((hF hs (g_meas s hs) (hg s hs)).add (hF ht (g_meas t ht) (hg t ht)))
   refine ⟨of_additive_of_le_measure F hbound hadd (fun s hs ↦ by simp [F, hs]), ?_, hbound⟩

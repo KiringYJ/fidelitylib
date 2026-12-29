@@ -160,19 +160,18 @@ theorem exists_stronglyAdapted_isCondExp_increment [CompleteSpace E] [SigmaFinit
     exists_stronglyMeasurable_isCondExp (μ := μ) (ℱ.le i) ((hf_int (i + 1)).sub (hf_int i))
   exact ⟨g, hgm, hg⟩
 
-/-- If `g` and `g'` are conditional expectations of the increments of integrable processes `f` and
-`f'`, then `g + g'` are conditional expectations of the increments of `f + f'`. The decomposition
-of `f + f'` built from `g + g'` is the sum of those of `f` and `f'`
-(`MeasureTheory.predictablePart_add`, `MeasureTheory.martingalePart_add`). -/
-theorem isCondExp_increment_add (hf_int : ∀ n, Integrable (f n) μ)
-    (hf'_int : ∀ n, Integrable (f' n) μ) (hg : ∀ i, IsCondExp (ℱ i) μ (f (i + 1) - f i) (g i))
-    (hg' : ∀ i, IsCondExp (ℱ i) μ (f' (i + 1) - f' i) (g' i)) (i : ℕ) :
+/-- Conditional expectations of increments add when either increment is integrable.
+See `MeasureTheory.predictablePart_add` and `MeasureTheory.martingalePart_add` for the
+corresponding decompositions. -/
+theorem isCondExp_increment_add (hg : ∀ i, IsCondExp (ℱ i) μ (f (i + 1) - f i) (g i))
+    (hg' : ∀ i, IsCondExp (ℱ i) μ (f' (i + 1) - f' i) (g' i)) (i : ℕ)
+    (hint : Integrable (f (i + 1) - f i) μ ∨ Integrable (f' (i + 1) - f' i) μ) :
     IsCondExp (ℱ i) μ ((f + f') (i + 1) - (f + f') i) ((g + g') i) := by
   have h : (f + f') (i + 1) - (f + f') i = f (i + 1) - f i + (f' (i + 1) - f' i) := by
     simp only [Pi.add_apply]
     abel
   rw [h, Pi.add_apply]
-  exact (hg i).add (hg' i) ((hf_int _).sub (hf_int _)) ((hf'_int _).sub (hf'_int _))
+  exact (hg i).add (hg' i) hint
 
 /-- If `g` are conditional expectations of the increments of a process `f`, then `c • g` are
 conditional expectations of the increments of `c • f`. The decomposition of `c • f` built from
@@ -214,8 +213,7 @@ theorem martingale_martingalePart
   have h : martingalePart f g (i + 1) - martingalePart f g i = f (i + 1) - f i - g i := by
     simp only [martingalePart, predictablePart_add_one]
     abel
-  have h' := (hg i).sub (isCondExp_self (hgm i).aestronglyMeasurable) ((hf_int _).sub (hf_int _))
-    (hg_int i)
+  have h' := (hg i).sub (isCondExp_self (hgm i).aestronglyMeasurable) (.inr (hg_int i))
   rw [sub_self (g i)] at h'
   rwa [h]
 
@@ -223,8 +221,7 @@ theorem martingale_martingalePart
 private theorem Martingale.isCondExp_increment (hf : Martingale f ℱ μ) (i : ℕ) :
     IsCondExp (ℱ i) μ (f (i + 1) - f i) 0 := by
   have h := (hf.isCondExp i.le_succ).sub
-    (isCondExp_self (hf.stronglyMeasurable i).aestronglyMeasurable) (hf.integrable _)
-    (hf.integrable _)
+    (isCondExp_self (hf.stronglyMeasurable i).aestronglyMeasurable) (.inl (hf.integrable _))
   rwa [sub_self (f i)] at h
 
 /-- The predictable part of a martingale vanishes almost everywhere. -/
@@ -290,7 +287,7 @@ theorem predictablePart_add_ae_eq {u : ℕ → Ω → E} (hf : Martingale f ℱ 
       abel
     have h' := (Martingale.isCondExp_increment hf i).add
       (isCondExp_self ((hu i).sub (hu_pred.stronglyAdapted i)).aestronglyMeasurable)
-      ((hf.integrable _).sub (hf.integrable _)) ((hu_int _).sub (hu_int _))
+      (.inr ((hu_int _).sub (hu_int _)))
     rw [zero_add (u (i + 1) - u i)] at h'
     rwa [h]
   have h_sum : predictablePart (fun i ↦ u (i + 1) - u i) n = u n := by
