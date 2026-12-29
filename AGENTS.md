@@ -381,9 +381,45 @@ For an explicitly authorized public-API canonicalization:
    byte-level normalization invalidates affected evidence and requires the
    relevant checks to be rerun.
 
-When a style tool traverses transitive imports, distinguish errors introduced
-by the current diff from pre-existing repository debt. Fix in-scope new errors
-and report inherited failures accurately without expanding the refactor.
+### Handling verification findings
+
+For every verification finding, determine whether the current change
+introduced it. Apply the same rule to directly modified files, downstream
+consumers, and transitive imports.
+
+Fix all errors introduced by the change. Resolve pre-existing problems that
+affect the correctness, mathematical fidelity, API design, or completeness
+of the selected migration.
+
+Review independent pre-existing findings against the
+[design charter](FORK_DESIGN.md). Track confirmed obligations in GitHub
+Issues. Reuse an existing issue when it covers the work and follow the
+[issue filing requirements](.github/CONTRIBUTING.md#opening-an-issue)
+before opening a new one. Document the rationale for any justified exception.
+
+Report each unresolved finding, its impact on verification, and its tracking
+issue or pending filing status. Keep unrelated fixes separate and preserve
+all required verification checks.
+
+### Retiring lint exemptions
+
+The goal is zero temporary lint exemptions. Reduce
+[`scripts/nolints.json`](scripts/nolints.json) to `[]` and empty
+[`scripts/nolints_prime_decls.txt`](scripts/nolints_prime_decls.txt).
+Do not add entries to either list, introduce new temporary suppressions
+elsewhere, or move the backlog into source annotations. Track remaining
+lint debt in GitHub Issues under the verification rules above.
+
+Fix the underlying API, name, documentation, or linter when possible.
+Remove obsolete exemptions and rerun the affected checks with the
+suppression removed. For a linter fix, test both the false positive and
+a genuine violation that must still be reported.
+
+Keep deliberate exceptions such as `@[nolint ...]`, scoped
+`set_option linter.* false`, and entries in
+[`scripts/nolints-style.txt`](scripts/nolints-style.txt) as narrow as
+possible. Explain at the exemption site why it is necessary. For test
+fixtures, preserve the behavior under test and keep unrelated checks active.
 
 ## Remaining Work
 
