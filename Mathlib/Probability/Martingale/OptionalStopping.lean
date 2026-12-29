@@ -12,7 +12,8 @@ public import Mathlib.Probability.Martingale.Basic
 /-! # Optional stopping theorem (fair game theorem)
 
 The optional stopping theorem states that a strongly adapted integrable process `f` is a
-submartingale if and only if for all bounded stopping times `τ` and `π` such that `τ ≤ π`, the
+submartingale if and only if for all bounded stopping
+times `τ` and `π` such that `τ ≤ π`, the
 stopped value of `f` at `τ` has expectation smaller than its stopped value at `π`.
 
 This file also contains Doob's maximal inequality: given a non-negative submartingale `f`, for all
@@ -66,10 +67,10 @@ theorem Submartingale.expected_stoppedValue_mono {E : Type*} [NormedAddCommGroup
     hsum.integral_eq]
   exact Finset.sum_nonneg fun i _ ↦ sub_nonneg.mpr (hf.setIntegral_le (Nat.le_succ i) (hs i))
 
-/-- The converse direction of the optional stopping theorem, i.e. a strongly adapted integrable
-process `f` is a submartingale if for all bounded stopping times `τ` and `π` such that `τ ≤ π`, the
-stopped value of `f` at `τ` has expectation smaller than its stopped value at `π`. -/
-theorem submartingale_of_expected_stoppedValue_mono [SigmaFiniteFiltration μ 𝒢]
+/-- Converse optional stopping theorem for a strongly adapted integrable process admitting
+pairwise versions. Monotonicity of expected stopped values at all bounded stopping times
+implies the submartingale property. -/
+theorem submartingale_of_expected_stoppedValue_mono
     (hadp : StronglyAdapted 𝒢 f)
     (hint : ∀ i, Integrable (f i) μ)
     (hf : ∀ (τ π : Ω → WithTop ℕ) (hτ : IsStoppingTime 𝒢 τ)
@@ -78,9 +79,11 @@ theorem submartingale_of_expected_stoppedValue_mono [SigmaFiniteFiltration μ �
           (integrable_stoppedValue ℕ hτ hint
             (fun ω ↦ (hle ω).trans (hbdd ω))).bochnerIntegralExists ≤
         integral μ (stoppedValue f π)
-          (integrable_stoppedValue ℕ hπ hint hbdd).bochnerIntegralExists) :
+          (integrable_stoppedValue ℕ hπ hint hbdd).bochnerIntegralExists)
+    (hex : ∀ i j, i ≤ j → Integrable (f j) μ → ∃ g, IsCondExp (𝒢 i) μ (f j) g := by
+      first | assumption | exact Filtration.exists_isCondExp_of_sigmaFinite) :
     Submartingale f 𝒢 μ := by
-  refine submartingale_of_setIntegral_le hadp hint fun i j hij s hs => ?_
+  refine submartingale_of_setIntegral_le hadp hint (hex := hex) fun i j hij s hs => ?_
   classical
   specialize hf (s.piecewise (fun _ ↦ WithTop.some i) fun _ ↦ WithTop.some j) _
     (isStoppingTime_piecewise_const hij hs) (isStoppingTime_const 𝒢 j)
@@ -93,10 +96,12 @@ theorem submartingale_of_expected_stoppedValue_mono [SigmaFiniteFiltration μ �
       (hint j).restrict.bochnerIntegralExists, add_le_add_iff_right] at hf
 
 /-- **The optional stopping theorem** (fair game theorem): a strongly adapted integrable process `f`
-is a submartingale if and only if for all bounded stopping times `τ` and `π` such that `τ ≤ π`, the
-stopped value of `f` at `τ` has expectation smaller than its stopped value at `π`. -/
-theorem submartingale_iff_expected_stoppedValue_mono [SigmaFiniteFiltration μ 𝒢]
-    (hadp : StronglyAdapted 𝒢 f) (hint : ∀ i, Integrable (f i) μ) :
+admitting pairwise versions is a submartingale if and only if for all bounded stopping times
+`τ ≤ π`, its expected stopped value at `τ` is at most that at `π`. -/
+theorem submartingale_iff_expected_stoppedValue_mono
+    (hadp : StronglyAdapted 𝒢 f) (hint : ∀ i, Integrable (f i) μ)
+    (hex : ∀ i j, i ≤ j → Integrable (f j) μ → ∃ g, IsCondExp (𝒢 i) μ (f j) g := by
+      first | assumption | exact Filtration.exists_isCondExp_of_sigmaFinite) :
     Submartingale f 𝒢 μ ↔ ∀ (τ π : Ω → WithTop ℕ) (hτ : IsStoppingTime 𝒢 τ)
       (hπ : IsStoppingTime 𝒢 π) (hle : τ ≤ π) (N : ℕ) (hbdd : ∀ ω, π ω ≤ N),
       integral μ (stoppedValue f τ)
@@ -105,7 +110,7 @@ theorem submartingale_iff_expected_stoppedValue_mono [SigmaFiniteFiltration μ �
         integral μ (stoppedValue f π)
           (integrable_stoppedValue ℕ hπ hint hbdd).bochnerIntegralExists :=
   ⟨fun hf _ _ hτ hπ hle _ hN => hf.expected_stoppedValue_mono hτ hπ hle hN,
-    submartingale_of_expected_stoppedValue_mono hadp hint⟩
+    fun h ↦ submartingale_of_expected_stoppedValue_mono hadp hint h hex⟩
 
 /-- The stopped process at time `n`, minus the initial value, is the sum of the increments of `u`
 before the stopping time. -/

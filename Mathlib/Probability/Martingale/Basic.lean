@@ -28,6 +28,12 @@ everywhere, so the inequalities then hold for every conditional expectation
 (`MeasureTheory.Supermartingale.isCondExp_ae_le`, `MeasureTheory.Submartingale.ae_le_isCondExp`).
 A martingale is its own conditional expectation, so no σ-finiteness is needed for martingales.
 
+For real processes the early-event inequalities must be accompanied by existence of versions
+for every pair of times. Even existence for consecutive times alone does not suffice. For a
+supremum or positive part it is the resulting process that needs these versions. The constructors
+supply integrability to the existence proof, so that a σ-finite filtration discharges it
+automatically even for a composite process.
+
 ### Definitions
 
 * `MeasureTheory.Martingale f ℱ μ`: `f` is a martingale with respect to filtration `ℱ` and
@@ -82,6 +88,21 @@ conditional expectation is part of the definition. It is automatic in a complete
 def Submartingale [LE E] (f : ι → Ω → E) (ℱ : Filtration ι m0) (μ : Measure Ω) : Prop :=
   StronglyAdapted ℱ f ∧ (∀ i j, i ≤ j → ∃ g, IsCondExp (ℱ i) μ (f j) g ∧ f i ≤ᵐ[μ] g) ∧
     ∀ i, Integrable (f i) μ
+
+/-- A σ-finite filtration supplies versions of every integrable future value. -/
+theorem Filtration.exists_isCondExp_of_sigmaFinite [CompleteSpace E] [SigmaFiniteFiltration μ ℱ] :
+    ∀ i j, i ≤ j → Integrable (f j) μ → ∃ g, IsCondExp (ℱ i) μ (f j) g := by
+  intro i j _ hj
+  obtain ⟨g, -, hg⟩ := exists_stronglyMeasurable_isCondExp (ℱ.le i) hj
+  exact ⟨g, hg⟩
+
+private theorem exists_isCondExp_neg
+    (hex : ∀ i j, i ≤ j → Integrable (f j) μ → ∃ g, IsCondExp (ℱ i) μ (f j) g)
+    (hint : ∀ i, Integrable (f i) μ) :
+    ∀ i j, i ≤ j → Integrable ((-f) j) μ → ∃ g, IsCondExp (ℱ i) μ ((-f) j) g := by
+  intro i j hij _
+  obtain ⟨g, hg⟩ := hex i j hij (hint j)
+  exact ⟨-g, hg.neg⟩
 
 theorem martingale_const (ℱ : Filtration ι m0) (μ : Measure Ω) [IsFiniteMeasure μ] (x : E) :
     Martingale (fun _ _ => x) ℱ μ :=
@@ -335,7 +356,8 @@ theorem neg [Preorder E] [AddLeftMono E] (hf : Submartingale f ℱ μ) :
   filter_upwards [hle] with ω hω
   simpa using hω
 
-/-- The converse of this lemma is `MeasureTheory.submartingale_of_setIntegral_le`. -/
+/-- For real processes admitting versions at all earlier times, the converse is
+`MeasureTheory.submartingale_of_setIntegral_le`. -/
 theorem setIntegral_le [CompleteSpace E] [PartialOrder E] [IsOrderedAddMonoid E]
     [IsOrderedModule ℝ E]
     [ClosedIciTopology E] {f : ι → Ω → E} (hf : Submartingale f ℱ μ) {i j : ι} (hij : i ≤ j)
@@ -358,15 +380,18 @@ theorem sub_martingale [Preorder E] [AddLeftMono E] (hf : Submartingale f ℱ μ
 variable [CompleteSpace E]
 
 /-- The supremum of two submartingales in a Banach lattice is a submartingale, provided that
-the filtration is σ-finite. -/
-protected theorem sup [SigmaFiniteFiltration μ ℱ] [Lattice E] [ContinuousSup E] [HasSolidNorm E]
+the supremum admits conditional expectations at all earlier times. -/
+protected theorem sup [Lattice E] [ContinuousSup E] [HasSolidNorm E]
     [IsOrderedAddMonoid E] [IsOrderedModule ℝ E] {f g : ι → Ω → E} (hf : Submartingale f ℱ μ)
-    (hg : Submartingale g ℱ μ) : Submartingale (f ⊔ g) ℱ μ := by
+    (hg : Submartingale g ℱ μ)
+    (hex : ∀ i j, i ≤ j → Integrable ((f ⊔ g) j) μ → ∃ v, IsCondExp (ℱ i) μ ((f ⊔ g) j) v := by
+      first | assumption | exact Filtration.exists_isCondExp_of_sigmaFinite) :
+    Submartingale (f ⊔ g) ℱ μ := by
   refine ⟨fun i =>
     @StronglyMeasurable.sup _ _ _ _ (ℱ i) _ _ _ (hf.stronglyAdapted i) (hg.stronglyAdapted i),
     fun i j hij => ?_, fun i => Integrable.sup (hf.integrable _) (hg.integrable _)⟩
   have hint : Integrable ((f ⊔ g) j) μ := Integrable.sup (hf.integrable j) (hg.integrable j)
-  obtain ⟨k, -, hk⟩ := exists_stronglyMeasurable_isCondExp (ℱ.le i) hint
+  obtain ⟨k, hk⟩ := hex i j hij hint
   refine ⟨k, hk, EventuallyLE.sup_le ?_ ?_⟩
   · obtain ⟨k₁, hk₁, hle₁⟩ := hf.exists_ae_le_isCondExp hij
     exact hle₁.trans (hk₁.mono (ℱ.le i) hk (hf.integrable j) hint
@@ -375,24 +400,31 @@ protected theorem sup [SigmaFiniteFiltration μ ℱ] [Lattice E] [ContinuousSup 
     exact hle₂.trans (hk₂.mono (ℱ.le i) hk (hg.integrable j) hint
       (.of_forall fun _ => le_sup_right))
 
-protected theorem pos [SigmaFiniteFiltration μ ℱ] [Lattice E] [ContinuousSup E] [HasSolidNorm E]
-    [IsOrderedAddMonoid E] [IsOrderedModule ℝ E] {f : ι → Ω → E} (hf : Submartingale f ℱ μ) :
+protected theorem pos [Lattice E] [ContinuousSup E] [HasSolidNorm E]
+    [IsOrderedAddMonoid E] [IsOrderedModule ℝ E] {f : ι → Ω → E} (hf : Submartingale f ℱ μ)
+    (hex : ∀ i j, i ≤ j → Integrable (f⁺ j) μ → ∃ g, IsCondExp (ℱ i) μ (f⁺ j) g := by
+      first | assumption | exact Filtration.exists_isCondExp_of_sigmaFinite) :
     Submartingale (f⁺) ℱ μ :=
-  hf.sup (martingale_zero _ _ _).submartingale
+  hf.sup (martingale_zero _ _ _).submartingale hex
 
 end Submartingale
 
 section Submartingale
 
-theorem submartingale_of_setIntegral_le [SigmaFiniteFiltration μ ℱ]
+/-- Early-event inequalities suffice for real processes admitting all pairwise versions. -/
+theorem submartingale_of_setIntegral_le
     {f : ι → Ω → ℝ} (hadp : StronglyAdapted ℱ f)
     (hint : ∀ i, Integrable (f i) μ) (hf : ∀ i j : ι,
       i ≤ j → ∀ s : Set Ω, s ∈ ℱ i →
         integral (μ.restrict s) (f i) (hint i).restrict.bochnerIntegralExists ≤
-          integral (μ.restrict s) (f j) (hint j).restrict.bochnerIntegralExists) :
+          integral (μ.restrict s) (f j) (hint j).restrict.bochnerIntegralExists)
+    (hex : ∀ i j, i ≤ j → Integrable (f j) μ → ∃ g, IsCondExp (ℱ i) μ (f j) g := by
+      first | assumption | exact Filtration.exists_isCondExp_of_sigmaFinite) :
     Submartingale f ℱ μ := by
   refine ⟨hadp, fun i j hij => ?_, hint⟩
-  obtain ⟨g, hgm, hg⟩ := exists_stronglyMeasurable_isCondExp (ℱ.le i) (hint j)
+  obtain ⟨v, hv⟩ := hex i j hij (hint j)
+  obtain ⟨g, hgm, heq⟩ := hv.aestronglyMeasurable
+  have hg := hv.congr_right heq
   refine ⟨g, hg, ?_⟩
   suffices f i ≤ᵐ[μ.trim (ℱ.le i)] g by exact ae_le_of_ae_le_trim this
   suffices 0 ≤ᵐ[μ.trim (ℱ.le i)] g - f i by
@@ -406,6 +438,44 @@ theorem submartingale_of_setIntegral_le [SigmaFiniteFiltration μ ℱ]
     integral_sub (hg.integrable (hint j)).restrict.bochnerIntegralExists
       (hint i).restrict.bochnerIntegralExists, sub_nonneg,
     hg.setIntegral_eq s hs (hint j).integrableOn]
+
+/-- The early-event inequalities characterize real submartingales precisely when each
+future value admits a conditional expectation at every earlier time. -/
+theorem submartingale_iff_setIntegral_le {f : ι → Ω → ℝ} (hadp : StronglyAdapted ℱ f)
+    (hint : ∀ i, Integrable (f i) μ) :
+    Submartingale f ℱ μ ↔ (∀ i j, i ≤ j → ∃ g, IsCondExp (ℱ i) μ (f j) g) ∧
+      ∀ i j, i ≤ j → ∀ s : Set Ω, s ∈ ℱ i →
+        integral (μ.restrict s) (f i) (hint i).restrict.bochnerIntegralExists ≤
+          integral (μ.restrict s) (f j) (hint j).restrict.bochnerIntegralExists := by
+  constructor
+  · intro h
+    exact ⟨fun i j hij ↦ (h.exists_ae_le_isCondExp hij).imp fun _ hg ↦ hg.1,
+      fun _ _ hij _ hs ↦ h.setIntegral_le hij hs⟩
+  · rintro ⟨hex, h⟩
+    exact submartingale_of_setIntegral_le hadp hint h fun i j hij _ ↦ hex i j hij
+
+/-- The dual early-event criterion for real supermartingales. -/
+theorem supermartingale_iff_setIntegral_le {f : ι → Ω → ℝ} (hadp : StronglyAdapted ℱ f)
+    (hint : ∀ i, Integrable (f i) μ) :
+    Supermartingale f ℱ μ ↔ (∀ i j, i ≤ j → ∃ g, IsCondExp (ℱ i) μ (f j) g) ∧
+      ∀ i j, i ≤ j → ∀ s : Set Ω, s ∈ ℱ i →
+        integral (μ.restrict s) (f j) (hint j).restrict.bochnerIntegralExists ≤
+          integral (μ.restrict s) (f i) (hint i).restrict.bochnerIntegralExists := by
+  constructor
+  · intro h
+    exact ⟨fun i j hij ↦ (h.exists_isCondExp_ae_le hij).imp fun _ hg ↦ hg.1,
+      fun _ _ hij _ hs ↦ h.setIntegral_le hij hs⟩
+  · rintro ⟨hex, h⟩
+    rw [← neg_neg f]
+    refine ((submartingale_iff_setIntegral_le hadp.neg (fun i ↦ (hint i).neg)).mpr ⟨?_, ?_⟩).neg
+    · intro i j hij
+      obtain ⟨g, hg⟩ := hex i j hij
+      exact ⟨-g, hg.neg⟩
+    · intro i j hij s hs
+      simp only [Pi.neg_apply]
+      rw [integral_neg (hint i).restrict.bochnerIntegralExists,
+        integral_neg (hint j).restrict.bochnerIntegralExists, neg_le_neg_iff]
+      exact h i j hij s hs
 
 theorem submartingale_of_isCondExp_sub_nonneg [PartialOrder E] [IsOrderedAddMonoid E]
     {f : ι → Ω → E} (hadp : StronglyAdapted ℱ f) (hint : ∀ i, Integrable (f i) μ)
@@ -507,25 +577,30 @@ section SubSuper
 
 section OfSetIntegral
 
-theorem submartingale_of_setIntegral_le_succ [SigmaFiniteFiltration μ 𝒢] {f : ℕ → Ω → ℝ}
+theorem submartingale_of_setIntegral_le_succ {f : ℕ → Ω → ℝ}
     (hadp : StronglyAdapted 𝒢 f) (hint : ∀ i, Integrable (f i) μ)
     (hf : ∀ i, ∀ s : Set Ω, s ∈ 𝒢 i →
       integral (μ.restrict s) (f i) (hint i).restrict.bochnerIntegralExists ≤
-        integral (μ.restrict s) (f (i + 1)) (hint (i + 1)).restrict.bochnerIntegralExists) :
+        integral (μ.restrict s) (f (i + 1)) (hint (i + 1)).restrict.bochnerIntegralExists)
+    (hex : ∀ i j, i ≤ j → Integrable (f j) μ → ∃ g, IsCondExp (𝒢 i) μ (f j) g := by
+      first | assumption | exact Filtration.exists_isCondExp_of_sigmaFinite) :
     Submartingale f 𝒢 μ := by
-  refine submartingale_of_setIntegral_le hadp hint fun i j hij s hs => ?_
+  refine submartingale_of_setIntegral_le hadp hint (hex := hex) fun i j hij s hs => ?_
   induction hij with
   | refl => rfl
   | step hk₁ hk₂ => exact hk₂.trans (hf _ s (𝒢.mono hk₁ hs))
 
-theorem supermartingale_of_setIntegral_succ_le [SigmaFiniteFiltration μ 𝒢] {f : ℕ → Ω → ℝ}
+theorem supermartingale_of_setIntegral_succ_le {f : ℕ → Ω → ℝ}
     (hadp : StronglyAdapted 𝒢 f) (hint : ∀ i, Integrable (f i) μ)
     (hf : ∀ i, ∀ s : Set Ω, s ∈ 𝒢 i →
       integral (μ.restrict s) (f (i + 1)) (hint (i + 1)).restrict.bochnerIntegralExists ≤
-        integral (μ.restrict s) (f i) (hint i).restrict.bochnerIntegralExists) :
+        integral (μ.restrict s) (f i) (hint i).restrict.bochnerIntegralExists)
+    (hex : ∀ i j, i ≤ j → Integrable (f j) μ → ∃ g, IsCondExp (𝒢 i) μ (f j) g := by
+      first | assumption | exact Filtration.exists_isCondExp_of_sigmaFinite) :
     Supermartingale f 𝒢 μ := by
   rw [← neg_neg f]
-  refine (submartingale_of_setIntegral_le_succ hadp.neg (fun i => (hint i).neg) ?_).neg
+  refine (submartingale_of_setIntegral_le_succ hadp.neg (fun i => (hint i).neg)
+    ?_ (exists_isCondExp_neg hex hint)).neg
   intro i s hs
   simp only [Pi.neg_apply]
   rw [integral_neg (hint i).restrict.bochnerIntegralExists,
@@ -540,10 +615,12 @@ variable [CompleteSpace E]
 variable [PartialOrder E] [IsOrderedAddMonoid E] [ClosedIciTopology E] [IsOrderedModule ℝ E]
 
 /-- A strongly adapted integrable process `f` such that each `f (i + 1)` has a conditional
-expectation given `𝒢 i` at least `f i` is a submartingale, for a σ-finite filtration. -/
-theorem submartingale_nat [SigmaFiniteFiltration μ 𝒢] {f : ℕ → Ω → E}
+expectation given `𝒢 i` at least `f i` is a submartingale, given versions at all earlier times. -/
+theorem submartingale_nat {f : ℕ → Ω → E}
     (hadp : StronglyAdapted 𝒢 f) (hint : ∀ i, Integrable (f i) μ)
-    (hf : ∀ i, ∃ g, IsCondExp (𝒢 i) μ (f (i + 1)) g ∧ f i ≤ᵐ[μ] g) :
+    (hf : ∀ i, ∃ g, IsCondExp (𝒢 i) μ (f (i + 1)) g ∧ f i ≤ᵐ[μ] g)
+    (hex : ∀ i j, i ≤ j → Integrable (f j) μ → ∃ g, IsCondExp (𝒢 i) μ (f j) g := by
+      first | assumption | exact Filtration.exists_isCondExp_of_sigmaFinite) :
     Submartingale f 𝒢 μ := by
   refine ⟨hadp, fun i j hij ↦ ?_, hint⟩
   induction j, hij using Nat.le_induction with
@@ -551,27 +628,31 @@ theorem submartingale_nat [SigmaFiniteFiltration μ 𝒢] {f : ℕ → Ω → E}
   | succ k hik hk =>
     obtain ⟨g, hg, hfg⟩ := hk
     obtain ⟨h, hh, hfh⟩ := hf k
-    obtain ⟨q, -, hq⟩ :=
-      exists_stronglyMeasurable_isCondExp (𝒢.le i) (hh.integrable (hint (k + 1)))
-    exact ⟨q, hh.trans hq (𝒢.mono hik),
-      hfg.trans (hg.mono (𝒢.le i) hq (hint k) (hh.integrable (hint (k + 1))) hfh)⟩
+    obtain ⟨q, hq⟩ := hex i (k + 1) (hik.trans k.le_succ) (hint _)
+    have hq' := IsCondExp.of_trans (𝒢.mono hik) (hint _) hh hq
+    exact ⟨q, hq, hfg.trans (hg.mono (𝒢.le i) hq' (hint k) (hh.integrable (hint _)) hfh)⟩
 
 /-- A strongly adapted integrable process `f` such that each `f (i + 1)` has a conditional
-expectation given `𝒢 i` at most `f i` is a supermartingale, for a σ-finite filtration. -/
-theorem supermartingale_nat [SigmaFiniteFiltration μ 𝒢] {f : ℕ → Ω → E}
+expectation given `𝒢 i` at most `f i` is a supermartingale, given versions at all earlier times. -/
+theorem supermartingale_nat {f : ℕ → Ω → E}
     (hadp : StronglyAdapted 𝒢 f) (hint : ∀ i, Integrable (f i) μ)
-    (hf : ∀ i, ∃ g, IsCondExp (𝒢 i) μ (f (i + 1)) g ∧ g ≤ᵐ[μ] f i) :
+    (hf : ∀ i, ∃ g, IsCondExp (𝒢 i) μ (f (i + 1)) g ∧ g ≤ᵐ[μ] f i)
+    (hex : ∀ i j, i ≤ j → Integrable (f j) μ → ∃ g, IsCondExp (𝒢 i) μ (f j) g := by
+      first | assumption | exact Filtration.exists_isCondExp_of_sigmaFinite) :
     Supermartingale f 𝒢 μ := by
   rw [← neg_neg f]
-  refine (submartingale_nat hadp.neg (fun i => (hint i).neg) fun i => ?_).neg
+  refine (submartingale_nat hadp.neg (fun i => (hint i).neg)
+    (fun i => ?_) (exists_isCondExp_neg hex hint)).neg
   obtain ⟨g, hg, hle⟩ := hf i
   exact ⟨-g, hg.neg, by filter_upwards [hle] with x hx using neg_le_neg hx⟩
 
-theorem submartingale_of_isCondExp_sub_nonneg_nat [SigmaFiniteFiltration μ 𝒢] {f : ℕ → Ω → E}
+theorem submartingale_of_isCondExp_sub_nonneg_nat {f : ℕ → Ω → E}
     (hadp : StronglyAdapted 𝒢 f) (hint : ∀ i, Integrable (f i) μ)
-    (hf : ∀ i, ∃ g, IsCondExp (𝒢 i) μ (f (i + 1) - f i) g ∧ 0 ≤ᵐ[μ] g) :
+    (hf : ∀ i, ∃ g, IsCondExp (𝒢 i) μ (f (i + 1) - f i) g ∧ 0 ≤ᵐ[μ] g)
+    (hex : ∀ i j, i ≤ j → Integrable (f j) μ → ∃ g, IsCondExp (𝒢 i) μ (f j) g := by
+      first | assumption | exact Filtration.exists_isCondExp_of_sigmaFinite) :
     Submartingale f 𝒢 μ := by
-  refine submartingale_nat hadp hint fun i => ?_
+  refine submartingale_nat hadp hint (hex := hex) fun i => ?_
   obtain ⟨g, hg, hg_nonneg⟩ := hf i
   have h' : IsCondExp (𝒢 i) μ (f (i + 1)) (g + f i) := by
     simpa using hg.add (isCondExp_self (hadp i).aestronglyMeasurable)
@@ -580,12 +661,15 @@ theorem submartingale_of_isCondExp_sub_nonneg_nat [SigmaFiniteFiltration μ 𝒢
   filter_upwards [hg_nonneg] with ω hω
   simpa using hω
 
-theorem supermartingale_of_isCondExp_sub_nonneg_nat [SigmaFiniteFiltration μ 𝒢] {f : ℕ → Ω → E}
+theorem supermartingale_of_isCondExp_sub_nonneg_nat {f : ℕ → Ω → E}
     (hadp : StronglyAdapted 𝒢 f) (hint : ∀ i, Integrable (f i) μ)
-    (hf : ∀ i, ∃ g, IsCondExp (𝒢 i) μ (f i - f (i + 1)) g ∧ 0 ≤ᵐ[μ] g) :
+    (hf : ∀ i, ∃ g, IsCondExp (𝒢 i) μ (f i - f (i + 1)) g ∧ 0 ≤ᵐ[μ] g)
+    (hex : ∀ i j, i ≤ j → Integrable (f j) μ → ∃ g, IsCondExp (𝒢 i) μ (f j) g := by
+      first | assumption | exact Filtration.exists_isCondExp_of_sigmaFinite) :
     Supermartingale f 𝒢 μ := by
   rw [← neg_neg f]
-  refine (submartingale_of_isCondExp_sub_nonneg_nat hadp.neg (fun i => (hint i).neg) ?_).neg
+  refine (submartingale_of_isCondExp_sub_nonneg_nat hadp.neg (fun i => (hint i).neg)
+    ?_ (exists_isCondExp_neg hex hint)).neg
   simpa only [Pi.neg_apply, neg_sub_neg]
 
 end OfSucc
