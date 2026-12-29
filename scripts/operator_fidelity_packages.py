@@ -56,7 +56,8 @@ def atomic_write(path: Path, payload: bytes) -> None:
 
 def worker_environment() -> tuple[Path, dict[str, str]]:
     """Build one native checker and obtain the Lake search paths once for all workers."""
-    subprocess.run(["lake", "build", "--iofail", "operator-fidelity-module"], cwd=ROOT, check=True)
+    subprocess.run(["lake", "build", "--iofail", "operator-fidelity-module"],
+                   cwd=ROOT, check=True, stdout=sys.stderr)
     binary = ROOT / ".lake/build/bin/operator-fidelity-module"
     if os.name == "nt":
         binary = binary.with_suffix(".exe")

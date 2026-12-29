@@ -393,6 +393,10 @@ to module `Foo.Bar` (no `srcDir` indirection).
   To build and audit one module, run
   `lake build --iofail +MathlibTest.Attribute.ToAdditive.Basic:operatorFidelity`.
   This fresh check writes its proof report to `.lake/build/operator-fidelity/<module>.log`.
+- `operator_fidelity_paths.py` traces callers and syntactic dependency paths to retired
+  operators in compiled declarations. See [Tracing all callers](../.github/CI.md#tracing-all-callers)
+  for export and query examples. `test_fidelity_operator_paths.py` checks caller attribution
+  and path coverage on small dependency graphs.
 - `priority_independence_inventory.lean`
   enumerates tracked Lean inputs and their Lake or standalone invocation contexts.
   Run `python3 -B scripts/priority_independence_audit.py --inventory-only`.

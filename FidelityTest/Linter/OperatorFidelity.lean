@@ -127,11 +127,11 @@ def goodPackage : Package where
 
 structure ProofPackage where
   value : Rat
-  law : Rat.inv value = Rat.inv value
+  law : Rat.inv value = Rat.inv (value + 0)
 
 def proofPackage : ProofPackage where
   value := Rat.normalize 1 2 (by decide)
-  law := rfl
+  law := congrArg Rat.inv (Rat.add_zero _).symm
 
 def goodArithmetic (q r : Rat) : Rat := q * r + 1
 
@@ -282,9 +282,11 @@ def badGuardedExactQuotient (a b : Nat) (_ : b ≠ 0) (h : b ∣ a) : Nat :=
 
 theorem nativeProofUse : True := consumeProof (Nat.div_zero 1)
 
-theorem retiredIff : True ↔ True := ⟨fun _ => nativeProofUse, id⟩
+theorem retiredIff : True ∧ True ↔ True := ⟨fun _ => nativeProofUse, fun h => ⟨h, h⟩⟩
 
-theorem proofThroughIff : True := retiredIff.mp trivial
+theorem proofThroughIff : True := retiredIff.mp ⟨trivial, trivial⟩
+
+theorem sharedCaller : True := nativeProofUse
 
 def proofArgumentValue (_ : ∃ _ : Nat, True) : Nat := 0
 
@@ -331,7 +333,17 @@ private meta def assertEmpty (roots : Array Name) (context : String) : CommandEl
   unless roots.isEmpty do
     throwError "{context}: expected no roots, found {roots}"
 
+/-- Check semantic boundaries and proof dependencies on elaborated test declarations. -/
 elab "#guard_operator_fidelity" : command => do
+  -- A shared theorem can itself be an audit target. No caller may borrow another
+  -- caller's visited set, even when the intermediate theorem was inspected first.
+  let callers := #[``nativeProofUse, ``retiredIff, ``proofThroughIff, ``sharedCaller]
+  for order in #[callers, callers.reverse] do
+    let uses ← liftTermElabM <| collectProofUses order
+    for caller in callers do
+      unless uses.any (fun u => u.declaration == caller && u.root == ``Nat.div &&
+          u.sourceDeclaration == ``Nat.instDiv && u.ownership == .officialToolchain) do
+        throwError "missing transitive proof source for {caller}"
   let direct ← liftTermElabM <| auditDeclaration ``badDirect
   assertContains direct.dataRoots ``Rat.inv "direct definition"
 
@@ -463,6 +475,9 @@ elab "#guard_operator_fidelity" : command => do
   assertEmpty lawfulStructure.statementRoots "lawful structure statement"
   assertEmpty lawfulStructure.dataRoots "lawful structure data"
 
+  -- The law is independently stated even though a proof of it is erased from the data.
+  let law ← liftTermElabM <| auditDeclaration ``ProofPackage.law
+  assertContains law.statementRoots ``Rat.inv "independent structure law"
   let goodStructure ← liftTermElabM <| auditDeclaration ``proofPackage
   assertEmpty goodStructure.statementRoots "proof-field container statement"
   assertEmpty goodStructure.dataRoots "proof-field container data"
@@ -1154,8 +1169,9 @@ private meta def concreteTransport {α : Type} (_e : Expr) (n : Nat)
     (k : Nat → CommandElabM α) : CommandElabM α :=
   k (Nat.pred n)
 
-private meta def polymorphicTransport {m : Type → Type} [Monad m] [MonadLiftT MetaM m]
-    [MonadControlT MetaM m] {α : Type} (_e : Expr) (n : Nat) (k : Nat → m α) : m α :=
+-- The typeclass context alone must not exempt arithmetic passed to the continuation.
+private meta def polymorphicTransport {m : Type → Type} [_m : Monad m] [_lift : MonadLiftT MetaM m]
+    [_ctrl : MonadControlT MetaM m] {α : Type} (_e : Expr) (n : Nat) (k : Nat → m α) : m α :=
   k (Nat.pred n)
 
 set_option maxHeartbeats 0 in

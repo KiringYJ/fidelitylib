@@ -517,7 +517,8 @@ private def isNatMonusPrimitive (env : Environment) (name : Name) : Bool := Id.r
 private def lawfulBoundarySet : NameHashSet := lawfulBoundaries.foldl (·.insert ·) {}
 
 open Qq in
-private def isLawfulBoundary (env : Environment) (name : Name) : Bool :=
+/-- Whether the audit stops at this independently specified operation. -/
+public def isLawfulBoundary (env : Environment) (name : Name) : Bool :=
   lawfulBoundarySet.contains name || isNatMonusPrimitive env name ||
     (name == `Fin.findSome? &&
       (env.getModuleIdxFor? name).any (env.header.moduleNames[·]! == `Batteries.Data.Fin.Basic)) ||
@@ -1028,7 +1029,7 @@ private def isProofTacticConfigElab (env : Environment) (declName : Name) (type 
     recover.appArg!.isConstOf ``Bool.true
 
 /-- Recognize compiler callbacks and meta code that returns elaboration or presentation state. -/
-private def isElaborationImplementation (env : Environment) (declName : Name) (type : Expr) :
+public def isElaborationImplementation (env : Environment) (declName : Name) (type : Expr) :
     Bool := Id.run do
   if (pinnedOperatorReference? env declName).isSome then return true
   let result := type.getForallBody.consumeMData
@@ -1294,7 +1295,8 @@ private def quotedOwnerName? : Expr → Option Name
     guard (e == toExpr name)
     return name
 
-private def expressionConstants (env : Environment) (expr : Expr) : NameSet :=
+/-- Direct references including kernel projections and quoted simp registrations. -/
+public def expressionConstants (env : Environment) (expr : Expr) : NameSet :=
   let constants := expr.getUsedConstantsAsSet
   let addsSimpEntry := constants.contains ``Lean.Meta.SimpTheorems.addConst
   if !addsSimpEntry && (expr.find? (·.isProj)).isNone then constants else runST fun world => do
@@ -1316,7 +1318,8 @@ private def expressionConstants (env : Environment) (expr : Expr) : NameSet :=
           | none, _ => names
     names.get
 
-private def declarationTypesAndRules (info : ConstantInfo) : List Expr :=
+/-- Signature and computation rules, including the right-hand sides of recursor rules. -/
+public def declarationTypesAndRules (info : ConstantInfo) : List Expr :=
   info.type :: match info with
     | .recInfo recursor => recursor.rules.map (·.rhs)
     | _ => []
@@ -2934,16 +2937,16 @@ private def coverDefinitions (env : Environment) (declarations : Array Name) : N
       else names
     | none => names
 
-private def collectProofAudit (declarations : Array Name) (coveredProofs : NameSet := {})
-    (shareProofSources := false) :
+private def collectProofAudit (declarations : Array Name) :
     MetaM (Array DeclarationProofUse × Bool) := do
   let mut uses := #[]
   let mut incomplete := false
-  let mut dependencyCache : DependencyCache := {}
+  let env ← getEnv
   for declaration in declarations do
+    -- Each caller needs its own traversal, including other theorems in the query. Neither
+    -- visitation nor negative semantic results survive a change of coverage.
     let result ← withFreshCache <|
-      auditDeclarationWith declaration dependencyCache coveredProofs shareProofSources
-    dependencyCache := result.dependencyCache
+      auditDeclarationWith declaration {} (coverProofs env #[declaration]) true
     incomplete := incomplete || result.incomplete
     for use in result.proofUses do
       uses := uses.push { use with declaration }
@@ -2965,9 +2968,9 @@ private def logProofUses (uses : Array DeclarationProofUse) (incomplete : Bool) 
   if !incomplete && uses.isEmpty then
     logInfo "No proof dependencies on retired operators were found."
 
-private def reportProofUses (declarations : Array Name) (coveredProofs : NameSet := {}) :
+private def reportProofUses (declarations : Array Name) :
     CommandElabM Unit := do
-  let (uses, incomplete) ← liftTermElabM <| collectProofAudit declarations coveredProofs true
+  let (uses, incomplete) ← liftTermElabM <| collectProofAudit declarations
   logProofUses uses incomplete
   if incomplete then
     throwError "Proof dependency report is incomplete."
@@ -3054,7 +3057,7 @@ private def enforceSemanticAudit (declarations : Array Name) (reportProofs : Boo
 syntax (name := operatorFidelityProofReport) "#operator_fidelity_proofs" : command
 
 /-- Report proof-only operator dependencies in a package, or in the full environment with `all`.
-The report checks each selected theorem body at its own declaration. -/
+Each caller is checked independently. Use the native graph exporter for large scopes. -/
 syntax (name := operatorFidelityProofReportIn)
   "#operator_fidelity_proofs" " in " ident : command
 
@@ -3127,10 +3130,10 @@ private def getScopeDeclarations (project : Name) : CoreM (Array Name) :=
 elab_rules : command
   | `(#operator_fidelity_proofs) => do
       let declarations ← liftCoreM Batteries.Tactic.Lint.getDeclsInCurrModule
-      reportProofUses declarations (coverProofs (← getEnv) declarations)
+      reportProofUses declarations
   | `(#operator_fidelity_proofs in $project) => do
       let declarations ← liftCoreM <| getScopeDeclarations project.getId.eraseMacroScopes
-      reportProofUses declarations (coverProofs (← getEnv) declarations)
+      reportProofUses declarations
   | `(#operator_fidelity in $project) => do
       let declarations ← liftCoreM <| getScopeDeclarations project.getId.eraseMacroScopes
       enforceSemanticAudit declarations

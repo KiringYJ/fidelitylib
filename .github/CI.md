@@ -173,7 +173,51 @@ audit. To record the declarations and ownership of proof uses, run
 `.lake/operator-fidelity-packages/Mathlib.log` against the
 [official Lean boundary](../FORK_DESIGN.md#official-lean-and-operator-fidelity).
 
-Operator fidelity permits proof-only uses regardless of their
+### Tracing all callers
+
+The semantic gate shares visited proof sources within each block. Its sample callers
+do not measure the number of affected declarations. For a small set of declarations,
+`collectProofUses` and `#operator_fidelity_proofs` traverse each caller independently.
+For a full inventory, build all five libraries at the same revision, then run
+
+```shell
+python scripts/operator_fidelity_paths.py .lake/operators.jsonl --generate-main \
+  --generate-companions .lake/operator-modules --official-only \
+  --summary .lake/sources.csv --entries .lake/entries.csv --paths .lake/paths.csv
+```
+
+The native worker exports private and generated declarations, signatures, recursor
+rules, values, projection references and recognized simp registrations. The graph
+retains all direct edges. The reader stops at the checker's lawful boundaries and
+retired roots. By default it follows project theorem bodies and imported theorem
+signatures. Use `--include-imported-proofs` to inspect imported theorem bodies as well.
+Use `--through-boundaries` to traverse the implementations of lawful operations and
+continue past other retired roots. A path ends at its first visit to the selected root.
+Each independently imported companion has its own declaration scope. Keep the
+`.modules` and `.modules.owners` files together with the main graph during export.
+
+The summary counts distinct callers per source and root. The entries report identifies
+edges from those callers into external code. The paths report gives one shortest
+witness per caller and pair. To enumerate every simple path for a particular case,
+reuse the same snapshot with `--companions .lake/operator-modules`, `--caller NAME`,
+`--source NAME`, `--root NAME`, `--all-paths` and `--paths FILE`. Use `--module`
+to distinguish identically named test declarations. A CSV with `root,source` columns
+passed to `--pairs` also reports selected pairs that disappeared. Regenerate both
+graphs after any relevant input changes. A completion record checks the number of
+rows, not the freshness of the compiled libraries.
+
+The `edge_origins` array identifies where the selected traversal found each successive
+edge in `path`. It distinguishes the signature (including recursor rules), the value,
+and references in both. An imported theorem contributes only its signature unless
+`--include-imported-proofs` is enabled. The caller's
+`declaration_kind` distinguishes theorem declarations (`proof`), recognized elaboration
+code (`host`) and remaining declarations (`data`). An independent theorem's signature
+still needs a semantic check. A definition can supply a proof or contain proof fields.
+
+These are syntactic dependency paths. They can cross a definition's implementation
+even when a consumer uses only its specification. Check the semantic report and
+the actual expressions before classifying a path. Ownership identifies where an
+edge occurs. Operator fidelity permits proof-only uses regardless of their
 source or the availability of a replacement. [Proof admission](#proof-admission)
 still follows their dependencies.
 
@@ -183,6 +227,8 @@ after macro expansion. Disabling `linter.auxLemma` suppresses only reference
 warnings. The operator audit uses the same name pattern for extracted theorems
 and checks each caller independently. Review custom generators that insert
 declarations directly without emitting binder information.
+
+### Reviewing the semantic report
 
 For natural monus, the audit checks the primitive implementation of `Nat.monus`.
 Lean's `Nat.sub_le_iff_le_add'` proves its order law. `Nat.sub_eq_zero_of_le` and
