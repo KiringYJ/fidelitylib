@@ -615,8 +615,7 @@ end Complete
 
 namespace IsCondExp
 
-/-- Countable additivity of conditional expectation for series with summable L¹ norms. -/
-theorem hasSum [CompleteSpace E] {ι : Type*} [Countable ι] (hm : m ≤ m₀)
+private theorem hasSum_of_sigmaFinite [CompleteSpace E] {ι : Type*} [Countable ι] (hm : m ≤ m₀)
     [SigmaFinite (μ.trim hm)] {f g : ι → α → E}
     (h : ∀ i, IsCondExp m μ (f i) (g i)) (hf₀ : ∀ i, AEStronglyMeasurable (f i) μ)
     (hf' : ∑' i, ∫⁻ a, ‖f i a‖ₑ ∂μ ≠ ∞) {u v : α → E}
@@ -661,6 +660,62 @@ theorem restrict (hm : m ≤ m₀) (h : IsCondExp m μ f g) (hs : s ∈ m) :
       rw [Measure.restrict_restrict (hm ht)]
       exact fun hft _ ↦ h.completedIntegral_eq _ (m.inter_mem ht hs) hft
     apply key
+
+private theorem hasSum_complete [CompleteSpace E] {ι : Type*} [Countable ι] (hm : m ≤ m₀)
+    {f g : ι → α → E}
+    (h : ∀ i, IsCondExp m μ (f i) (g i)) (hf₀ : ∀ i, AEStronglyMeasurable (f i) μ)
+    (hf' : ∑' i, ∫⁻ a, ‖f i a‖ₑ ∂μ ≠ ∞) {u v : α → E}
+    (hu : ∀ᵐ a ∂μ, HasSum (fun i ↦ f i a) (u a)) (hv : IsCondExp m μ u v) :
+    ∀ᵐ a ∂μ, HasSum (fun i ↦ g i a) (v a) := by
+  -- Localize once per version. Only their simultaneous zero set remains.
+  have localize (w : α → E) (hw : Integrable w μ) (hw' : AEStronglyMeasurable[m] w μ) :
+      ∀ᵐ a ∂μ, w a = 0 ∨ HasSum (fun i ↦ g i a) (v a) := by
+    obtain ⟨t, ht, hσ, hzero⟩ := exists_mem_sigmaFinite_trim_restrict hm hw hw'
+    apply ae_of_ae_restrict_of_ae_restrict_compl t
+    · have hbound : ∑' i, ∫⁻ a, ‖f i a‖ₑ ∂μ.restrict t ≠ ∞ := by
+        refine ne_top_of_le_ne_top hf' (ENNReal.tsum_le_tsum fun i ↦ ?_)
+        exact lintegral_mono' Measure.restrict_le_self le_rfl
+      exact (hasSum_of_sigmaFinite hm (fun i ↦ (h i).restrict hm ht)
+        (fun i ↦ (hf₀ i).mono_measure Measure.restrict_le_self) hbound
+        (ae_restrict_of_ae hu) (hv.restrict hm ht)).mono fun _ ↦ Or.inr
+    · exact hzero.mono fun _ ↦ Or.inl
+  have hf (i : ι) : Integrable (f i) μ := ⟨hf₀ i, (ENNReal.le_tsum i).trans_lt hf'.lt_top⟩
+  filter_upwards [localize v (hv.integrable (integrable_of_hasSum hf₀ hf' hu))
+    hv.aestronglyMeasurable, ae_all_iff.2 fun i ↦
+      localize (g i) ((h i).integrable (hf i)) (h i).aestronglyMeasurable] with a ha hai
+  by_contra hn
+  apply hn
+  rw [ha.resolve_right hn, show (fun i ↦ g i a) = 0 from funext fun i ↦ (hai i).resolve_right hn]
+  exact hasSum_zero
+
+open UniformSpace in
+/-- Countable additivity of conditional expectation for series with summable L¹ norms.
+The versions of the terms and of the sum are given. Passing to the completion therefore
+only needs to reflect convergence at a specified limit in the original space. -/
+theorem hasSum {ι : Type*} [Countable ι] (hm : m ≤ m₀)
+    {f g : ι → α → E}
+    (h : ∀ i, IsCondExp m μ (f i) (g i)) (hf₀ : ∀ i, AEStronglyMeasurable (f i) μ)
+    (hf' : ∑' i, ∫⁻ a, ‖f i a‖ₑ ∂μ ≠ ∞) {u v : α → E}
+    (hu : ∀ᵐ a ∂μ, HasSum (fun i ↦ f i a) (u a)) (hv : IsCondExp m μ u v) :
+    ∀ᵐ a ∂μ, HasSum (fun i ↦ g i a) (v a) := by
+  let j : E →L[ℝ] Completion E := Completion.toComplL
+  have hf (i : ι) : Integrable (f i) μ := ⟨hf₀ i, (ENNReal.le_tsum i).trans_lt hf'.lt_top⟩
+  have hfj (i : ι) := (j.integrable_comp (hf i)).aestronglyMeasurable
+  have hnorm : ∑' i, ∫⁻ a, ‖(j ∘ f i) a‖ₑ ∂μ ≠ ∞ := by
+    simpa only [Function.comp_apply, j, Completion.coe_toComplL, Completion.enorm_coe] using hf'
+  have huj : ∀ᵐ a ∂μ, HasSum (fun i ↦ (j ∘ f i) a) ((j ∘ u) a) :=
+    hu.mono fun _ ha ↦ ha.mapL j
+  have hui : Integrable u μ := by
+    have hj := (Completion.toComplₗᵢ : E →ₗᵢ[ℝ] Completion E).isometry
+    apply (LipschitzWith.integrable_comp_iff_of_antilipschitz (g := j) hj.lipschitzWith
+      hj.antilipschitzWith j.map_zero).mp
+    exact integrable_of_hasSum hfj hnorm huj
+  have hsum := hasSum_complete (E := Completion E) hm
+    (fun i ↦ (h i).comp_continuousLinearMap (hf i) j)
+    hfj hnorm huj (hv.comp_continuousLinearMap hui j)
+  filter_upwards [hsum] with a ha
+  rw [← (Completion.isDenseInducing_toCompl E).hasSum_iff]
+  exact ha
 
 variable [CompleteSpace E]
 variable [PartialOrder E] [ClosedIciTopology E] [IsOrderedAddMonoid E] [IsOrderedModule ℝ E]

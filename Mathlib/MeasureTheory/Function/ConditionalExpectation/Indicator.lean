@@ -162,9 +162,9 @@ theorem indicator_compl_one [IsFiniteMeasure μ] {g : α → ℝ}
 open Function in
 /-- For countably many disjoint null-measurable sets, conditional expectations of the indicators
 sum almost everywhere to any conditional expectation of the indicator of the union. The function
-must be integrable on the union and the conditioning σ-algebra must be σ-finite. -/
-theorem indicator_iUnion [CompleteSpace E] {ι : Type*} [Countable ι] (hm : m ≤ m0)
-    [SigmaFinite (μ.trim hm)]
+must be integrable on the union. The supplied versions suffice for arbitrary measures and
+normed targets. -/
+theorem indicator_iUnion {ι : Type*} [Countable ι] (hm : m ≤ m0)
     {s : ι → Set α} {g : ι → α → E} (h : ∀ i, IsCondExp m μ ((s i).indicator f) (g i))
     (hs : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (Disjoint on s))
     (hf : IntegrableOn f (⋃ i, s i) μ) {u : α → E}

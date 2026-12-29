@@ -15,6 +15,32 @@ the fallback API is gone.
 
 open MeasureTheory Filter Set
 
+section CountableAdditivity
+
+open scoped ENNReal
+
+variable {α E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  {m m₀ : SigmaAlgebra α} {μ : Measure α}
+
+-- Neither completeness nor a σ-finite trim is needed when the versions are supplied.
+example {ι : Type*} [Countable ι] (hm : m ≤ m₀)
+    {f g : ι → α → E}
+    (h : ∀ i, IsCondExp m μ (f i) (g i)) (hf₀ : ∀ i, AEStronglyMeasurable (f i) μ)
+    (hf' : ∑' i, ∫⁻ a, ‖f i a‖ₑ ∂μ ≠ ∞) {u v : α → E}
+    (hu : ∀ᵐ a ∂μ, HasSum (fun i ↦ f i a) (u a)) (hv : IsCondExp m μ u v) :
+    ∀ᵐ a ∂μ, HasSum (fun i ↦ g i a) (v a) :=
+  IsCondExp.hasSum hm h hf₀ hf' hu hv
+
+example {ι : Type*} [Countable ι] (hm : m ≤ m₀) {s : ι → Set α} {f : α → E}
+    {g : ι → α → E} (h : ∀ i, IsCondExp m μ ((s i).indicator f) (g i))
+    (hs : ∀ i, NullMeasurableSet (s i) μ) (hd : Pairwise (Function.onFun Disjoint s))
+    (hf : IntegrableOn f (⋃ i, s i) μ) {u : α → E}
+    (hu : IsCondExp m μ ((⋃ i, s i).indicator f) u) :
+    ∀ᵐ a ∂μ, HasSum (fun i ↦ g i a) (u a) :=
+  IsCondExp.indicator_iUnion hm h hs hd hf hu
+
+end CountableAdditivity
+
 /-! The fallback API is gone. -/
 
 /-- info: Unknown identifier `MeasureTheory.condExp_of_not_le` -/
