@@ -12,15 +12,21 @@ such as duplication, design conflicts, or integration and maintenance costs.
 
 ## Opening an issue
 
-The issue author must check readiness before filing. Use a specific title and
-put the problem, relevant evidence, scope, and completion criteria in the
-initial body. Link directly to any supporting specification and summarize the
-decisions needed to understand the issue. The same requirements apply to issues
-opened through the web form, CLI, or API.
+Before filing an issue, review the proposed work against the
+[design charter](../FORK_DESIGN.md). In the initial body, link the relevant
+principle and explain what the evidence supports, what must be preserved, and
+what remains open. For tooling or documentation, a brief statement of the
+effect on the public API or verification is enough.
+
+Use a specific title and include the problem, evidence, scope, and completion
+criteria. Link directly to any supporting specification. The same requirements
+apply to issues opened through the web form, CLI, or API.
 
 Every new issue must have at least one specific label that describes its main
-work. Prefer a single label, such as `theorem-generalization` for weakening a
-theorem's hypotheses. Add another label only when it serves a distinct purpose,
+work. Use `lint` for lint checks and cleanup, `documentation` for documentation
+work, and `bug` for confirmed defects. Prefer a single label, such as
+`theorem-generalization` for weakening a theorem's hypotheses.
+Add another label only when it serves a distinct purpose,
 such as `recurring` on a standing `source-migration` tracker. If the author
 lacks permission to apply labels, a maintainer adds a suitable label during
 triage.

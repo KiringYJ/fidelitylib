@@ -4,7 +4,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Complete the issue before filing. See the [issue requirements](https://github.com/KiringYJ/fidelitylib/blob/main/.github/CONTRIBUTING.md#opening-an-issue).
+        Review the [design charter](https://github.com/KiringYJ/fidelitylib/blob/main/FORK_DESIGN.md) before filing.
+        See the [issue requirements](https://github.com/KiringYJ/fidelitylib/blob/main/.github/CONTRIBUTING.md#opening-an-issue).
   - type: dropdown
     id: issue-kind
     attributes:
@@ -28,9 +29,11 @@ body:
   - type: textarea
     id: scope
     attributes:
-      label: Specification and scope
+      label: Charter review and scope
       description: |
-        For an implementation, give the selected design, its rationale under the charter, and the target contract.
+        Link the applicable principle and summarize your conclusion, including what must be preserved.
+        For tooling or documentation, briefly describe the effect on the public API or verification.
+        For an implementation, give the selected design and the target contract.
         For a migration, identify affected consumers, required removals, and relevant dependencies.
         For a bug, give the expected behavior. For an investigation, state the exact open question and its scope.
     validations:
