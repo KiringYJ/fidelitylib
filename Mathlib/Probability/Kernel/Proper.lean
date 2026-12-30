@@ -75,6 +75,18 @@ alias ⟨IsProper.restrict_eq_indicator_smul, IsProper.of_restrict_eq_indicator_
 alias ⟨IsProper.inter_eq_indicator_mul, IsProper.of_inter_eq_indicator_mul⟩ :=
   isProper_iff_inter_eq_indicator_mul
 
+/-- A conditioning-measurable function is almost surely constant under each row of a proper
+kernel. The exceptional set may depend on the function. -/
+lemma IsProper.ae_eq_const (hπ : IsProper π) (h𝓑𝓧 : 𝓑 ≤ 𝓧)
+    {Y : Type*} [SigmaAlgebra Y] [MeasurableSingletonClass Y] {g : X → Y}
+    (hg : Measurable[𝓑] g) (x₀ : X) :
+    ∀ᵐ x ∂π x₀, g x = g x₀ := by
+  have hB : g ⁻¹' {g x₀} ∈ 𝓑 := hg (measurableSet_singleton _)
+  have h := hπ.restrict_eq_indicator_smul h𝓑𝓧 hB x₀
+  rw [restrict_apply, indicator_of_mem (show x₀ ∈ g ⁻¹' {g x₀} from rfl), one_smul] at h
+  rw [← h]
+  exact ae_restrict_mem (show @MeasurableSet X 𝓧 _ from h𝓑𝓧 hB)
+
 lemma IsProper.setLIntegral_eq_comp (hπ : IsProper π) (h𝓑𝓧 : 𝓑 ≤ 𝓧) {μ : Measure[𝓧] X}
     (hA : A ∈ 𝓧) (hB : B ∈ 𝓑) :
     ∫⁻ a in B, π a A ∂μ =

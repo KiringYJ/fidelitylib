@@ -155,7 +155,7 @@ explicitly designated `reference-only`. Every source requires review before reus
 | Brouwer and Nash equilibrium | [math-xmum/Brouwer](https://github.com/math-xmum/Brouwer) · [#123](https://github.com/KiringYJ/fidelitylib/issues/123) |
 | Cubical Sperner and Kakutani | [harfe/fixed-point-theorems-lean4](https://github.com/harfe/fixed-point-theorems-lean4) · [#164](https://github.com/KiringYJ/fidelitylib/issues/164) |
 | Econlib | [matheconlib/matheconlib](https://github.com/matheconlib/matheconlib) · [LeanEconomics/LeanEconomics](https://github.com/LeanEconomics/LeanEconomics) · [danlyng/Econlib](https://github.com/danlyng/Econlib) · [#277](https://github.com/KiringYJ/fidelitylib/issues/277) |
-| Gibbs measures | [YaelDillies/gibbs-measure](https://github.com/YaelDillies/gibbs-measure) · [#134](https://github.com/KiringYJ/fidelitylib/issues/134) |
+| Gibbs measures | [YaelDillies/gibbs-measure](https://github.com/YaelDillies/gibbs-measure) · [#134](https://github.com/KiringYJ/fidelitylib/issues/134) · [proper kernels](#proper-kernels) |
 | Machine learning | [LeanMachineLearning/LML](https://github.com/LeanMachineLearning/LML) · [#319](https://github.com/KiringYJ/fidelitylib/issues/319) |
 | Mathematical finance | [formal-applied-math/formal-mathfin](https://github.com/formal-applied-math/formal-mathfin) · [#277](https://github.com/KiringYJ/fidelitylib/issues/277#issuecomment-7719163444) |
 | Measurement and linear inequalities | [catskillsresearch/scott1964](https://github.com/catskillsresearch/scott1964) · [#158](https://github.com/KiringYJ/fidelitylib/issues/158) |
@@ -217,6 +217,20 @@ See the [reformalization policy](.github/CONTRIBUTING.md#recovery-modes).
   [OpenAI formalizations](https://github.com/openai/math/blob/main/lean/formalization.yaml) ·
   [Isabelle AFP](https://isa-afp.org/) ([mirror](https://github.com/isabelle-prover/mirror-afp-devel)) ·
   [π-Base](https://github.com/pi-base/data)
+
+## Proper kernels
+
+[#112](https://github.com/KiringYJ/fidelitylib/issues/112) integrates only
+[`ProbabilityTheory.Kernel.IsProper.ae_eq_const`](https://github.com/YaelDillies/gibbs-measure/blob/8543dfaa222304a9e7f33601a587ccb46da225bc/GibbsMeasure/Mathlib/Probability/Kernel/Proper.lean#L43-L54)
+from GibbsMeasure at `8543dfaa222304a9e7f33601a587ccb46da225bc`.
+The [Apache-2.0 license](https://github.com/YaelDillies/gibbs-measure/blob/8543dfaa222304a9e7f33601a587ccb46da225bc/LICENSE)
+applies. The file has no separate attribution header or third-party notices, and the tree
+has no NOTICE file. Its history credits Matteo Cipollina, Yaël Dillies and Yan Yablonovskiy.
+
+The [local proof](Mathlib/Probability/Kernel/Proper.lean) uses `SigmaAlgebra` and
+`ae_restrict_mem` with existing imports. It requires no finite-kernel hypothesis.
+The [regression tests](FidelityTest/Probability/Kernel/Proper.lean) check the source signature,
+a kernel of mass two and failure of properness for a constant Dirac kernel.
 
 ## Repository Roles
 
