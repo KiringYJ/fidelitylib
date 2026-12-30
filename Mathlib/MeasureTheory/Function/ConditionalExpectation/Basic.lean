@@ -5,6 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
+public import Mathlib.MeasureTheory.Constructions.Polish.StronglyMeasurable
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.CondexpL1
 public import Mathlib.MeasureTheory.Function.LpSpace.InfiniteSum
 public import Mathlib.MeasureTheory.Integral.Average
@@ -75,6 +76,11 @@ cannot have an `E`-valued conditional expectation.
 * `MeasureTheory.IsCondExp.add`, `MeasureTheory.IsCondExp.smul`, `MeasureTheory.IsCondExp.hasSum`,
   `MeasureTheory.IsCondExp.of_tendsto` and `MeasureTheory.IsCondExp.mono`: linearity, countable
   additivity, dominated convergence and monotonicity.
+* `MeasureTheory.IsCondExp.of_tendsto_of_aestronglyMeasurable` works in any real normed
+  space if the limit of the versions has an almost everywhere equal `m`-strongly measurable
+  representative. `MeasureTheory.IsCondExp.of_tendsto_of_borel_range` obtains this automatically
+  for a Borel image by the descent criterion in
+  `Mathlib.MeasureTheory.Constructions.Polish.StronglyMeasurable`.
 * `MeasureTheory.IsCondExp.exists_isCondExp_of_nonneg_of_le`: an integrable function between `0`
   and an integrable function with a conditional expectation has a nonnegative one, without
   σ-finiteness.
@@ -816,6 +822,22 @@ theorem of_tendsto_of_aestronglyMeasurable (hm : m ≤ m₀) {F G : ℕ → α �
     · exact hF.mono fun _ hx ↦ (j.continuous.tendsto _).comp hx
     · exact hG.mono fun _ hx ↦ (j.continuous.tendsto _).comp hx
   exact of_comp_toComplL hm hf hgm hj
+
+/-- Dominated convergence for versions taking values in a space that embeds as a Borel
+subset of a completely metrizable space. In particular, one can use the canonical embedding
+into the completion if its range is Borel. No measurability proof for `g` is needed. -/
+theorem of_tendsto_of_borel_range {Y : Type*} [TopologicalSpace Y]
+    [IsCompletelyMetrizableSpace Y] {j : E → Y}
+    (hj : Topology.IsEmbedding j) (hr : Set.range j ∈ borel Y)
+    (hm : m ≤ m₀) {F G : ℕ → α → E}
+    (hFG : ∀ n, IsCondExp m μ (F n) (G n))
+    (hF_meas : ∀ n, AEStronglyMeasurable (F n) μ) (bF : α → ℝ) (hbF : Integrable bF μ)
+    (hF_bound : ∀ n, ∀ᵐ x ∂μ, ‖F n x‖ ≤ bF x)
+    (hF : ∀ᵐ x ∂μ, Tendsto (fun n ↦ F n x) atTop (𝓝 (f x)))
+    (hG : ∀ᵐ x ∂μ, Tendsto (fun n ↦ G n x) atTop (𝓝 (g x))) :
+    IsCondExp m μ f g :=
+  of_tendsto_of_aestronglyMeasurable hm hFG hF_meas bF hbF hF_bound hF hG
+    (hj.aestronglyMeasurable_of_tendsto_ae hr (fun n ↦ (hFG n).aestronglyMeasurable) hG)
 
 private theorem hasSum_complete [CompleteSpace E] {ι : Type*} [Countable ι] (hm : m ≤ m₀)
     {f g : ι → α → E}

@@ -19,6 +19,11 @@ metric space is measurable and has a separable range
 by corestricting the function to the closure of its range, some results about measurable functions
 can be extended to strongly measurable functions without assuming separability on the codomain.
 The purpose of this file is to collect those results.
+
+For relative almost everywhere strong measurability,
+`Topology.IsEmbedding.aestronglyMeasurable_iff_exists_mapsTo` characterizes when a representative
+descends through an embedding. For a Borel image in a completely metrizable space,
+`Topology.IsEmbedding.aestronglyMeasurable_of_tendsto_ae` then applies to almost everywhere limits.
 -/
 
 public section
@@ -75,6 +80,77 @@ protected theorem limUnder [hE : Nonempty E] [IsCompletelyMetrizableSpace E]
     stronglyMeasurable_const
 
 end MeasureTheory.StronglyMeasurable
+
+/-! ### Relative strong measurability under embeddings
+
+Here `m` governs the representative and `μ` lives on `m₀`. An ambient null set need not
+have a null cover in `m`. In particular the range condition below needs an event in `m`.
+-/
+
+namespace Topology.IsEmbedding
+
+variable {α β γ : Type*} [TopologicalSpace β] [TopologicalSpace γ]
+  {m₀ m : SigmaAlgebra α} {μ : Measure[m₀] α} {j : β → γ} {g : α → β}
+
+/-- A strongly `m`-measurable representative `h` of `j ∘ g` descends to the original space
+exactly when it takes values in the image on some `m`-measurable set of full measure. -/
+theorem aestronglyMeasurable_iff_exists_mapsTo [MetrizableSpace γ] (hj : IsEmbedding j)
+    {h : α → γ} (hh : StronglyMeasurable[m] h) (he : j ∘ g =ᵐ[μ] h) :
+    AEStronglyMeasurable[m] g μ ↔
+      ∃ s ∈ m, (∀ᵐ x ∂μ, x ∈ s) ∧ MapsTo h s (range j) := by
+  constructor
+  · rintro ⟨u, hu, hgu⟩
+    refine ⟨{x | j (u x) = h x}, (hj.continuous.comp_stronglyMeasurable hu).measurableSet_eq_fun hh,
+      ?_, fun x hx ↦ ⟨u x, hx⟩⟩
+    filter_upwards [he, hgu] with x hx hxu
+    exact (congrArg j hxu.symm).trans hx
+  · rintro ⟨s, hs, hsμ, hmem⟩
+    have := hj.metrizableSpace
+    choose u hu using fun x : s ↦ hmem x.property
+    have hum : StronglyMeasurable u := by
+      apply (Embedding.comp_stronglyMeasurable_iff hj).mp
+      simp_rw [hu]
+      exact hh.comp_measurable measurable_subtype_coe
+    obtain ⟨v, hv, hvu⟩ := (MeasurableEmbedding.subtype_coe hs).exists_stronglyMeasurable_extend
+      hum (fun x ↦ ⟨g x⟩)
+    refine ⟨v, hv, ?_⟩
+    filter_upwards [he, hsμ] with x hx hxs
+    have hvx : v x = u ⟨x, hxs⟩ := congrFun hvu ⟨x, hxs⟩
+    rw [hvx]
+    exact hj.injective (hx.trans (hu ⟨x, hxs⟩).symm)
+
+/-- A Borel image suffices to reflect almost everywhere strong measurability even when
+the σ-algebra of the representative differs from that of the measure. -/
+theorem aestronglyMeasurable_comp_iff_of_borel_range [MetrizableSpace γ]
+    (hj : IsEmbedding j) (hr : range j ∈ borel γ) :
+    AEStronglyMeasurable[m] (j ∘ g) μ ↔ AEStronglyMeasurable[m] g μ := by
+  refine ⟨?_, fun hg ↦ hj.continuous.comp_aestronglyMeasurable hg⟩
+  rintro ⟨h, hh, he⟩
+  borelize γ
+  refine (hj.aestronglyMeasurable_iff_exists_mapsTo hh he).mpr
+    ⟨h ⁻¹' range j, hh.measurable hr, ?_, fun _ hx ↦ hx⟩
+  exact he.mono fun x hx ↦ ⟨g x, hx⟩
+
+/-- Relative almost everywhere strong measurability passes to almost everywhere limits
+if the target embeds as a Borel subset of a completely metrizable space. -/
+theorem aestronglyMeasurable_of_tendsto_ae [IsCompletelyMetrizableSpace γ]
+    (hj : IsEmbedding j) (hr : range j ∈ borel γ)
+    {κ : Type*} {u : Filter κ} [NeBot u] [IsCountablyGenerated u] {F : κ → α → β}
+    (hf : ∀ i, AEStronglyMeasurable[m] (F i) μ)
+    (hlim : ∀ᵐ x ∂μ, Tendsto (fun i ↦ F i x) u (𝓝 (g x))) :
+    AEStronglyMeasurable[m] g μ := by
+  obtain hα | hα := isEmpty_or_nonempty α
+  · exact ⟨g, .of_subsingleton_dom, .rfl⟩
+  have : Nonempty γ := hα.map (j ∘ g)
+  -- Pass to a sequence so the chosen representatives agree simultaneously almost everywhere.
+  obtain ⟨v, hv⟩ := u.exists_seq_tendsto
+  have hseq (n : ℕ) := hj.continuous.comp_stronglyMeasurable (hf (v n)).stronglyMeasurable_mk
+  refine (hj.aestronglyMeasurable_comp_iff_of_borel_range hr).mp
+    ⟨_, StronglyMeasurable.limUnder (l := atTop) hseq, ?_⟩
+  filter_upwards [hlim, ae_all_iff.2 fun n ↦ (hf (v n)).ae_eq_mk] with x hx hux
+  exact ((hj.continuous.tendsto _).comp ((hx.comp hv).congr hux)).limUnder_eq.symm
+
+end Topology.IsEmbedding
 
 namespace MeasureTheory
 
