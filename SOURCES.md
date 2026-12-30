@@ -21,12 +21,18 @@ explicitly designated `reference-only`. Every source requires review before reus
 | Cluster algebras | [AxiomMath/ClusterAlgebras](https://github.com/AxiomMath/ClusterAlgebras) · [#182](https://github.com/KiringYJ/fidelitylib/issues/182) |
 | Finite simple groups | [AxiomMath/CFSG](https://github.com/AxiomMath/CFSG) · [#183](https://github.com/KiringYJ/fidelitylib/issues/183) |
 | Two generators for finite simple groups | [AxiomMath/CFSGCorollary](https://github.com/AxiomMath/CFSGCorollary) · [#184](https://github.com/KiringYJ/fidelitylib/issues/184) |
+| Geometric Langlands | [jawest/geometric-langlands-lean](https://github.com/jawest/geometric-langlands-lean) † |
 | Harder–Narasimhan filtrations | [YijunYuan/HarderNarasimhan](https://github.com/YijunYuan/HarderNarasimhan) · [#126](https://github.com/KiringYJ/fidelitylib/issues/126) |
+| Homotopy coherent nerve | [jawest/lean-field-nerve](https://github.com/jawest/lean-field-nerve) · [#371](https://github.com/KiringYJ/fidelitylib/issues/371) |
 | Infinity Cosmos, chapter 1 | [emilyriehl/infinity-cosmos](https://github.com/emilyriehl/infinity-cosmos) · [#150](https://github.com/KiringYJ/fidelitylib/issues/150) |
+| Jet lifting and Tor | [jawest/tor-lifting](https://github.com/jawest/tor-lifting) † |
+| Koszul resolutions and quotient Tor | [jawest/lean-koszul](https://github.com/jawest/lean-koszul) · [jawest/lean-laurent-tor](https://github.com/jawest/lean-laurent-tor) · [#373](https://github.com/KiringYJ/fidelitylib/issues/373) |
 | Magma equations | [teorth/equational_theories](https://github.com/teorth/equational_theories) · [#148](https://github.com/KiringYJ/fidelitylib/issues/148) |
 | Odd-order theorem | [yawara/odd-order](https://github.com/yawara/odd-order) · [#159](https://github.com/KiringYJ/fidelitylib/issues/159) |
 | Persistence modules | [Paul-Lez/PersistentDecomp](https://github.com/Paul-Lez/PersistentDecomp) · [#145](https://github.com/KiringYJ/fidelitylib/issues/145) |
+| Reductive reciprocity and representation theory | [jawest/langlands-atg](https://github.com/jawest/langlands-atg) † |
 | Resolution of singularities | [CBirkbeck/resolutionOfSingularities](https://github.com/CBirkbeck/resolutionOfSingularities) † · [#305](https://github.com/KiringYJ/fidelitylib/issues/305) |
+| Stable quasicategories of cochain complexes | [jawest/lean-stable-field-complexes](https://github.com/jawest/lean-stable-field-complexes) · [#372](https://github.com/KiringYJ/fidelitylib/issues/372) |
 | Stacks Project | [AxiomMath/Stacks](https://github.com/AxiomMath/Stacks) · [#114](https://github.com/KiringYJ/fidelitylib/issues/114) |
 
 ### Analysis and dynamics
