@@ -24,6 +24,13 @@ on measurable sets, so they are the values of a unique measure. This class is th
 particular for every s-finite kernel `κ` and every measure `μ`, and instance search also supplies it
 when `μ` or `κ` is zero or when `μ` is a Dirac measure or counting measure on a space with
 measurable singletons (`MeasureTheory.Measure.hasCompProd_count`).
+
+For a σ-finite base, `hasCompProd_iff_aemeasurable` gives the converse, and
+`AbsolutelyContinuous.hasCompProd` transfers the domain to every dominated measure.
+For an s-finite base, `hasCompProd_iff_of_sFinite` separates the σ-finite part from the part
+taking only the values zero and infinity. On the latter part the domain detects positive
+sections through measurable minorants, without determining their magnitudes almost everywhere.
+
 Neither `μ` nor `κ` has to be s-finite: the composition-product of counting measure on `ℝ`, which
 is not s-finite, with the constant kernel `dirac 0` is the image of counting measure under
 `a ↦ (a, 0)`, and on a space with measurable singletons a Dirac measure has a composition-product
@@ -547,6 +554,160 @@ lemma compProd_sum_right {ι : Type*} [Countable ι] {κ : ι → Kernel α β}
     HasCompProd.hasLIntegralMajorant (μ := μ) (κ := κ i) hs).2
 
 end Add
+
+/-! ### Section measurability and changes of base measure -/
+
+variable {ξ : Measure α}
+
+/-- Restrict the base by cutting the product test along the first coordinate. -/
+lemma HasCompProd.restrict [μ.HasCompProd κ] {s : Set α} (hs : MeasurableSet s) :
+    (μ.restrict s).HasCompProd κ where
+  exists_measurable_ge_lintegral_eq E hE := by
+    classical
+    let f := fun a ↦ κ a (Prod.mk a ⁻¹' E)
+    obtain ⟨g, hg, hle, heq⟩ := HasCompProd.exists_measurable_ge_lintegral_eq
+      (μ := μ) (κ := κ) (hE.inter (measurable_fst hs))
+    have hcut : (fun a ↦ κ a (Prod.mk a ⁻¹' (E ∩ Prod.fst ⁻¹' s))) = s.indicator f := by
+      funext a
+      by_cases ha : a ∈ s <;> simp [Set.preimage_inter, Set.preimage_preimage, f, ha,
+        Set.indicator]
+    change ∫⁻ a, (fun x ↦ κ x (Prod.mk x ⁻¹' (E ∩ Prod.fst ⁻¹' s))) a ∂μ = _ at heq
+    rw [hcut] at hle heq
+    rw [lintegral_indicator hs] at heq
+    have hmaj : f ≤ s.piecewise g (fun _ ↦ ∞) := by
+      intro a
+      by_cases ha : a ∈ s
+      · simpa [ha] using hle a
+      · simp [ha]
+    refine ⟨_, hg.piecewise hs measurable_const, hmaj, le_antisymm (lintegral_mono hmaj) ?_⟩
+    change (∫⁻ a in s, s.piecewise g (fun _ ↦ ∞) a ∂μ) ≤ ∫⁻ a in s, f a ∂μ
+    rw [heq]
+    apply le_trans _ (lintegral_mono' (restrict_le_self (s := s) (μ := μ)) (le_refl g))
+    exact le_of_eq (lintegral_congr_ae ((ae_restrict_mem hs).mono fun a ha ↦ by simp [ha]))
+
+/-- On a base taking only the values zero and infinity, measurable minorants with the same
+positive supports almost everywhere suffice. The base need not be s-finite. -/
+lemma HasCompProd.of_support_ae_eq
+    (hμ : ∀ s, MeasurableSet s → μ s = 0 ∨ μ s = ∞)
+    (h : ∀ ⦃s : Set (α × β)⦄, MeasurableSet s →
+      ∃ g : α → ℝ≥0∞, Measurable g ∧ g ≤ (fun a ↦ κ a (Prod.mk a ⁻¹' s)) ∧
+        support g =ᵐ[μ] support (fun a ↦ κ a (Prod.mk a ⁻¹' s))) : μ.HasCompProd κ where
+  exists_measurable_ge_lintegral_eq s hs := by
+    obtain ⟨g, hg, hle, he⟩ := h hs
+    rcases hμ _ (measurableSet_support hg) with hzero | htop
+    · have hz : μ (support fun a ↦ κ a (Prod.mk a ⁻¹' s)) = 0 :=
+        (measure_congr he).symm.trans hzero
+      exact (HasLIntegralMajorant.of_measurable (μ := μ)
+        (measurable_zero : Measurable (0 : α → ℝ≥0∞))).congr_ae
+          (Filter.EventuallyEq.symm (by rwa [Filter.EventuallyEq, ae_iff]))
+    · have hi := (lintegral_eq_measure_support_of_zero_or_top hg.aemeasurable hμ).trans htop
+      refine ⟨fun _ ↦ ∞, measurable_const, fun _ ↦ le_top, ?_⟩
+      exact le_antisymm (lintegral_mono fun _ ↦ le_top) (le_top.trans (hi ▸ lintegral_mono hle))
+
+/-- On each measurable cut where the lower integral is finite, an integral-preserving
+minorant agrees with the section mass almost everywhere. -/
+private lemma HasCompProd.ae_eq_on_of_setLIntegral_ne_top [μ.HasCompProd κ]
+    {s : Set (α × β)} (hs : MeasurableSet s) {g : α → ℝ≥0∞}
+    (hle : g ≤ (fun a ↦ κ a (Prod.mk a ⁻¹' s))) {d : Set α} (hd : MeasurableSet d)
+    (heq : ∫⁻ a in d, κ a (Prod.mk a ⁻¹' s) ∂μ = ∫⁻ a in d, g a ∂μ)
+    (hfin : ∫⁻ a in d, g a ∂μ ≠ ∞) :
+    ∀ᵐ a ∂μ, a ∈ d → κ a (Prod.mk a ⁻¹' s) = g a := by
+  have := HasCompProd.restrict (μ := μ) (κ := κ) hd
+  obtain ⟨u, hu, hfu, hint⟩ :=
+    HasCompProd.exists_measurable_ge_lintegral_eq (μ := μ.restrict d) (κ := κ) hs
+  have hgu : g =ᵐ[μ.restrict d] u := ae_eq_of_ae_le_of_lintegral_le
+    (ae_of_all _ fun a ↦ (hle a).trans (hfu a)) hfin hu.aemeasurable (hint.symm.trans heq).le
+  apply (ae_restrict_iff' hd).1
+  filter_upwards [hgu] with a ha
+  exact le_antisymm ((hfu a).trans_eq ha.symm) (hle a)
+
+/-- For an s-finite base, a measurable minorant detects the positive sections almost everywhere. -/
+lemma HasCompProd.exists_measurable_le_support_ae_eq [SFinite μ] [μ.HasCompProd κ]
+    {s : Set (α × β)} (hs : MeasurableSet s) :
+    ∃ g : α → ℝ≥0∞, Measurable g ∧ g ≤ (fun a ↦ κ a (Prod.mk a ⁻¹' s)) ∧
+      support g =ᵐ[μ] support (fun a ↦ κ a (Prod.mk a ⁻¹' s)) := by
+  obtain ⟨g, hg, hle, heq⟩ :=
+    exists_measurable_le_forall_setLIntegral_eq μ (fun a ↦ κ a (Prod.mk a ⁻¹' s))
+  refine ⟨g, hg, hle, ?_⟩
+  have hd : MeasurableSet {x | g x = 0} := measurableSet_eq_fun hg measurable_const
+  have hfin : ∫⁻ a in {x | g x = 0}, g a ∂μ ≠ ∞ := by
+    rw [setLIntegral_eq_zero hd (fun _ hx ↦ hx)]
+    exact ENNReal.zero_ne_top
+  filter_upwards [HasCompProd.ae_eq_on_of_setLIntegral_ne_top hs hle hd (heq _) hfin] with a ha
+  apply propext
+  simp only [mem_support, not_iff_not]
+  exact ⟨fun h ↦ (ha h).trans h, fun h ↦ nonpos_iff_eq_zero.mp ((hle a).trans_eq h)⟩
+
+/-- Over a σ-finite base, section masses are almost everywhere measurable for each measurable
+test. The exceptional set may depend on the test. -/
+lemma HasCompProd.aemeasurable [SigmaFinite μ] [μ.HasCompProd κ]
+    {s : Set (α × β)} (hs : MeasurableSet s) :
+    AEMeasurable (fun a ↦ κ a (Prod.mk a ⁻¹' s)) μ := by
+  obtain ⟨g, hg, hle, heq⟩ :=
+    exists_measurable_le_forall_setLIntegral_eq μ (fun a ↦ κ a (Prod.mk a ⁻¹' s))
+  refine ⟨g, hg, ?_⟩
+  have hlocal (n k : ℕ) : ∀ᵐ a ∂μ, a ∈ spanningSets μ n ∩ {x | g x ≤ k} →
+      κ a (Prod.mk a ⁻¹' s) = g a := by
+    refine HasCompProd.ae_eq_on_of_setLIntegral_ne_top hs hle
+      ((measurableSet_spanningSets μ n).inter (measurableSet_le hg measurable_const)) (heq _) ?_
+    refine (setLIntegral_lt_top_of_le_nnreal
+      ((measure_mono inter_subset_left).trans_lt (measure_spanningSets_lt_top μ n)).ne
+      ⟨k, fun x hx ↦ ?_⟩).ne
+    simpa using hx.2
+  filter_upwards [ae_all_iff.2 fun n ↦ ae_all_iff.2 (hlocal n)] with a ha
+  by_cases h : g a = ∞
+  · exact le_antisymm (h.symm ▸ le_top) (hle a)
+  obtain ⟨k, hk⟩ := ENNReal.exists_nat_gt h
+  exact ha _ k ⟨mem_spanningSetsIndex μ a, hk.le⟩
+
+/-- Sectionwise almost everywhere measurability characterizes the composition-product domain
+over a σ-finite base. -/
+lemma hasCompProd_iff_aemeasurable [SigmaFinite μ] :
+    μ.HasCompProd κ ↔ ∀ ⦃s : Set (α × β)⦄, MeasurableSet s →
+      AEMeasurable (fun a ↦ κ a (Prod.mk a ⁻¹' s)) μ :=
+  ⟨fun _ _ hs ↦ HasCompProd.aemeasurable hs, HasCompProd.of_aemeasurable⟩
+
+/-- The composition-product domain passes from a σ-finite base to every absolutely continuous
+measure, without finiteness assumptions on that measure. -/
+lemma AbsolutelyContinuous.hasCompProd (h : ξ ≪ μ) (κ : Kernel α β) [SigmaFinite μ]
+    [μ.HasCompProd κ] : ξ.HasCompProd κ :=
+  HasCompProd.of_aemeasurable fun _ hs ↦ (HasCompProd.aemeasurable hs).mono_ac h
+
+/-- Split the domain along a measurable partition. -/
+lemma hasCompProd_iff_restrict {u : Set α} (hu : MeasurableSet u) :
+    μ.HasCompProd κ ↔ (μ.restrict uᶜ).HasCompProd κ ∧ (μ.restrict u).HasCompProd κ := by
+  refine ⟨fun _ ↦ ⟨HasCompProd.restrict hu.compl, HasCompProd.restrict hu⟩, ?_⟩
+  rintro ⟨h₁, h₂⟩
+  rw [← restrict_add_restrict_compl (μ := μ) hu]
+  infer_instance
+
+/-- On the σ-finite part the actual values must be a.e. measurable. On the remaining
+zero-infinity part it suffices to detect positivity by a measurable minorant. One can take
+`u = μ.sigmaFiniteSetᶜ` by `MeasureTheory.restrict_compl_sigmaFiniteSet_eq_zero_or_top`. -/
+theorem hasCompProd_iff_of_sFinite [SFinite μ] {u : Set α} (hu : MeasurableSet u)
+    [SigmaFinite (μ.restrict uᶜ)]
+    (hp : ∀ s, MeasurableSet s → μ.restrict u s = 0 ∨ μ.restrict u s = ∞) :
+    μ.HasCompProd κ ↔
+      (∀ ⦃s : Set (α × β)⦄, MeasurableSet s →
+        AEMeasurable (fun a ↦ κ a (Prod.mk a ⁻¹' s)) (μ.restrict uᶜ)) ∧
+      ∀ ⦃s : Set (α × β)⦄, MeasurableSet s →
+        ∃ g : α → ℝ≥0∞, Measurable g ∧ g ≤ (fun a ↦ κ a (Prod.mk a ⁻¹' s)) ∧
+          support g =ᵐ[μ.restrict u] support (fun a ↦ κ a (Prod.mk a ⁻¹' s)) := by
+  rw [hasCompProd_iff_restrict hu, hasCompProd_iff_aemeasurable]
+  exact and_congr_right' ⟨fun _ _ hs ↦ HasCompProd.exists_measurable_le_support_ae_eq hs,
+    HasCompProd.of_support_ae_eq hp⟩
+
+/-- Domination suffices if the dominated measure still takes only zero and infinity
+on the part where the base need not be σ-finite. -/
+lemma AbsolutelyContinuous.hasCompProd_of_zero_or_top [SFinite μ] [μ.HasCompProd κ]
+    (h : ξ ≪ μ) {u : Set α} (hu : MeasurableSet u) [SigmaFinite (μ.restrict uᶜ)]
+    (hp : ∀ s, MeasurableSet s → ξ.restrict u s = 0 ∨ ξ.restrict u s = ∞) :
+    ξ.HasCompProd κ := by
+  have := HasCompProd.restrict (μ := μ) (κ := κ) hu.compl
+  refine (hasCompProd_iff_restrict hu).2 ⟨(h.restrict _).hasCompProd κ,
+    .of_support_ae_eq hp fun s hs ↦ ?_⟩
+  obtain ⟨g, hg, hle, he⟩ := HasCompProd.exists_measurable_le_support_ae_eq (μ := μ) (κ := κ) hs
+  exact ⟨g, hg, hle, (h.restrict _).ae_eq (ae_restrict_of_ae he)⟩
 
 /-! ### Rectangles -/
 

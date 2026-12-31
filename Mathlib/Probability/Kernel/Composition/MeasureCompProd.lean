@@ -406,44 +406,63 @@ lemma mutuallySingular_compProd_left_iff [SFinite μ] [SigmaFinite ν]
   simp_rw [MutuallySingular.self_iff, (hκ _).ne] at hh
   exact ae_eq_bot.mp (Filter.eventually_false_iff_eq_bot.mp hh)
 
+private lemma compProd_eq_add {ξ : Measure α} (h : μ = ν + ξ) (κ : Kernel α β)
+    [μ.HasCompProd κ] [ν.HasCompProd κ] [ξ.HasCompProd κ] :
+    μ ⊗ₘ κ = ν ⊗ₘ κ + ξ ⊗ₘ κ :=
+  (compProd_congr_measure (κ := κ) h).trans (compProd_add_left ν ξ κ)
+
+/-- For absolutely continuous bases the comparison can be made over the smaller base,
+whose domain for the second kernel follows by domination. -/
 lemma AbsolutelyContinuous.mutuallySingular_compProd_iff [SigmaFinite μ] [SigmaFinite ν]
-    [IsSFiniteKernel κ] [IsSFiniteKernel η] (hμν : μ ≪ ν) :
-    μ ⊗ₘ κ ⟂ₘ ν ⊗ₘ η ↔ μ ⊗ₘ κ ⟂ₘ μ ⊗ₘ η := by
-  conv_lhs => rw [ν.haveLebesgueDecomposition_add μ]
-  rw [compProd_add_left, MutuallySingular.add_right_iff]
+    [μ.HasCompProd κ] [ν.HasCompProd η] (hμν : μ ≪ ν) :
+    μ ⊗ₘ κ ⟂ₘ ν ⊗ₘ η ↔
+      letI := hμν.hasCompProd η
+      μ ⊗ₘ κ ⟂ₘ μ ⊗ₘ η := by
+  have := hμν.hasCompProd η
+  have := (absolutelyContinuous_of_le (ν.singularPart_le μ)).hasCompProd η
+  have := (absolutelyContinuous_of_le (ν.withDensity_rnDeriv_le μ)).hasCompProd η
+  rw [compProd_eq_add (ν.haveLebesgueDecomposition_add μ) η, MutuallySingular.add_right_iff]
   simp only [(mutuallySingular_singularPart ν μ).symm.compProd_of_left κ η, true_and]
   refine ⟨fun h ↦ h.mono_ac .rfl ?_, fun h ↦ h.mono_ac .rfl ?_⟩
   · exact (absolutelyContinuous_withDensity_rnDeriv hμν).compProd_left _
   · exact (withDensity_absolutelyContinuous μ (ν.rnDeriv μ)).compProd_left _
 
-lemma mutuallySingular_compProd_iff [SigmaFinite μ] [SigmaFinite ν] [IsSFiniteKernel κ]
-    [IsSFiniteKernel η] :
-    μ ⊗ₘ κ ⟂ₘ ν ⊗ₘ η ↔ ∀ ξ, SFinite ξ → ξ ≪ μ → ξ ≪ ν → ξ ⊗ₘ κ ⟂ₘ ξ ⊗ₘ η := by
-  conv_lhs => rw [μ.haveLebesgueDecomposition_add ν]
-  rw [compProd_add_left, MutuallySingular.add_left_iff]
+/-- Test singularity over every common dominated measure, with no finiteness assumption on it. -/
+lemma mutuallySingular_compProd_iff [SigmaFinite μ] [SigmaFinite ν]
+    [μ.HasCompProd κ] [ν.HasCompProd η] :
+    μ ⊗ₘ κ ⟂ₘ ν ⊗ₘ η ↔ ∀ ξ : Measure α, ∀ (hξμ : ξ ≪ μ) (hξν : ξ ≪ ν),
+      letI := hξμ.hasCompProd κ
+      letI := hξν.hasCompProd η
+      ξ ⊗ₘ κ ⟂ₘ ξ ⊗ₘ η := by
+  have := (absolutelyContinuous_of_le (μ.singularPart_le ν)).hasCompProd κ
+  have := (absolutelyContinuous_of_le (μ.withDensity_rnDeriv_le ν)).hasCompProd κ
+  rw [compProd_eq_add (μ.haveLebesgueDecomposition_add ν) κ, MutuallySingular.add_left_iff]
   simp only [(mutuallySingular_singularPart μ ν).compProd_of_left κ η, true_and]
   rw [(withDensity_absolutelyContinuous ν (μ.rnDeriv ν)).mutuallySingular_compProd_iff]
-  refine ⟨fun h ξ hξ hξμ hξν ↦ ?_, fun h ↦ ?_⟩
-  · exact h.mono_ac ((hξμ.withDensity_rnDeriv hξν).compProd_left _)
+  refine ⟨fun h ξ hξμ hξν ↦ ?_, fun h ↦ ?_⟩
+  · have := hξμ.hasCompProd κ
+    have := hξν.hasCompProd η
+    have := (withDensity_absolutelyContinuous ν (μ.rnDeriv ν)).hasCompProd η
+    exact h.mono_ac ((hξμ.withDensity_rnDeriv hξν).compProd_left _)
       ((hξμ.withDensity_rnDeriv hξν).compProd_left _)
-  · refine h _ ?_ ?_ ?_
-    · infer_instance
-    · exact absolutelyContinuous_of_le (withDensity_rnDeriv_le _ _)
-    · exact withDensity_absolutelyContinuous ν (μ.rnDeriv ν)
+  · exact h _ (absolutelyContinuous_of_le (withDensity_rnDeriv_le _ _))
+      (withDensity_absolutelyContinuous ν (μ.rnDeriv ν))
 
 end MutuallySingular
 
 lemma absolutelyContinuous_compProd_of_compProd [SigmaFinite μ] [SigmaFinite ν]
-    [IsSFiniteKernel κ] [IsSFiniteKernel η] (hκη : μ ⊗ₘ κ ≪ ν ⊗ₘ η) :
+    [μ.HasCompProd κ] [ν.HasCompProd η] [μ.HasCompProd η] (hκη : μ ⊗ₘ κ ≪ ν ⊗ₘ η) :
     μ ⊗ₘ κ ≪ μ ⊗ₘ η := by
-  rw [ν.haveLebesgueDecomposition_add μ, compProd_add_left, add_comm] at hκη
+  have := (absolutelyContinuous_of_le (ν.singularPart_le μ)).hasCompProd η
+  have := (absolutelyContinuous_of_le (ν.withDensity_rnDeriv_le μ)).hasCompProd η
+  rw [compProd_eq_add (ν.haveLebesgueDecomposition_add μ) η, add_comm] at hκη
   have h := absolutelyContinuous_of_add_of_mutuallySingular hκη
     ((mutuallySingular_singularPart _ _).symm.compProd_of_left _ _)
   refine h.trans (AbsolutelyContinuous.compProd_left ?_ _)
   exact withDensity_absolutelyContinuous _ _
 
-lemma absolutelyContinuous_compProd_iff
-    [SigmaFinite μ] [SigmaFinite ν] [IsSFiniteKernel κ] [IsSFiniteKernel η] [∀ x, NeZero (κ x)] :
+lemma absolutelyContinuous_compProd_iff [SigmaFinite μ] [SigmaFinite ν]
+    [μ.HasCompProd κ] [ν.HasCompProd η] [μ.HasCompProd η] [∀ x, NeZero (κ x)] :
     μ ⊗ₘ κ ≪ ν ⊗ₘ η ↔ μ ≪ ν ∧ μ ⊗ₘ κ ≪ μ ⊗ₘ η :=
   ⟨fun h ↦ ⟨absolutelyContinuous_of_compProd h, absolutelyContinuous_compProd_of_compProd h⟩,
     fun h ↦ h.1.compProd_of_compProd h.2⟩
