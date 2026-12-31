@@ -126,7 +126,7 @@ explicitly designated `reference-only`. Every source requires review before reus
 | Fermat's Last Theorem | [ImperialCollegeLondon/FLT](https://github.com/ImperialCollegeLondon/FLT) · [anthropics/fermats-last-theorem](https://github.com/anthropics/fermats-last-theorem) · [#140](https://github.com/KiringYJ/fidelitylib/issues/140) |
 | Fermat's Last Theorem for regular primes | [leanprover-community/flt-regular](https://github.com/leanprover-community/flt-regular) · [#121](https://github.com/KiringYJ/fidelitylib/issues/121) |
 | Hecke foundations | [mccorvie/riemann-masullo](https://github.com/mccorvie/riemann-masullo) · [#186](https://github.com/KiringYJ/fidelitylib/issues/186) |
-| Langlands reciprocity and automorphic forms for GLₙ over number fields | [constantterm/gln](https://github.com/constantterm/gln) ([Challenge.lean](https://github.com/constantterm/gln/blob/9924a353b78b2920c20fdf585ae0e302d6206451/Challenge.lean)) |
+| Langlands reciprocity and automorphic forms for GLₙ over number fields | [constantterm/gln](https://github.com/constantterm/gln) ([Challenge.lean](https://github.com/constantterm/gln/blob/9924a353b78b2920c20fdf585ae0e302d6206451/Challenge.lean)) · [#377](https://github.com/KiringYJ/fidelitylib/issues/377) |
 | Local field mass formula | [0stellensatz/MassFormula](https://github.com/0stellensatz/MassFormula) · [#118](https://github.com/KiringYJ/fidelitylib/issues/118) |
 | Long prime gaps | [openai/LongGapsBetweenPrimes](https://github.com/openai/LongGapsBetweenPrimes) · [#131](https://github.com/KiringYJ/fidelitylib/issues/131) |
 | Order-six Skolem instance | [Proszeopomoc/skolem-order6-lean](https://github.com/Proszeopomoc/skolem-order6-lean) † · [#309](https://github.com/KiringYJ/fidelitylib/issues/309) |
