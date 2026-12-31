@@ -33,10 +33,9 @@ nonempty standard Borel space and the law `μ.map X` of `X`, the first marginal 
 The conditional distribution is determined only up to `μ.map X`-null sets, so it is a class of
 kernels rather than a chosen kernel: a kernel `η` represents it, written
 `η ∈ condDistrib Y X μ`, when it agrees `μ.map X`-almost everywhere with a Markov kernel that has
-the defining property. Statements about the class, the defining property, and the measures and
-Lebesgue integrals of a representative hold for every representative; those about Bochner integrals
-are stated for every s-finite representative, and the identification of the values of a
-representative with conditional expectations for every finite one.
+the defining property. The reconstruction, integral formulas and conditional expectations hold
+for every representative. In particular, the specifications of the fiber integrals concern only
+almost every row for the law of `X`.
 
 The case `Y = X = id` is developed in more detail in `Mathlib/Probability/Kernel/Condexp.lean`:
 there `X` is the identity from `Ω` with its default σ-algebra to `Ω` with a sub-σ-algebra `m`, and
@@ -52,7 +51,7 @@ class of kernels associated with the conditional expectation with respect to `m`
 
 * `mem_condDistrib_iff`: if the law of `X` is σ-finite, a kernel `η` for which `μ.map X ⊗ₘ η`
   exists represents `condDistrib Y X μ` if and only if `μ.map (fun a ↦ (X a, Y a)) = μ.map X ⊗ₘ η`.
-* `isCondExp_condDistrib_real`: for every finite representative `η`, every measurable set `s` with
+* `isCondExp_condDistrib_real`: for every representative `η`, every measurable set `s` with
   `μ (Y ⁻¹' s) ≠ ∞`, `a ↦ (η (X a)).real s` is a conditional expectation of the indicator of
   `Y ⁻¹' s` given `X`.
 * `isCondExp_prod_integral_condDistrib` gives a version of the conditional expectation
@@ -76,9 +75,9 @@ variable {α β Ω F : Type*} [SigmaAlgebra Ω] [NormedAddCommGroup F] {mα : Si
 everywhere class of the Markov kernels `η` with `μ.map X ⊗ₘ η = μ.map (fun a => (X a, Y a))`, which
 is the conditional kernel of the joint law of `(X, Y)` (`MeasureTheory.Measure.condKernel`).
 
-For every finite representative `η` and every measurable set `s` with `μ (Y ⁻¹' s) ≠ ∞`,
+For every representative `η` and every measurable set `s` with `μ (Y ⁻¹' s) ≠ ∞`,
 `a ↦ (η (X a)).real s` is a conditional expectation of the indicator of `Y ⁻¹' s` given `X`.
-When the law of `X` and `η` are s-finite, any family of fiber integrals of an integrable
+When the law of `X` is s-finite, any family of fiber integrals of an integrable
 function defined almost everywhere for the law of `X` gives a conditional expectation.
 The joint map `fun a => (X a, Y a)` must be almost everywhere measurable; this proof is normally
 discharged by `fun_prop` through the default tactic `fun_prop_default`, and an instance of the class
@@ -209,33 +208,39 @@ lemma mem_condDistrib_congr_left {Y' : α → Ω} (hY : Y =ᵐ[μ] Y')
 
 section Measurability
 
+private lemma condDistrib_disintegration {hXY : AEMeasurable (fun a => (X a, Y a)) μ}
+    [(μ.map (fun a => (X a, Y a)) hXY).HasUniqueCondKernel] (hη : η ∈ condDistrib Y X μ hXY) :
+    (μ.map (fun a => (X a, Y a)) hXY).IsCondKernel η ∧
+      Kernel.AESFinite η (μ.map (fun a => (X a, Y a)) hXY).fst :=
+  ⟨isCondKernel_of_mem_condDistrib hη,
+    Measure.aeSFinite_of_mem_condKernel ((mem_condDistrib_iff_mem_condKernel _).1 hη)⟩
+
 theorem _root_.MeasureTheory.AEStronglyMeasurable.ae_integrable_condDistrib_map_iff
     (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
     [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    [IsSFiniteKernel η]
     (hη : η ∈ condDistrib Y X μ) (hf : AEStronglyMeasurable f (μ.map fun a => (X a, Y a))) :
     (∀ᵐ a ∂μ.map X, Integrable (fun ω => f (a, ω)) (η a)) ∧
       (∃ b : β → ℝ, (∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ ‖f (x, y)‖) (b x) (η x)) ∧
         Integrable b (μ.map X)) ↔
     Integrable f (μ.map fun a => (X a, Y a)) := by
-  have := isCondKernel_of_mem_condDistrib hη
+  obtain ⟨_, _⟩ := condDistrib_disintegration hη
   rw [← hf.ae_integrable_condKernel_iff (η := η), Measure.fst_map_prodMk₀ hX hY]
 
 variable [NormedSpace ℝ F]
 
 theorem _root_.MeasureTheory.AEStronglyMeasurable.integral_condDistrib_map (hX : AEMeasurable X μ)
     (hY : AEMeasurable Y μ) [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    [SFinite (μ.map X hX)] [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ)
+    [SFinite (μ.map X hX)] (hη : η ∈ condDistrib Y X μ)
     (hf : AEStronglyMeasurable f (μ.map fun a => (X a, Y a))) {g : β → F}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
     AEStronglyMeasurable g (μ.map X) := by
-  have := isCondKernel_of_mem_condDistrib hη
+  obtain ⟨_, _⟩ := condDistrib_disintegration hη
   rw [← Measure.fst_map_prodMk₀ hX hY] at hg ⊢
   exact hf.integral_condKernel hg
 
 theorem _root_.MeasureTheory.AEStronglyMeasurable.integral_condDistrib (hX : AEMeasurable X μ)
     (hY : AEMeasurable Y μ) [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    [SFinite (μ.map X hX)] [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ)
+    [SFinite (μ.map X hX)] (hη : η ∈ condDistrib Y X μ)
     (hf : AEStronglyMeasurable f (μ.map fun a => (X a, Y a))) {g : β → F}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
     AEStronglyMeasurable (g ∘ X) μ :=
@@ -243,7 +248,7 @@ theorem _root_.MeasureTheory.AEStronglyMeasurable.integral_condDistrib (hX : AEM
 
 theorem aestronglyMeasurable_integral_condDistrib (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
     [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    [SFinite (μ.map X hX)] [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ)
+    [SFinite (μ.map X hX)] (hη : η ∈ condDistrib Y X μ)
     (hf : AEStronglyMeasurable f (μ.map fun a => (X a, Y a))) {g : β → F}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
     AEStronglyMeasurable[mβ.comap X] (g ∘ X) μ :=
@@ -251,21 +256,28 @@ theorem aestronglyMeasurable_integral_condDistrib (hX : AEMeasurable X μ) (hY :
 
 end Measurability
 
+/-- A measurable map sends every representative to a representative of the conditional
+distribution of the transformed random variable. -/
 lemma map_mem_condDistrib_comp {Ω' : Type*} {mΩ' : SigmaAlgebra Ω'}
     (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
-    [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel] [IsMarkovKernel η]
+    [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
     (hη : η ∈ condDistrib Y X μ) {f : Ω → Ω'} (hf : Measurable f)
     [(μ.map (fun a => (X a, (f ∘ Y) a))
       (hX.prodMk (hf.comp_aemeasurable hY))).HasUniqueCondKernel] :
     η.map f ∈ condDistrib (f ∘ Y) X μ := by
-  have := Kernel.IsMarkovKernel.map η hf
+  obtain ⟨η₀, _, hη₀⟩ := exists_isMarkovKernel_mem_condDistrib (hX.prodMk hY)
+  refine Kernel.AEClass.mem_of_eventuallyEq (κ := η₀.map f) ?_ ?heq
+  case heq =>
+    filter_upwards [Kernel.AEClass.eventuallyEq_of_mem hη₀ hη] with x hx
+    exact congrArg (fun ν : Measure Ω ↦ ν.map f hf.aemeasurable) hx
+  have := Kernel.IsMarkovKernel.map η₀ hf
   refine mem_condDistrib_of_measure_eq_compProd_of_isMarkovKernel hX (by fun_prop) ?_
   calc μ.map (fun x ↦ (X x, (f ∘ Y) x))
   _ = (μ.map (fun x ↦ (X x, Y x))).map (Prod.map id f) := by
     rw [Measure.map_map]
     simp [Function.comp_def]
-  _ = (μ.map X ⊗ₘ η).map (Prod.map id f) := by rw [compProd_map_condDistrib hX hY hη]
-  _ = μ.map X ⊗ₘ η.map f := by rw [Measure.compProd_map hf]
+  _ = (μ.map X ⊗ₘ η₀).map (Prod.map id f) := by rw [compProd_map_condDistrib hX hY hη₀]
+  _ = μ.map X ⊗ₘ η₀.map f := by rw [Measure.compProd_map hf]
 
 lemma deterministic_mem_condDistrib_comp_self (hX : AEMeasurable X μ) {f : β → Ω}
     (hf : Measurable f)
@@ -382,32 +394,32 @@ section Integrability
 
 theorem _root_.MeasureTheory.Integrable.condDistrib_ae_map (hX : AEMeasurable X μ)
     (hY : AEMeasurable Y μ) [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ)
+    (hη : η ∈ condDistrib Y X μ)
     (hf_int : Integrable f (μ.map fun a => (X a, Y a))) :
     ∀ᵐ b ∂μ.map X, Integrable (fun ω => f (b, ω)) (η b) := by
-  have := isCondKernel_of_mem_condDistrib hη
+  obtain ⟨_, _⟩ := condDistrib_disintegration hη
   rw [← Measure.fst_map_prodMk₀ (X := X) hX hY]; exact hf_int.condKernel_ae
 
 theorem _root_.MeasureTheory.Integrable.condDistrib_ae (hX : AEMeasurable X μ)
     (hY : AEMeasurable Y μ) [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ)
+    (hη : η ∈ condDistrib Y X μ)
     (hf_int : Integrable f (μ.map fun a => (X a, Y a))) :
     ∀ᵐ a ∂μ, Integrable (fun ω => f (X a, ω)) (η (X a)) :=
   ae_of_ae_map hX (hf_int.condDistrib_ae_map hX hY hη)
 
 theorem _root_.MeasureTheory.Integrable.integral_norm_condDistrib_map (hX : AEMeasurable X μ)
     (hY : AEMeasurable Y μ) [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ)
+    (hη : η ∈ condDistrib Y X μ)
     (hf_int : Integrable f (μ.map fun a => (X a, Y a))) {g : β → ℝ}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ ‖f (x, y)‖) (g x) (η x)) :
     Integrable g (μ.map X) := by
-  have := isCondKernel_of_mem_condDistrib hη
+  obtain ⟨_, _⟩ := condDistrib_disintegration hη
   rw [← Measure.fst_map_prodMk₀ hX hY] at hg ⊢
   exact hf_int.integral_norm_condKernel hg
 
 theorem _root_.MeasureTheory.Integrable.integral_norm_condDistrib (hX : AEMeasurable X μ)
     (hY : AEMeasurable Y μ) [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ)
+    (hη : η ∈ condDistrib Y X μ)
     (hf_int : Integrable f (μ.map fun a => (X a, Y a))) {g : β → ℝ}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ ‖f (x, y)‖) (g x) (η x)) :
     Integrable (g ∘ X) μ :=
@@ -417,17 +429,17 @@ variable [NormedSpace ℝ F]
 
 theorem _root_.MeasureTheory.Integrable.norm_integral_condDistrib_map (hX : AEMeasurable X μ)
     (hY : AEMeasurable Y μ) [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ)
+    (hη : η ∈ condDistrib Y X μ)
     (hf_int : Integrable f (μ.map fun a => (X a, Y a))) {g : β → F}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
     Integrable (fun x ↦ ‖g x‖) (μ.map X) := by
-  have := isCondKernel_of_mem_condDistrib hη
+  obtain ⟨_, _⟩ := condDistrib_disintegration hη
   rw [← Measure.fst_map_prodMk₀ hX hY] at hg ⊢
   exact hf_int.norm_integral_condKernel hg
 
 theorem _root_.MeasureTheory.Integrable.norm_integral_condDistrib (hX : AEMeasurable X μ)
     (hY : AEMeasurable Y μ) [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ)
+    (hη : η ∈ condDistrib Y X μ)
     (hf_int : Integrable f (μ.map fun a => (X a, Y a))) {g : β → F}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
     Integrable (fun a ↦ ‖g (X a)‖) μ :=
@@ -436,17 +448,17 @@ theorem _root_.MeasureTheory.Integrable.norm_integral_condDistrib (hX : AEMeasur
 
 theorem _root_.MeasureTheory.Integrable.integral_condDistrib_map (hX : AEMeasurable X μ)
     (hY : AEMeasurable Y μ) [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ)
+    (hη : η ∈ condDistrib Y X μ)
     (hf_int : Integrable f (μ.map fun a => (X a, Y a))) {g : β → F}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
     Integrable g (μ.map X) := by
-  have := isCondKernel_of_mem_condDistrib hη
+  obtain ⟨_, _⟩ := condDistrib_disintegration hη
   rw [← Measure.fst_map_prodMk₀ hX hY] at hg ⊢
   exact hf_int.integral_condKernel hg
 
 theorem _root_.MeasureTheory.Integrable.integral_condDistrib (hX : AEMeasurable X μ)
     (hY : AEMeasurable Y μ) [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ)
+    (hη : η ∈ condDistrib Y X μ)
     (hf_int : Integrable f (μ.map fun a => (X a, Y a))) {g : β → F}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
     Integrable (g ∘ X) μ :=
@@ -473,18 +485,24 @@ theorem setLIntegral_condDistrib_of_measurableSet (hX : Measurable X) (hY : AEMe
   obtain ⟨t', ht', rfl⟩ := ht
   rw [setLIntegral_preimage_condDistrib hX hY hη hs ht']
 
-/-- For every finite representative `η` of `condDistrib Y X μ` and every measurable set `s` with
+/-- For every representative `η` of `condDistrib Y X μ` and every measurable set `s` with
 `μ (Y ⁻¹' s) ≠ ∞`, `a ↦ (η (X a)).real s` is a conditional expectation of the indicator of
 `Y ⁻¹' s` given `X`, that is, a conditional probability of `Y ⁻¹' s` given `X`. -/
 theorem isCondExp_condDistrib_real (hX : Measurable X) (hY : AEMeasurable Y μ)
     [(μ.map (fun a => (X a, Y a)) (hX.aemeasurable.prodMk hY)).HasUniqueCondKernel]
-    [IsFiniteKernel η] (hη : η ∈ condDistrib Y X μ) (hs : MeasurableSet s)
+    (hη : η ∈ condDistrib Y X μ) (hs : MeasurableSet s)
     (hμs : μ (Y ⁻¹' s) ≠ ∞ := by finiteness) :
     IsCondExp (mβ.comap X) μ ((Y ⁻¹' s).indicator fun _ ↦ (1 : ℝ))
       fun a => (η (X a)).real s := by
+  obtain ⟨η₀, _, hη₀⟩ := exists_isMarkovKernel_mem_condDistrib (hX.aemeasurable.prodMk hY)
+  have hfin : ∀ᵐ a ∂μ, η (X a) s ≠ ∞ := by
+    filter_upwards [ae_of_ae_map hX.aemeasurable
+      (Kernel.AEClass.eventuallyEq_of_mem hη hη₀)] with a ha
+    rw [ha]
+    exact measure_ne_top _ _
   refine (isCondExp_indicator_toReal_iff hX.comap_le (hY.nullMeasurable hs) hμs
     ((Kernel.measurable_coe _ hs).comp (Measurable.of_comap_le le_rfl)).aestronglyMeasurable
-    (ae_of_all _ fun a ↦ measure_ne_top _ _)).2 fun t ht ↦ ?_
+    hfin).2 fun t ht ↦ ?_
   exact setLIntegral_condDistrib_of_measurableSet hX hY hη hs ht
 
 /-- Any family of section integrals, specified almost everywhere for the law of `X`,
@@ -493,11 +511,11 @@ covers incomplete targets. -/
 theorem isCondExp_prod_integral_condDistrib' [NormedSpace ℝ F]
     (hX : Measurable X) (hY : AEMeasurable Y μ)
     [(μ.map (fun a => (X a, Y a)) (hX.aemeasurable.prodMk hY)).HasUniqueCondKernel]
-    [SFinite (μ.map X hX.aemeasurable)] [IsSFiniteKernel η]
+    [SFinite (μ.map X hX.aemeasurable)]
     (hη : η ∈ condDistrib Y X μ) (hf : Integrable f (μ.map fun a => (X a, Y a))) {g : β → F}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
     IsCondExp (mβ.comap X) μ (fun a ↦ f (X a, Y a)) (g ∘ X) := by
-  have := isCondKernel_of_mem_condDistrib hη
+  obtain ⟨_, _⟩ := condDistrib_disintegration hη
   have hgi := hf.integral_condDistrib_map hX.aemeasurable hY hη hg
   have hgi' := hgi.comp_aemeasurable hX.aemeasurable
   refine ⟨aestronglyMeasurable_integral_condDistrib hX.aemeasurable hY hη hf.1 hg,
@@ -525,11 +543,11 @@ its pullback is a version of the conditional expectation. -/
 theorem exists_isCondExp_prod_integral_condDistrib [NormedSpace ℝ F] [CompleteSpace F]
     (hX : Measurable X) (hY : AEMeasurable Y μ)
     [(μ.map (fun a => (X a, Y a)) (hX.aemeasurable.prodMk hY)).HasUniqueCondKernel]
-    [SFinite (μ.map X hX.aemeasurable)] [IsSFiniteKernel η]
+    [SFinite (μ.map X hX.aemeasurable)]
     (hη : η ∈ condDistrib Y X μ) (hf : Integrable f (μ.map fun a => (X a, Y a))) :
     ∃ g : β → F, (∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) ∧
       IsCondExp (mβ.comap X) μ (fun a ↦ f (X a, Y a)) (g ∘ X) := by
-  have := isCondKernel_of_mem_condDistrib hη
+  obtain ⟨_, _⟩ := condDistrib_disintegration hη
   obtain ⟨g, hg⟩ := hf.exists_hasBochnerIntegral_condKernel (η := η)
   rw [Measure.fst_map_prodMk₀ hX.aemeasurable hY] at hg
   exact ⟨g, hg, isCondExp_prod_integral_condDistrib' hX hY hη hf hg⟩
@@ -539,7 +557,7 @@ joint law, using integrability on the original space. -/
 theorem isCondExp_prod_integral_condDistrib₀ [NormedSpace ℝ F]
     (hX : Measurable X) (hY : AEMeasurable Y μ)
     [(μ.map (fun a => (X a, Y a)) (hX.aemeasurable.prodMk hY)).HasUniqueCondKernel]
-    [SFinite (μ.map X hX.aemeasurable)] [IsSFiniteKernel η]
+    [SFinite (μ.map X hX.aemeasurable)]
     (hη : η ∈ condDistrib Y X μ) (hf : AEStronglyMeasurable f (μ.map fun a => (X a, Y a)))
     (hf_int : Integrable (fun a => f (X a, Y a)) μ) {g : β → F}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
@@ -548,13 +566,13 @@ theorem isCondExp_prod_integral_condDistrib₀ [NormedSpace ℝ F]
     rwa [integrable_map_measure (hX.aemeasurable.prodMk hY) hf]
   isCondExp_prod_integral_condDistrib' hX hY hη hf_int' hg
 
-/-- If the law of `X` is s-finite, then for every s-finite representative `η` of
+/-- If the law of `X` is s-finite, then for every representative `η` of
 `condDistrib Y X μ`, the integral of `y ↦ f (X a, y)` against `η (X a)` is a conditional expectation
 of `a ↦ f (X a, Y a)` given `X`. -/
 theorem isCondExp_prod_integral_condDistrib [NormedSpace ℝ F]
     (hX : Measurable X) (hY : AEMeasurable Y μ)
     [(μ.map (fun a => (X a, Y a)) (hX.aemeasurable.prodMk hY)).HasUniqueCondKernel]
-    [SFinite (μ.map X hX.aemeasurable)] [IsSFiniteKernel η]
+    [SFinite (μ.map X hX.aemeasurable)]
     (hη : η ∈ condDistrib Y X μ) (hf : StronglyMeasurable f)
     (hf_int : Integrable (fun a => f (X a, Y a)) μ) {g : β → F}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
@@ -563,24 +581,24 @@ theorem isCondExp_prod_integral_condDistrib [NormedSpace ℝ F]
     rwa [integrable_map_measure (hX.aemeasurable.prodMk hY) hf.aestronglyMeasurable]
   isCondExp_prod_integral_condDistrib' hX hY hη hf_int' hg
 
-/-- If the law of `X` is s-finite, then for every s-finite representative `η` of
+/-- If the law of `X` is s-finite, then for every representative `η` of
 `condDistrib Y X μ`, the integral of `f` against `η (X a)` is a conditional expectation of
 `a ↦ f (Y a)` given `X`. -/
 theorem isCondExp_integral_condDistrib [NormedSpace ℝ F] (hX : Measurable X)
     (hY : AEMeasurable Y μ)
     [(μ.map (fun a => (X a, Y a)) (hX.aemeasurable.prodMk hY)).HasUniqueCondKernel]
-    [SFinite (μ.map X hX.aemeasurable)] [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ)
+    [SFinite (μ.map X hX.aemeasurable)] (hη : η ∈ condDistrib Y X μ)
     {f : Ω → F}
     (hf : StronglyMeasurable f) (hf_int : Integrable (fun a => f (Y a)) μ) {g : β → F}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral f (g x) (η x)) :
     IsCondExp (mβ.comap X) μ (fun a ↦ f (Y a)) (g ∘ X) :=
   isCondExp_prod_integral_condDistrib hX hY hη (hf.comp_measurable measurable_snd) hf_int hg
 
-/-- If the law of `X` is s-finite, then for every s-finite representative `η` of
+/-- If the law of `X` is s-finite, then for every representative `η` of
 `condDistrib Y X μ`, the mean `∫ y, y ∂(η (X a))` is a conditional expectation of `Y` given `X`. -/
 theorem isCondExp_integral_condDistrib' {Ω : Type*} [NormedAddCommGroup Ω] [NormedSpace ℝ Ω]
     [SigmaAlgebra Ω] [BorelSpace Ω] [SecondCountableTopology Ω] {Y : α → Ω}
-    {η : Kernel β Ω} [IsSFiniteKernel η] (hX : Measurable X) [SFinite (μ.map X hX.aemeasurable)]
+    {η : Kernel β Ω} (hX : Measurable X) [SFinite (μ.map X hX.aemeasurable)]
     (hY_int : Integrable Y μ)
     [(μ.map (fun a => (X a, Y a))
       (hX.aemeasurable.prodMk hY_int.1.aemeasurable)).HasUniqueCondKernel]
@@ -632,14 +650,14 @@ theorem integrable_comp_snd_map_prodMk_iff {Ω} {_ : SigmaAlgebra Ω} {X : Ω �
       (hX.prodMk measurable_id) h,
     fun h => h.comp_snd_map_prodMk hX.aemeasurable⟩
 
-/-- If the law of `X` is s-finite, then for every s-finite representative `η` of
+/-- If the law of `X` is s-finite, then for every representative `η` of
 `condDistrib id X μ`, the integral of `f` against `η (X a)` is a conditional expectation of `f`
 given `X`. -/
 theorem isCondExp_integral_condDistrib_id [NormedSpace ℝ F] {X : Ω → β}
     {μ : Measure Ω} (hX : Measurable X) [SFinite (μ.map X hX.aemeasurable)] {f : Ω → F}
     (hf_int : Integrable f μ)
     [(μ.map (fun a => (X a, id a)) (hX.aemeasurable.prodMk aemeasurable_id)).HasUniqueCondKernel]
-    {η : Kernel β Ω} [IsSFiniteKernel η] (hη : η ∈ condDistrib id X μ) {g : β → F}
+    {η : Kernel β Ω} (hη : η ∈ condDistrib id X μ) {g : β → F}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral f (g x) (η x)) :
     IsCondExp (mβ.comap X) μ f (g ∘ X) :=
   isCondExp_prod_integral_condDistrib' hX aemeasurable_id hη

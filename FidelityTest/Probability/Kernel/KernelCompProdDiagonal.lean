@@ -17,7 +17,7 @@ of that set when tested on the diagonal.
 
 open MeasureTheory ProbabilityTheory Set
 open Cardinal SigmaAlgebra in
-private theorem exists_nonBorel_real : ∃ T : Set ℝ, ¬ MeasurableSet T := by
+theorem KernelCompProdDiagonal.exists_nonBorel_real : ∃ T : Set ℝ, ¬ MeasurableSet T := by
   by_contra! h
   have hcard := cardinal_measurableSet_le_continuum
     ((le_aleph0_iff_set_countable.mpr
@@ -31,7 +31,7 @@ example :
     let η := Kernel.deterministic (Prod.fst : ℝ × ℝ → ℝ) measurable_fst
     ∃ κ : Kernel ℝ ℝ, (∀ a, (κ a).HasCompProd (Kernel.sectR η a)) ∧ ¬ κ.HasCompProd η := by
   intro η
-  obtain ⟨T, hT⟩ := exists_nonBorel_real
+  obtain ⟨T, hT⟩ := KernelCompProdDiagonal.exists_nonBorel_real
   let κ := Kernel.const ℝ (Measure.count.restrict T)
   refine ⟨κ, fun a ↦ ?_, ?_⟩
   · unfold η

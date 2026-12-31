@@ -17,8 +17,10 @@ integrals hold for every such kernel, in particular for every representative of
 `ProbabilityTheory.Kernel.condKernel κ` or `MeasureTheory.Measure.condKernel ρ`, which are classes
 of kernels (`ProbabilityTheory.Kernel.isCondKernel_of_mem_condKernel`,
 `MeasureTheory.Measure.isCondKernel_of_mem_condKernel`); those about Bochner integrals also assume
-that `ρ.fst` and `η` are s-finite, respectively that `Kernel.fst κ a` and the section
-`Kernel.sectR η a` are s-finite at the point `a`.
+that the conditional kernel agrees almost everywhere with an s-finite kernel
+(`ProbabilityTheory.Kernel.AESFinite`). This holds for every representative and every
+disintegration over a σ-finite marginal. For a kernel only the section at the given parameter
+matters. Some measurability and restriction results also assume an s-finite base.
 
 ## Main statements
 
@@ -42,6 +44,30 @@ open scoped ENNReal
 namespace ProbabilityTheory
 
 variable {α β Ω : Type*} {mα : SigmaAlgebra α} {mβ : SigmaAlgebra β} [SigmaAlgebra Ω]
+
+/-- The class of `η` modulo equality of rows `μ`-almost everywhere contains an s-finite kernel.
+This requires a single measurable kernel, not separate decompositions of individual rows. -/
+class Kernel.AESFinite (η : Kernel β Ω) (μ : Measure β) : Prop where
+  /-- An s-finite representative exists. -/
+  exists_eq : ∃ ξ : Kernel β Ω, IsSFiniteKernel ξ ∧ η =ᵐ[μ] ξ
+
+instance (η : Kernel β Ω) (μ : Measure β) [IsSFiniteKernel η] : η.AESFinite μ :=
+  ⟨⟨η, inferInstance, Filter.EventuallyEq.rfl⟩⟩
+
+/-- Probability rows almost everywhere suffice, even if the output space is empty. -/
+lemma Kernel.AESFinite.of_ae_isProbabilityMeasure {η : Kernel β Ω} {μ : Measure β}
+    (h : ∀ᵐ b ∂μ, IsProbabilityMeasure (η b)) : η.AESFinite μ := by
+  by_cases hμ : μ = 0
+  · subst μ
+    exact ⟨⟨0, inferInstance, by simp [Filter.EventuallyEq]⟩⟩
+  obtain ⟨ξ, he, _⟩ := Kernel.exists_ae_eq_isMarkovKernel h hμ
+  exact ⟨⟨ξ, inferInstance, he⟩⟩
+
+instance {κ : Kernel α (β × Ω)} {η : Kernel (α × β) Ω} [κ.IsCondKernel η] (a : α)
+    [SigmaFinite (κ.fst a)] : (Kernel.sectR η a).AESFinite (κ a).fst := by
+  rw [← Kernel.fst_apply_eq_fst]
+  exact Kernel.AESFinite.of_ae_isProbabilityMeasure
+    (Kernel.IsCondKernel.ae_isProbabilityMeasure κ η a)
 
 section Lintegral
 
@@ -136,9 +162,25 @@ lemma setLIntegral_condKernel_univ_left (hf : Measurable f) {t : Set Ω}
 
 end Lintegral
 
+/-- Every representative of the conditional law agrees with a Markov kernel almost everywhere. -/
+lemma aeSFinite_of_mem_condKernel {ρ : Measure (β × Ω)} [ρ.HasUniqueCondKernel] {η : Kernel β Ω}
+    (hη : η ∈ ρ.condKernel) : η.AESFinite ρ.fst := by
+  obtain ⟨ξ, _, _, hξ⟩ := ρ.exists_isMarkovKernel_mem_condKernel
+  exact ⟨⟨ξ, inferInstance, Kernel.AEClass.eventuallyEq_of_mem hη hξ⟩⟩
+
+instance {ρ : Measure (β × Ω)} {η : Kernel β Ω} [ρ.IsCondKernel η] [SigmaFinite ρ.fst] :
+    η.AESFinite ρ.fst :=
+  Kernel.AESFinite.of_ae_isProbabilityMeasure (IsCondKernel.ae_isProbabilityMeasure ρ η)
+
+private lemma disintegrate_sfinite {ρ : Measure (β × Ω)} (η : Kernel β Ω) [ρ.IsCondKernel η]
+    [η.AESFinite ρ.fst] :
+    ∃ ξ : Kernel β Ω, ∃ _ : IsSFiniteKernel ξ, η =ᵐ[ρ.fst] ξ ∧ ρ.fst ⊗ₘ ξ = ρ := by
+  obtain ⟨ξ, hξ, he⟩ := Kernel.AESFinite.exists_eq (η := η) (μ := ρ.fst)
+  exact ⟨ξ, hξ, he, (compProd_congr he).symm.trans (ρ.disintegrate η)⟩
+
 section Integral
 
-variable {ρ : Measure (β × Ω)} [SFinite ρ.fst] {η : Kernel β Ω} [IsSFiniteKernel η]
+variable {ρ : Measure (β × Ω)} [SFinite ρ.fst] {η : Kernel β Ω} [η.AESFinite ρ.fst]
   [ρ.IsCondKernel η] {E : Type*} {f : β × Ω → E} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
 variable {g : β → E} {v : E}
@@ -147,23 +189,33 @@ lemma _root_.MeasureTheory.AEStronglyMeasurable.integral_condKernel
     (hf : AEStronglyMeasurable f ρ)
     (hg : ∀ᵐ x ∂ρ.fst, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
     AEStronglyMeasurable g ρ.fst := by
-  rw [← ρ.disintegrate η, Measure.compProd_eq_compProd_const_apply] at hf
+  obtain ⟨ξ, _, he, hd⟩ := Measure.disintegrate_sfinite (ρ := ρ) η
+  replace hg : ∀ᵐ x ∂ρ.fst, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (ξ x) := by
+    filter_upwards [he, hg] with x hx h using hx ▸ h
+  rw [← hd, Measure.compProd_eq_compProd_const_apply] at hf
   exact AEStronglyMeasurable.integral_kernel_compProd hf (by simpa using hg)
 
 omit [SFinite ρ.fst] in
 lemma hasBochnerIntegral_condKernel_iff (hf : Integrable f ρ)
     (hg : ∀ᵐ x ∂ρ.fst, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
     HasBochnerIntegral g v ρ.fst ↔ HasBochnerIntegral f v ρ := by
-  rw [← ρ.disintegrate η] at hf
-  conv_rhs => rw [← ρ.disintegrate η]
+  obtain ⟨ξ, _, he, hd⟩ := Measure.disintegrate_sfinite (ρ := ρ) η
+  replace hg : ∀ᵐ x ∂ρ.fst, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (ξ x) := by
+    filter_upwards [he, hg] with x hx h using hx ▸ h
+  rw [← hd] at hf
+  conv_rhs => rw [← hd]
   exact (hasBochnerIntegral_compProd_iff hf hg).symm
 
 lemma hasBochnerIntegral_restrict_condKernel_iff {s : Set β} (hs : MeasurableSet s)
     {t : Set Ω} (ht : MeasurableSet t) (hf : IntegrableOn f (s ×ˢ t) ρ)
     (hg : ∀ᵐ x ∂ρ.fst.restrict s, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) ((η x).restrict t)) :
     HasBochnerIntegral g v (ρ.fst.restrict s) ↔ HasBochnerIntegral f v (ρ.restrict (s ×ˢ t)) := by
-  rw [← ρ.disintegrate η, compProd_eq_compProd_const_apply] at hf
-  conv_rhs => rw [← ρ.disintegrate η, compProd_eq_compProd_const_apply]
+  obtain ⟨ξ, _, he, hd⟩ := Measure.disintegrate_sfinite (ρ := ρ) η
+  replace hg : ∀ᵐ x ∂ρ.fst.restrict s,
+      HasBochnerIntegral (fun y ↦ f (x, y)) (g x) ((ξ x).restrict t) := by
+    filter_upwards [ae_restrict_of_ae he, hg] with x hx h using hx ▸ h
+  rw [← hd, compProd_eq_compProd_const_apply] at hf
+  conv_rhs => rw [← hd, compProd_eq_compProd_const_apply]
   exact (ProbabilityTheory.hasBochnerIntegral_restrict_compProd_iff hs ht hf
     (g := g) (by simpa using hg)).symm
 
@@ -212,14 +264,14 @@ variable {α β Ω : Type*} {mα : SigmaAlgebra α} {mβ : SigmaAlgebra β} [Sig
   {E : Type*} {f : β × Ω → E} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
 /-! The Bochner integrals against a conditional kernel of a kernel `κ` on the fiber over a point `a`
-at which `Kernel.fst κ a` and the section `Kernel.sectR η a` are s-finite are those against the
+depend only on the almost-everywhere class of the section. They are those against the
 conditional kernel `sectR η a` of the measure `κ a`
 (`ProbabilityTheory.Kernel.IsCondKernel.isCondKernel_sectR`). -/
 
 variable {g : β → E} {v : E}
 
 lemma _root_.MeasureTheory.AEStronglyMeasurable.integral_kernel_condKernel (a : α)
-    [SFinite (Kernel.fst κ a)] [IsSFiniteKernel (Kernel.sectR η a)]
+    [SFinite (Kernel.fst κ a)] [(Kernel.sectR η a).AESFinite (κ a).fst]
     (hf : AEStronglyMeasurable f (κ a))
     (hg : ∀ᵐ x ∂Kernel.fst κ a, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η (a, x))) :
     AEStronglyMeasurable g (Kernel.fst κ a) := by
@@ -227,7 +279,7 @@ lemma _root_.MeasureTheory.AEStronglyMeasurable.integral_kernel_condKernel (a : 
   rw [Kernel.fst_apply_eq_fst] at hg ⊢
   exact hf.integral_condKernel (η := Kernel.sectR η a) hg
 
-lemma hasBochnerIntegral_condKernel_iff (a : α) [IsSFiniteKernel (Kernel.sectR η a)]
+lemma hasBochnerIntegral_condKernel_iff (a : α) [(Kernel.sectR η a).AESFinite (κ a).fst]
     (hf : Integrable f (κ a))
     (hg : ∀ᵐ x ∂Kernel.fst κ a, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η (a, x))) :
     HasBochnerIntegral g v (Kernel.fst κ a) ↔ HasBochnerIntegral f v (κ a) := by
@@ -235,7 +287,7 @@ lemma hasBochnerIntegral_condKernel_iff (a : α) [IsSFiniteKernel (Kernel.sectR 
   rw [Kernel.fst_apply_eq_fst] at hg ⊢
   exact Measure.hasBochnerIntegral_condKernel_iff (η := Kernel.sectR η a) hf hg
 
-lemma integral_condKernel (a : α) [IsSFiniteKernel (Kernel.sectR η a)]
+lemma integral_condKernel (a : α) [(Kernel.sectR η a).AESFinite (κ a).fst]
     (hf : BochnerIntegralExists f (κ a))
     (hg : ∀ᵐ x ∂Kernel.fst κ a, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η (a, x)))
     (ho : BochnerIntegralExists g (Kernel.fst κ a)) :
@@ -244,7 +296,7 @@ lemma integral_condKernel (a : α) [IsSFiniteKernel (Kernel.sectR η a)]
     (hasBochnerIntegral_integral hf)).integral_eq
 
 lemma setIntegral_condKernel (a : α) [SFinite (Kernel.fst κ a)]
-    [IsSFiniteKernel (Kernel.sectR η a)] {s : Set β} (hs : MeasurableSet s) {t : Set Ω}
+    [(Kernel.sectR η a).AESFinite (κ a).fst] {s : Set β} (hs : MeasurableSet s) {t : Set Ω}
     (ht : MeasurableSet t) (hf : BochnerIntegralExists f ((κ a).restrict (s ×ˢ t)))
     (hg : ∀ᵐ x ∂(Kernel.fst κ a).restrict s,
       HasBochnerIntegral (fun y ↦ f (x, y)) (g x) ((η (a, x)).restrict t))
@@ -257,7 +309,7 @@ lemma setIntegral_condKernel (a : α) [SFinite (Kernel.fst κ a)]
     hs ht hf.integrable hg).mpr (hasBochnerIntegral_integral hf)
 
 lemma setIntegral_condKernel_univ_right (a : α) [SFinite (Kernel.fst κ a)]
-    [IsSFiniteKernel (Kernel.sectR η a)] {s : Set β} (hs : MeasurableSet s)
+    [(Kernel.sectR η a).AESFinite (κ a).fst] {s : Set β} (hs : MeasurableSet s)
     (hf : BochnerIntegralExists f ((κ a).restrict (s ×ˢ Set.univ)))
     (hg : ∀ᵐ x ∂(Kernel.fst κ a).restrict s, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η (a, x)))
     (ho : BochnerIntegralExists g ((Kernel.fst κ a).restrict s)) :
@@ -266,7 +318,7 @@ lemma setIntegral_condKernel_univ_right (a : α) [SFinite (Kernel.fst κ a)]
     (by simpa only [Measure.restrict_univ] using hg) ho
 
 lemma setIntegral_condKernel_univ_left (a : α) [SFinite (Kernel.fst κ a)]
-    [IsSFiniteKernel (Kernel.sectR η a)] {t : Set Ω} (ht : MeasurableSet t)
+    [(Kernel.sectR η a).AESFinite (κ a).fst] {t : Set Ω} (ht : MeasurableSet t)
     (hf : BochnerIntegralExists f ((κ a).restrict (Set.univ ×ˢ t)))
     (hg : ∀ᵐ x ∂(Kernel.fst κ a),
       HasBochnerIntegral (fun y ↦ f (x, y)) (g x) ((η (a, x)).restrict t))
@@ -289,16 +341,21 @@ open ProbabilityTheory
 variable {α Ω E F : Type*} {mα : SigmaAlgebra α} [SigmaAlgebra Ω]
   [NormedAddCommGroup E] [NormedSpace ℝ E]
   [NormedAddCommGroup F] {ρ : Measure (α × Ω)} {η : Kernel α Ω}
-  [IsSFiniteKernel η] [ρ.IsCondKernel η]
+  [η.AESFinite ρ.fst] [ρ.IsCondKernel η]
 
 theorem AEStronglyMeasurable.ae_integrable_condKernel_iff {f : α × Ω → F}
     (hf : AEStronglyMeasurable f ρ) :
     (∀ᵐ a ∂ρ.fst, Integrable (fun ω ↦ f (a, ω)) (η a)) ∧
       (∃ b : α → ℝ, (∀ᵐ x ∂ρ.fst, HasBochnerIntegral (fun y ↦ ‖f (x, y)‖) (b x) (η x)) ∧
         Integrable b ρ.fst) ↔ Integrable f ρ := by
-  rw [← ρ.disintegrate η] at hf
-  conv_rhs => rw [← ρ.disintegrate η]
+  obtain ⟨ξ, _, he, hd⟩ := Measure.disintegrate_sfinite (ρ := ρ) η
+  rw [← hd] at hf
+  conv_rhs => rw [← hd]
   rw [Measure.integrable_compProd_iff hf]
+  apply and_congr
+  · exact Filter.eventually_congr (he.mono fun x hx ↦ by rw [hx])
+  · exact exists_congr fun b ↦ and_congr_left' <|
+      Filter.eventually_congr (he.mono fun x hx ↦ by rw [hx])
 
 theorem Integrable.condKernel_ae {f : α × Ω → F} (hf_int : Integrable f ρ) :
     ∀ᵐ a ∂ρ.fst, Integrable (fun ω ↦ f (a, ω)) (η a) := by
@@ -317,7 +374,10 @@ theorem Integrable.exists_hasBochnerIntegral_condKernel [CompleteSpace E] {f : �
 theorem Integrable.integral_condKernel {f : α × Ω → E} {g : α → E} (hf : Integrable f ρ)
     (hg : ∀ᵐ x ∂ρ.fst, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
     Integrable g ρ.fst := by
-  rw [← ρ.disintegrate η] at hf
+  obtain ⟨ξ, _, he, hd⟩ := Measure.disintegrate_sfinite (ρ := ρ) η
+  replace hg : ∀ᵐ x ∂ρ.fst, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (ξ x) := by
+    filter_upwards [he, hg] with x hx h using hx ▸ h
+  rw [← hd] at hf
   exact Measure.integrable_section_of_compProd hf hg
 
 theorem Integrable.integral_norm_condKernel {f : α × Ω → F} {g : α → ℝ}

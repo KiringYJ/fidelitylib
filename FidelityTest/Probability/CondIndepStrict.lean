@@ -233,6 +233,37 @@ example {η : @Kernel Ω Ω m' mΩ} (hm₁ : ∀ s ∈ m₁, NullMeasurableSet s
     CondIndep m' m₁ m₂ hm' μ ↔ Kernel.Indep m₁ m₂ η (μ.trim hm') :=
   condIndep_iff_of_mem hm₁ hm₂ hη
 
+section Products
+
+variable {β β' : Type*} [mβ : SigmaAlgebra β] [mβ' : SigmaAlgebra β']
+  {f : Ω → β} {g : Ω → β'} (hf : Measurable f) (hg : Measurable g)
+  {η : @Kernel Ω Ω m' mΩ} [(η.map f hf).HasCompProd ((η.map g hg).prodMkRight β)]
+
+-- The inner kernel product suffices for the joined measures and the almost-everywhere law.
+example (hη : η ∈ condExpKernel μ hm') :
+    CondIndepFun m' hm' f g μ ↔
+      have := hasCompProd_trim_of_mem_condExpKernel hη
+      have := hasCompProd_trim_prod_map_map_of_mem_condExpKernel hf hg hη
+      (μ.trim hm') ⊗ₘ η.map (fun ω ↦ (f ω, g ω)) = (μ.trim hm') ⊗ₘ (η.map f ×ₖ η.map g) :=
+  condIndepFun_iff_compProd_map_prod_eq_compProd_prod_map_map hf hg hη
+
+example [CountableOrCountablyGenerated Ω (β × β')] (hη : η ∈ condExpKernel μ hm') :
+    CondIndepFun m' hm' f g μ ↔ η.map (fun ω ↦ (f ω, g ω)) =ᵐ[μ.trim hm'] η.map f ×ₖ η.map g :=
+  condIndepFun_iff_map_prod_eq_prod_map_map hf hg hη
+
+-- Writing the law as a bind also uses the domain of the graph kernel.
+example [(@Kernel.id Ω m').HasCompProd
+      (@Kernel.prodMkRight Ω (β × β') m' _ Ω m' (η.map f hf ×ₖ η.map g hg))]
+    (hη : η ∈ condExpKernel μ hm')
+    (h : @AEMeasurable Ω (Ω × β × β') (m'.prod (mβ.prod mβ')) mΩ
+      (fun ω ↦ (ω, f ω, g ω)) μ) :
+    CondIndepFun m' hm' f g μ ↔
+      @Measure.map _ _ _ (m'.prod _) (fun ω ↦ (ω, f ω, g ω)) μ h =
+        (Kernel.id ×ₖ (η.map f ×ₖ η.map g)) ∘ₘ μ.trim hm' :=
+  condIndepFun_iff_map_prod_eq_prod_comp_trim hf hg hη
+
+end Products
+
 -- The conditionally sub-Gaussian bound then holds almost surely for all `t` at once.
 example {X : Ω → ℝ} {c : NNReal} (h : HasCondSubgaussianMGF m' hm' X c μ)
     {η : @Kernel Ω Ω m' mΩ} (hη : η ∈ condExpKernel μ hm') :
@@ -261,18 +292,30 @@ variable {Ω β β' γ : Type*} [SigmaAlgebra Ω] [SigmaAlgebra β] [SigmaAlgebr
 
 -- On every space, almost everywhere measurable `f` and `g` are conditionally independent given `k`
 -- exactly when the joint law of `(k, f, g)` factors through their conditional distributions given
--- `k`, which need only the classes of the joint laws of `(k, f)` and `(k, g)`.
+-- `k`. Only the bind spelling requires the second kernel product.
 example (hf : AEMeasurable f μ) (hg : AEMeasurable g μ) (hk : Measurable k)
     [(μ.map (fun ω ↦ (k ω, f ω)) (hk.aemeasurable.prodMk hf)).HasUniqueCondKernel]
     [(μ.map (fun ω ↦ (k ω, g ω)) (hk.aemeasurable.prodMk hg)).HasUniqueCondKernel]
-    {η₁ : Kernel γ β} [IsMarkovKernel η₁] (hη₁ : η₁ ∈ condDistrib f k μ) {η₂ : Kernel γ β'}
-    [IsMarkovKernel η₂] (hη₂ : η₂ ∈ condDistrib g k μ) :
+    {η₁ : Kernel γ β} (hη₁ : η₁ ∈ condDistrib f k μ) {η₂ : Kernel γ β'}
+    (hη₂ : η₂ ∈ condDistrib g k μ) [η₁.HasCompProd (η₂.prodMkRight β)] :
+    f ⟂ᵢ[k, hk; μ] g ↔
+      have := hasCompProd_map_prod_of_mem_condDistrib hf hg hk hη₁ hη₂
+      μ.map (fun ω ↦ (k ω, f ω, g ω)) (hk.aemeasurable.prodMk (hf.prodMk hg)) =
+        μ.map k hk.aemeasurable ⊗ₘ (η₁ ×ₖ η₂) :=
+  condIndepFun_iff_map_prod_eq_compProd_condDistrib_prod_condDistrib hf hg hk hη₁ hη₂
+
+example (hf : AEMeasurable f μ) (hg : AEMeasurable g μ) (hk : Measurable k)
+    [(μ.map (fun ω ↦ (k ω, f ω)) (hk.aemeasurable.prodMk hf)).HasUniqueCondKernel]
+    [(μ.map (fun ω ↦ (k ω, g ω)) (hk.aemeasurable.prodMk hg)).HasUniqueCondKernel]
+    {η₁ : Kernel γ β} (hη₁ : η₁ ∈ condDistrib f k μ) {η₂ : Kernel γ β'}
+    (hη₂ : η₂ ∈ condDistrib g k μ) [η₁.HasCompProd (η₂.prodMkRight β)]
+    [(Kernel.id : Kernel γ γ).HasCompProd ((η₁ ×ₖ η₂).prodMkRight γ)] :
     f ⟂ᵢ[k, hk; μ] g ↔
       μ.map (fun ω ↦ (k ω, f ω, g ω)) (hk.aemeasurable.prodMk (hf.prodMk hg)) =
         (Kernel.id ×ₖ (η₁ ×ₖ η₂)) ∘ₘ μ.map k hk.aemeasurable :=
   condIndepFun_iff_map_prod_eq_prod_condDistrib_prod_condDistrib hf hg hk hη₁ hη₂
 
--- `g` is conditionally independent of `f` given `k` exactly when a Markov representative of the
+-- `g` is conditionally independent of `f` given `k` exactly when a representative of the
 -- conditional distribution of `f` given `k`, viewed as a kernel that ignores `g`, represents the
 -- conditional distribution of `f` given `(k, g)`; only the classes of the joint laws of `(k, f)`
 -- and `((k, g), f)` are needed.
@@ -280,7 +323,7 @@ example (hf : AEMeasurable f μ) (hg : AEMeasurable g μ) (hk : Measurable k)
     [(μ.map (fun ω ↦ (k ω, f ω)) (hk.aemeasurable.prodMk hf)).HasUniqueCondKernel]
     [(μ.map (fun ω ↦ ((k ω, g ω), f ω))
       ((hk.aemeasurable.prodMk hg).prodMk hf)).HasUniqueCondKernel]
-    {η : Kernel γ β} [IsMarkovKernel η] (hη : η ∈ condDistrib f k μ) :
+    {η : Kernel γ β} (hη : η ∈ condDistrib f k μ) :
     g ⟂ᵢ[k, hk; μ] f ↔ η.prodMkRight β' ∈ condDistrib f (fun ω ↦ (k ω, g ω)) μ :=
   condIndepFun_iff_prodMkRight_mem_condDistrib hf hg hk hη
 

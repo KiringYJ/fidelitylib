@@ -8,7 +8,7 @@ These tests check that `ProbabilityTheory.condExpKernel μ hm` is the `μ.trim h
 class of the kernels that disintegrate the diagonal law, so that no chosen kernel, with its Markov
 instance, measurability lemmas, and defining equations, is public; that a finite kernel represents
 it exactly when it disintegrates the diagonal law, that a Markov representative exists, and that
-every finite representative computes versions of conditional probabilities; that conditional
+every representative computes versions of conditional probabilities; that conditional
 independence of null-measurable sets and the conditionally sub-Gaussian property are decided by any
 single representative; that, given the full σ-algebra, the identity kernel represents the class
 while a kernel that is wrong at an atom does not; that the class requires the proof that `m` is a
@@ -97,14 +97,13 @@ example (hm : m ≤ mΩ) (η : @Kernel Ω Ω m mΩ) [IsFiniteKernel η] :
         = @Measure.map Ω (Ω × Ω) mΩ (m.prod mΩ) Function.diag μ (aemeasurable_diag_of_le μ hm) :=
   mem_condExpKernel_iff
 
--- Every finite representative computes versions of conditional probabilities, and they represent
--- the class `μ⟦s | m⟧`.
-example (hm : m ≤ mΩ) {η : @Kernel Ω Ω m mΩ} [IsFiniteKernel η] (hη : η ∈ condExpKernel μ hm)
+-- Every representative computes a version of the conditional probability `μ⟦s | m⟧`.
+example (hm : m ≤ mΩ) {η : @Kernel Ω Ω m mΩ} (hη : η ∈ condExpKernel μ hm)
     {s : Set Ω} (hs : MeasurableSet s) :
     IsCondExp m μ (s.indicator fun _ ↦ 1) fun ω ↦ (η ω).real s :=
   isCondExp_condExpKernel_real hη hs
 
-example (hm : m ≤ mΩ) {η : @Kernel Ω Ω m mΩ} [IsFiniteKernel η] (hη : η ∈ condExpKernel μ hm)
+example (hm : m ≤ mΩ) {η : @Kernel Ω Ω m mΩ} (hη : η ∈ condExpKernel μ hm)
     {s : Set Ω} (hs : MeasurableSet s) :
     μ⟦s | m⟧ = ((fun ω ↦ (η ω).real s : Ω → ℝ) : (ae μ).Germ ℝ) :=
   (isCondExp_condExpKernel_real hη hs).condExp_eq _
@@ -149,6 +148,22 @@ end Class
 theorem id_mem_condExpKernel_dirac : Kernel.id ∈ condExpKernel (Measure.dirac (0 : ℝ)) le_rfl := by
   rw [mem_condExpKernel_iff, trim_eq_self, Measure.compProd_id_eq_copy_comp]
   exact Measure.deterministic_comp_eq_map _
+
+-- A representative can have infinite mass away from the atom of the prior.
+example :
+    ∃ η : Kernel ℝ ℝ, η 1 Set.univ = ⊤ ∧ η ∈ condExpKernel (Measure.dirac (0 : ℝ)) le_rfl ∧
+      IsCondExp (inferInstance : SigmaAlgebra ℝ) (Measure.dirac (0 : ℝ))
+        (Set.univ.indicator fun _ ↦ (1 : ℝ)) fun ω ↦ (η ω).real Set.univ := by
+  let η := Kernel.piecewise (measurableSet_singleton (0 : ℝ)) Kernel.id
+    (Kernel.const ℝ Measure.count)
+  have hη : η ∈ condExpKernel (Measure.dirac (0 : ℝ)) le_rfl := by
+    refine Kernel.AEClass.mem_of_eventuallyEq id_mem_condExpKernel_dirac ?_
+    rw [trim_eq_self, Filter.EventuallyEq, ae_dirac_eq, Filter.eventually_pure]
+    simp [η, Kernel.piecewise_apply]
+  refine ⟨η, ?_, hη, isCondExp_condExpKernel_real hη MeasurableSet.univ⟩
+  unfold η
+  rw [Kernel.piecewise_apply, ite_eq_right (show (1 : ℝ) ∉ {(0 : ℝ)} by simp), Kernel.const_apply]
+  exact Measure.count_apply_infinite Set.infinite_univ
 
 example : Kernel.const ℝ (Measure.dirac 1) ∉ condExpKernel (Measure.dirac (0 : ℝ)) le_rfl := by
   intro h
@@ -226,14 +241,14 @@ example {Ω : Type*} {m : SigmaAlgebra Ω} [mΩ : SigmaAlgebra Ω] [StandardBore
   inferInstance
 
 -- The identity kernel represents the class for Lebesgue measure and the full σ-algebra, and every
--- Markov representative computes conditional expectations of integrable functions.
+-- representative computes conditional expectations of integrable functions.
 example : Kernel.id ∈ condExpKernel (volume : Measure ℝ) le_rfl := by
   rw [mem_condExpKernel_iff, trim_eq_self, Measure.compProd_id_eq_copy_comp]
   exact Measure.deterministic_comp_eq_map _
 
 example {Ω : Type*} {m : SigmaAlgebra Ω} [mΩ : SigmaAlgebra Ω] [StandardBorelSpace Ω]
     {μ : Measure Ω} (hm : m ≤ mΩ) [SigmaFinite (μ.trim hm)] {η : @Kernel Ω Ω m mΩ}
-    [IsMarkovKernel η] (hη : η ∈ condExpKernel μ hm) {f : Ω → ℝ} (hf : Integrable f μ) :
+    (hη : η ∈ condExpKernel μ hm) {f : Ω → ℝ} (hf : Integrable f μ) :
     ∃ g : Ω → ℝ, (∀ᵐ x ∂μ.trim hm, HasBochnerIntegral f (g x) (η x)) ∧ IsCondExp m μ f g :=
   exists_isCondExp_integral_condExpKernel hη hf
 
@@ -246,10 +261,10 @@ example {Ω E : Type*} {m : SigmaAlgebra Ω} [mΩ : SigmaAlgebra Ω]
     ∀ᵐ x ∂μ.trim hm, HasBochnerIntegral f (g x) (η x) :=
   h.ae_hasBochnerIntegral_condExpKernel hg hη hf
 
--- A measurable set of infinite measure needs its finiteness as a hypothesis.
+-- For an infinite prior the event still needs finite measure.
 example {Ω : Type*} {m : SigmaAlgebra Ω} [mΩ : SigmaAlgebra Ω] [StandardBorelSpace Ω]
     {μ : Measure Ω} (hm : m ≤ mΩ) [SigmaFinite (μ.trim hm)] {η : @Kernel Ω Ω m mΩ}
-    [IsMarkovKernel η] (hη : η ∈ condExpKernel μ hm) {s : Set Ω} (hs : MeasurableSet s)
+    (hη : η ∈ condExpKernel μ hm) {s : Set Ω} (hs : MeasurableSet s)
     (hμs : μ s ≠ ⊤) :
     IsCondExp m μ (s.indicator fun _ ↦ 1) fun ω ↦ (η ω).real s :=
   isCondExp_condExpKernel_real hη hs hμs

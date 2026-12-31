@@ -8,11 +8,11 @@ These tests check that `ProbabilityTheory.condDistrib` and `ProbabilityTheory.po
 of kernels modulo null sets, so that no chosen kernel, with its Markov instance and lemmas, is
 public; that a finite kernel represents them exactly when it disintegrates the corresponding joint
 law, which for `condDistrib` is the relation `HasCondDistrib`, that Markov representatives exist,
-and that every finite representative of a conditional distribution computes versions of
-conditional probabilities; that argmin estimators are checked on a single representative of the posterior and
-that no argmin estimator is chosen from their existence; that a kernel that agrees with a
-representative except on a null set is again a representative; and that a kernel that is wrong on
-a set of positive measure is not.
+and that every representative of a conditional distribution computes versions of conditional
+probabilities and expectations. They check argmin estimators on a single representative of the
+posterior, without choosing an estimator. A kernel that agrees with a representative except on a
+null set is again a representative. The final examples reject kernels that disagree on a set of
+positive measure.
 -/
 
 open MeasureTheory ProbabilityTheory
@@ -99,13 +99,26 @@ example (hXY : AEMeasurable (fun a ↦ (X a, Y a)) μ) (η : Kernel β Ω) [IsFi
     η ∈ condDistrib Y X μ hXY ↔ HasCondDistrib Y X η μ :=
   mem_condDistrib_iff_hasCondDistrib hXY
 
--- Every finite representative computes versions of conditional probabilities, also of an almost
+-- Every representative computes versions of conditional probabilities, also of an almost
 -- everywhere measurable `Y`.
-example (hX : Measurable X) (hY : AEMeasurable Y μ) {η : Kernel β Ω} [IsFiniteKernel η]
+example (hX : Measurable X) (hY : AEMeasurable Y μ) {η : Kernel β Ω}
     (hη : η ∈ condDistrib Y X μ) {s : Set Ω} (hs : MeasurableSet s) :
     IsCondExp (SigmaAlgebra.comap X ‹_›) μ ((Y ⁻¹' s).indicator fun _ ↦ 1)
       fun a ↦ (η (X a)).real s :=
   isCondExp_condDistrib_real hX hY hη hs
+
+-- Neither the mapped representative nor the section integral requires a global bound on rows.
+example (hX : Measurable X) (hY : AEMeasurable Y μ) {η : Kernel β Ω}
+    (hη : η ∈ condDistrib Y X μ) {f : Ω → ℝ} (hf : Measurable f) :
+    η.map f ∈ condDistrib (f ∘ Y) X μ :=
+  map_mem_condDistrib_comp hX.aemeasurable hY hη hf
+
+example (hX : Measurable X) (hY : AEMeasurable Y μ) {η : Kernel β Ω}
+    (hη : η ∈ condDistrib Y X μ) {f : β × Ω → ℝ}
+    (hf : Integrable f (μ.map fun a ↦ (X a, Y a))) :
+    ∃ g : β → ℝ, (∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) ∧
+      IsCondExp (SigmaAlgebra.comap X ‹_›) μ (fun a ↦ f (X a, Y a)) (g ∘ X) :=
+  exists_isCondExp_prod_integral_condDistrib hX hY hη hf
 
 -- The identity kernel represents the conditional distribution of a random variable given itself.
 example (hY : AEMeasurable Y μ) : Kernel.id ∈ condDistrib Y Y μ :=
@@ -118,6 +131,16 @@ example {X' : α → β} {Y' : α → Ω} (hY : Y =ᵐ[μ] Y') (hX : X =ᵐ[μ] 
   mem_condDistrib_congr hY hX hXY
 
 end CondDistrib
+
+-- Fiber integrability does not require even the conditioning law to be s-finite.
+example {α β Ω E : Type*} [SigmaAlgebra α] [SigmaAlgebra β] [SigmaAlgebra Ω]
+    [NormedAddCommGroup E] {μ : Measure α} {X : α → β} {Y : α → Ω}
+    (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
+    [(μ.map (fun a ↦ (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
+    {η : Kernel β Ω} (hη : η ∈ condDistrib Y X μ) {f : β × Ω → E}
+    (hf : Integrable f (μ.map fun a ↦ (X a, Y a))) :
+    ∀ᵐ x ∂μ.map X, Integrable (fun y ↦ f (x, y)) (η x) :=
+  hf.condDistrib_ae_map hX hY hη
 
 -- For an almost everywhere finite, almost everywhere `m`-measurable `G`, `fun x ↦ (G x).toReal`
 -- is a version of the conditional probability of a null-measurable set of finite measure exactly

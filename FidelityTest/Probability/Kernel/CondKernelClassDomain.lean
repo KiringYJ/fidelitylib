@@ -253,6 +253,19 @@ example (ρ : Measure (ℝ × ℝ)) [ρ.HasUniqueCondKernel] :
 
 /-! ### Integrals against a conditional kernel -/
 
+-- A σ-finite marginal gives the required representative without a global row bound.
+example (ρ : Measure (ℝ × ℝ)) [SigmaFinite ρ.fst] (η : Kernel ℝ ℝ) [ρ.IsCondKernel η]
+    {f : ℝ × ℝ → ℝ} (hf : Integrable f ρ) :
+    ∀ᵐ x ∂ρ.fst, Integrable (fun y ↦ f (x, y)) (η x) :=
+  hf.condKernel_ae
+
+example (ρ : Measure (ℝ × ℝ)) [ρ.HasUniqueCondKernel] (η : Kernel ℝ ℝ)
+    (hη : η ∈ ρ.condKernel) {f : ℝ × ℝ → ℝ} (hf : Integrable f ρ) :
+    ∃ g : ℝ → ℝ, ∀ᵐ x ∂ρ.fst, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x) := by
+  have := Measure.isCondKernel_of_mem_condKernel hη
+  have := Measure.aeSFinite_of_mem_condKernel hη
+  exact hf.exists_hasBochnerIntegral_condKernel
+
 example (ρ : Measure (ℝ × ℝ)) (η : Kernel ℝ ℝ) [IsSFiniteKernel η] [ρ.IsCondKernel η]
     {f : ℝ × ℝ → ℝ} (hf : Integrable f ρ) :
     ∃ g : ℝ → ℝ, (∀ᵐ x ∂ρ.fst, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) ∧
@@ -269,6 +282,13 @@ example (κ : Kernel ℝ (ℝ × ℝ)) (η : Kernel (ℝ × ℝ) ℝ) [IsSFinite
     integral (Kernel.fst κ a) g hi.bochnerIntegralExists =
       integral (κ a) f hf.bochnerIntegralExists :=
   ProbabilityTheory.integral_condKernel a hf.bochnerIntegralExists hg hi.bochnerIntegralExists
+
+-- A σ-finite marginal at a single parameter suffices for an arbitrary disintegration.
+example (κ : Kernel ℝ (ℝ × ℝ)) (η : Kernel (ℝ × ℝ) ℝ) [κ.IsCondKernel η] (a : ℝ)
+    [SigmaFinite (κ.fst a)] {f : ℝ × ℝ → ℝ} {g : ℝ → ℝ} (hf : Integrable f (κ a))
+    (hg : ∀ᵐ x ∂κ.fst a, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η (a, x)))
+    (v : ℝ) : HasBochnerIntegral g v (κ.fst a) ↔ HasBochnerIntegral f v (κ a) :=
+  ProbabilityTheory.hasBochnerIntegral_condKernel_iff a hf hg
 
 -- The conditional kernel need only be s-finite on the fiber.
 example (κ : Kernel ℝ (ℝ × ℝ)) (η : Kernel (ℝ × ℝ) ℝ) [κ.IsCondKernel η] (a : ℝ)
@@ -419,10 +439,10 @@ example (μ : Measure ℝ) {X Y : ℝ → ℝ} (hX : AEMeasurable X μ) (hY : AE
       η ∈ condDistrib Y X μ :=
   mem_condDistrib_fst_prod_iff hX hY volume
 
--- Section integrals against an s-finite representative need no s-finiteness of the law of `X`.
+-- Section integrals against any representative need no s-finiteness of the law of `X`.
 example (μ : Measure α) {X Y : α → ℝ} (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
     [(μ.map (fun a ↦ (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel]
-    (η : Kernel ℝ ℝ) [IsSFiniteKernel η] (hη : η ∈ condDistrib Y X μ) {f : ℝ × ℝ → ℝ}
+    (η : Kernel ℝ ℝ) (hη : η ∈ condDistrib Y X μ) {f : ℝ × ℝ → ℝ}
     (hf : Integrable f (μ.map fun a ↦ (X a, Y a))) {g : ℝ → ℝ}
     (hg : ∀ᵐ x ∂μ.map X, HasBochnerIntegral (fun y ↦ f (x, y)) (g x) (η x)) :
     Integrable (g ∘ X) μ :=
@@ -431,7 +451,7 @@ example (μ : Measure α) {X Y : α → ℝ} (hX : AEMeasurable X μ) (hY : AEMe
 -- A conditional probability given `X` under an infinite measure whose law of `X` is σ-finite,
 -- which supplies the class of the joint law.
 example (μ : Measure α) {X Y : α → ℝ} (hX : Measurable X) (hY : Measurable Y)
-    [SigmaFinite (μ.map X hX.aemeasurable)] (η : Kernel ℝ ℝ) [IsMarkovKernel η]
+    [SigmaFinite (μ.map X hX.aemeasurable)] (η : Kernel ℝ ℝ)
     (hη : η ∈ condDistrib Y X μ) {s : Set ℝ} (hs : MeasurableSet s) (hμs : μ (Y ⁻¹' s) ≠ ∞) :
     IsCondExp ((inferInstance : SigmaAlgebra ℝ).comap X) μ ((Y ⁻¹' s).indicator fun _ ↦ 1)
       fun a ↦ (η (X a)).real s :=
@@ -545,9 +565,23 @@ example : (Kernel.id : Kernel ℝ ℝ) ∈ (Kernel.id : Kernel ℝ ℝ)†(volum
 example : (Kernel.id : Kernel ℝ ℝ) ∈ (Kernel.id : Kernel ℝ ℝ)†(Measure.count : Measure ℝ) :=
   id_mem_posterior_id Measure.count
 
+example {μ : Measure ℝ} (κ η : Kernel ℝ ℝ) [μ.HasCompProd κ]
+    [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel]
+    [η.HasCompProd (Kernel.prodMkRight ℝ (Kernel.id : Kernel ℝ ℝ))] (hη : η ∈ κ†μ) :
+    (η ×ₖ Kernel.id) ∘ₘ κ ∘ₘ μ = μ ⊗ₘ κ :=
+  posterior_prod_id_comp hη
+
+example {μ : Measure ℝ} (κ η : Kernel ℝ ℝ) [μ.HasCompProd κ]
+    [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel]
+    [(Kernel.id : Kernel ℝ ℝ).HasParallelComp η] [κ.HasParallelComp (Kernel.id : Kernel ℝ ℝ)]
+    (hη : η ∈ κ†μ) :
+    (Kernel.id ∥ₖ η) ∘ₘ Kernel.copy ℝ ∘ₘ κ ∘ₘ μ =
+      (κ ∥ₖ Kernel.id) ∘ₘ Kernel.copy ℝ ∘ₘ μ :=
+  parallelProd_posterior_comp_copy_comp hη
+
 -- A deterministic kernel for an infinite prior whose image is σ-finite.
 example (f : ℝ → ℝ) (hf : Measurable f) [SigmaFinite ((volume : Measure ℝ).map f)]
-    (η : Kernel ℝ ℝ) [IsMarkovKernel η]
+    (η : Kernel ℝ ℝ)
     (hη : η ∈ (Kernel.deterministic f hf)†(volume : Measure ℝ)) :
     Kernel.deterministic f hf ∘ₖ η =ᵐ[(volume : Measure ℝ).map f] Kernel.id :=
   deterministic_comp_posterior hf hη
@@ -578,13 +612,13 @@ example {μ : Measure ℝ} (κ : Kernel ℝ ℝ) [IsFiniteKernel κ] [SFinite (�
 example {Ω : Type*} [Countable Ω] [SigmaAlgebra Ω] (κ : Kernel Ω ℝ) [IsFiniteKernel κ]
     (μ : Measure Ω) [IsFiniteMeasure μ]
     [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel]
-    {η : Kernel ℝ Ω} [IsMarkovKernel η] (hη : η ∈ κ†μ) :
+    {η : Kernel ℝ Ω} (hη : η ∈ κ†μ) :
     ∀ᵐ x ∂(κ ∘ₘ μ), η x = μ.withDensity (fun ω ↦ (κ ω).rnDeriv (κ ∘ₘ μ) x) :=
   posterior_eq_withDensity_of_countable κ μ hη
 
 -- The posterior is involutive and contravariant for an infinite prior.
 example (κ : Kernel ℝ ℝ) [IsMarkovKernel κ] [SigmaFinite (κ ∘ₘ volume)] (η : Kernel ℝ ℝ)
-    [IsMarkovKernel η]
+    [(Measure.bind volume κ κ.aemeasurable).HasCompProd η]
     [((Measure.bind volume κ κ.aemeasurable ⊗ₘ η).map Prod.swap
       measurable_swap.aemeasurable).HasUniqueCondKernel]
     (hη : η ∈ κ†(volume : Measure ℝ)) :
@@ -597,8 +631,8 @@ example (κ : Kernel ℝ ℝ) [IsMarkovKernel κ] [SigmaFinite (κ ∘ₘ volume
       measurable_swap.aemeasurable).HasUniqueCondKernel]
     [(((volume : Measure ℝ) ⊗ₘ (η ∘ₖ κ)).map Prod.swap
       measurable_swap.aemeasurable).HasUniqueCondKernel]
-    (ξ : Kernel ℝ ℝ) [IsMarkovKernel ξ] (hξ : ξ ∈ κ†(volume : Measure ℝ)) (ζ : Kernel ℝ ℝ)
-    [IsMarkovKernel ζ] (hζ : ζ ∈ η†(Measure.bind volume κ κ.aemeasurable)) :
+    (ξ : Kernel ℝ ℝ) (hξ : ξ ∈ κ†(volume : Measure ℝ)) (ζ : Kernel ℝ ℝ)
+    (hζ : ζ ∈ η†(Measure.bind volume κ κ.aemeasurable)) :
     ξ ∘ₖ ζ ∈ (η ∘ₖ κ)†(volume : Measure ℝ) :=
   comp_mem_posterior_comp hξ hζ
 

@@ -17,9 +17,9 @@ For a sub-σ-algebra `m ≤ mΩ`, we define `condExpKernel μ hm`, the `μ.trim 
 class of the Markov kernels `η` from `(Ω, m)` to `Ω` with `(μ.trim hm) ⊗ₘ η = μ.map (ω ↦ (ω, ω))`.
 For an integrable function `f`, every family of integrals of `f` against `η ω` defined almost
 everywhere for the trim is a conditional expectation of `f` given `m`. When the joint law below
-has a unique conditional kernel, two such kernels agree `μ.trim hm`-almost everywhere, and every
-Markov kernel that agrees with one of them `μ.trim hm`-almost everywhere is another, so the kernel
-associated with the conditional expectation is their class, not a chosen kernel.
+has a unique conditional kernel, two such Markov kernels agree `μ.trim hm`-almost everywhere.
+Every kernel agreeing with one of them `μ.trim hm`-almost everywhere represents the same class,
+even if its values on the exceptional set are infinite measures.
 
 This class is the conditional kernel of the joint law of `(ω, ω)`, the first coordinate being viewed
 in `Ω` with the σ-algebra `m` (`ProbabilityTheory.condExpJointLaw`), so it is defined when that
@@ -312,10 +312,10 @@ theorem _root_.MeasureTheory.Integrable.norm_integral_condExpKernel [NormedSpace
 
 end Integrability
 
-/-- For every finite representative `η` of `condExpKernel μ hm` and every measurable set `s` with
+/-- For every representative `η` of `condExpKernel μ hm` and every measurable set `s` with
 `μ s ≠ ∞`, `fun ω ↦ (η ω).real s` is a conditional expectation of the indicator of `s` given `m`,
 that is, a conditional probability of `s` given `m`. -/
-lemma isCondExp_condExpKernel_real [IsFiniteKernel η] (hη : η ∈ condExpKernel μ hm) {s : Set Ω}
+lemma isCondExp_condExpKernel_real (hη : η ∈ condExpKernel μ hm) {s : Set Ω}
     (hs : MeasurableSet s) (hμs : μ s ≠ ∞ := by finiteness) :
     IsCondExp m μ (s.indicator fun _ ↦ (1 : ℝ)) fun ω ↦ (η ω).real s := by
   have := hasUniqueCondKernel_map_id_id (μ := μ) (hm := hm)

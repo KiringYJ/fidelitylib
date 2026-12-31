@@ -15,7 +15,7 @@ public import Mathlib.Probability.Kernel.Condexp
 
 When the joint law of `(ω, ω)` has a unique conditional kernel, for example on a standard Borel
 space, the conditional probabilities given a sub-σ-algebra `m'` have a regular version: for a finite
-measure `μ` and a finite representative `η` of `ProbabilityTheory.condExpKernel μ hm'`,
+measure `μ` and any representative `η` of `ProbabilityTheory.condExpKernel μ hm'`,
 `ω ↦ (η ω).real s` is a version of the conditional probability of every measurable set `s`
 (`ProbabilityTheory.isCondExp_condExpKernel_real`). Conditional independence of null-measurable
 sets is then independence with respect to any representative of that class and `μ.trim hm'`, and
@@ -25,7 +25,9 @@ Given a random variable `k`, conditional independence of random variables `f` an
 finite measure on every measurable space, a factorization of their joint law with `k` through their
 conditional distributions given `k`. These need only the classes of the joint laws of `(k, f)` and
 `(k, g)`, which instance search supplies for nonempty standard Borel value spaces, and no class of
-the joint law of `(ω, ω)`.
+the joint law of `(ω, ω)`. Products of the supplied representatives require their own oriented
+kernel domains. Membership alone gives almost-everywhere agreement with Markov representatives,
+which suffices to transport the joined measures once the displayed kernel products exist.
 
 ## Main statements
 
@@ -34,9 +36,11 @@ the joint law of `(ω, ω)`.
   of `condExpKernel μ hm'` and `μ.trim hm'`, with variants for families, sets and functions.
 * `ProbabilityTheory.condIndepFun_iff_map_prod_eq_prod_map_map`: two random variables are
   conditionally independent exactly when the image under them of a representative factors.
-* `ProbabilityTheory.condIndepFun_iff_map_prod_eq_prod_condDistrib_prod_condDistrib`: two random
+* `ProbabilityTheory.condIndepFun_iff_map_prod_eq_compProd_condDistrib_prod_condDistrib`: two random
   variables are conditionally independent given a third exactly when their joint law with it
   factors through their conditional distributions; no structure on `Ω` is needed.
+  `ProbabilityTheory.condIndepFun_iff_map_prod_eq_prod_condDistrib_prod_condDistrib` expresses
+  the same factorization when the graph kernel also exists.
 * `ProbabilityTheory.condIndepFun_iff_prodMkRight_mem_condDistrib`: `g` is conditionally
   independent of `f` given `k` exactly when the conditional distribution of `f` given `k`, ignoring
   `g`, is its conditional distribution given `(k, g)`.
@@ -90,19 +94,19 @@ private lemma ae_trim_apply_eq_of_ae_eq (hη : η ∈ condExpKernel μ hm') {s t
     exact hst
   filter_upwards [Measure.ae_ae_of_ae_comp h] with ω hω using measure_congr hω
 
-/-- For a finite representative `η` of `condExpKernel μ hm'` and a null-measurable set `s`, the
+/-- For any representative `η` of `condExpKernel μ hm'` and a null-measurable set `s`, the
 `m'`-measurable function `ω ↦ (η ω).real (toMeasurable μ s)` is a version of the conditional
 probability of `s`. -/
-private lemma isCondExp_measureReal_toMeasurable [IsFiniteKernel η]
+private lemma isCondExp_measureReal_toMeasurable
     (hη : η ∈ condExpKernel μ hm') {s : Set Ω} (hs : NullMeasurableSet s μ) :
     IsCondExp m' μ (s.indicator fun _ ↦ (1 : ℝ)) fun ω ↦ (η ω).real (toMeasurable μ s) :=
   (isCondExp_condExpKernel_real hη (measurableSet_toMeasurable μ s)).congr_left
     (indicator_ae_eq_of_ae_eq_set hs.toMeasurable_ae_eq)
 
-/-- For a finite representative `η` of `condExpKernel μ hm'`, an `m'`-strongly measurable function
+/-- For any representative `η` of `condExpKernel μ hm'`, an `m'`-strongly measurable function
 `g` is a version of the conditional probability of a null-measurable set `s` exactly when
 `g ω = (η ω).real s` for `μ.trim hm'`-almost every `ω`. -/
-private lemma isCondExp_iff_ae_trim_eq_measureReal [IsFiniteKernel η]
+private lemma isCondExp_iff_ae_trim_eq_measureReal
     (hη : η ∈ condExpKernel μ hm') {s : Set Ω} (hs : NullMeasurableSet s μ) {g : Ω → ℝ}
     (hg : StronglyMeasurable[m'] g) :
     IsCondExp m' μ (s.indicator fun _ ↦ (1 : ℝ)) g ↔ ∀ᵐ ω ∂(μ.trim hm'), g ω = (η ω).real s := by
@@ -226,59 +230,106 @@ variable {β β' : Type*} {m' : SigmaAlgebra Ω}
   {mΩ : SigmaAlgebra Ω} {hm' : m' ≤ mΩ} {μ : Measure Ω} [IsFiniteMeasure μ]
   {f : Ω → β} {g : Ω → β'}
 
+private lemma map_ae_eq {α γ δ : Type*} {mα : SigmaAlgebra α} {mγ : SigmaAlgebra γ}
+    {mδ : SigmaAlgebra δ}
+    {ν : Measure α} {κ κ' : Kernel α γ} (h : κ =ᵐ[ν] κ') {u : γ → δ} (hu : Measurable u) :
+    κ.map u hu =ᵐ[ν] κ'.map u hu := by
+  filter_upwards [h] with a ha
+  exact Measure.map_congr_measure ha hu.aemeasurable hu.aemeasurable
+
+private lemma prod_ae_eq {α γ δ : Type*} {mα : SigmaAlgebra α} {mγ : SigmaAlgebra γ}
+    {mδ : SigmaAlgebra δ}
+    {ν : Measure α} {κ κ' : Kernel α γ} {ξ ξ' : Kernel α δ}
+    [κ.HasCompProd (ξ.prodMkRight γ)] [κ'.HasCompProd (ξ'.prodMkRight γ)]
+    (hκ : κ =ᵐ[ν] κ') (hξ : ξ =ᵐ[ν] ξ') : κ ×ₖ ξ =ᵐ[ν] κ' ×ₖ ξ' := by
+  filter_upwards [hκ, hξ] with a ha ha'
+  ext s hs
+  rw [Kernel.prod_apply' _ _ _ hs, Kernel.prod_apply' _ _ _ hs, ha, ha']
+
+omit [IsFiniteMeasure μ] in
+/-- Once the product of the two image kernels exists, it can be joined with the trimmed
+measure because its rows agree almost everywhere with those of a Markov product. -/
+lemma hasCompProd_trim_prod_map_map_of_mem_condExpKernel
+    {mβ : SigmaAlgebra β} {mβ' : SigmaAlgebra β'} (hf : Measurable f) (hg : Measurable g)
+    [(condExpJointLaw μ hm').HasUniqueCondKernel]
+    {η : @Kernel Ω Ω m' mΩ} [(η.map f hf).HasCompProd ((η.map g hg).prodMkRight β)]
+    (hη : η ∈ condExpKernel μ hm') :
+    (μ.trim hm').HasCompProd (η.map f hf ×ₖ η.map g hg) := by
+  obtain ⟨η₀, _, hη₀⟩ := exists_isMarkovKernel_mem_condExpKernel μ hm'
+  have h := Kernel.AEClass.eventuallyEq_of_mem hη₀ hη
+  exact Measure.HasCompProd.congr (prod_ae_eq (map_ae_eq h hf) (map_ae_eq h hg))
+
 /-- Two random variables are conditionally independent iff
 `μ⟦f ⁻¹' s ∩ g ⁻¹' t | m'⟧ = μ⟦f ⁻¹' s | m'⟧ * μ⟦g ⁻¹' t | m'⟧` as germs along `ae μ` for all
 measurable sets `s` and `t` (see `condIndepFun_iff_condExp_inter_preimage_eq_mul`).
-Here, this is phrased with a finite representative `η` of `condExpKernel μ hm'`, and the equality is
+Here, this is phrased with a representative `η` of `condExpKernel μ hm'`, and the equality is
 expressed as equality of the composition-products with `μ.trim hm'`. Under
 `CountableOrCountablyGenerated Ω (β × β')`, this is `μ.trim hm'`-almost everywhere equality of the
 kernels (`condIndepFun_iff_map_prod_eq_prod_map_map`).
 
-For a random variable `f` and a finite representative `η` of `condExpKernel μ hm'`, `η.map f` is a
-regular conditional distribution of `f` given `m'`: for every measurable set `s`,
+For a random variable `f` and a representative `η` of `condExpKernel μ hm'`, `η.map f`
+represents the conditional distribution of `f` given `m'`. For every measurable set `s`,
 `ω ↦ (η.map f ω).real s` is a version of the conditional probability of `f ⁻¹' s`
 (`ProbabilityTheory.isCondExp_condExpKernel_real`). -/
 theorem condIndepFun_iff_compProd_map_prod_eq_compProd_prod_map_map
     {mβ : SigmaAlgebra β} {mβ' : SigmaAlgebra β'} (hf : Measurable f) (hg : Measurable g)
     [(condExpJointLaw μ hm').HasUniqueCondKernel]
-    {η : @Kernel Ω Ω m' mΩ} [IsFiniteKernel η] (hη : η ∈ condExpKernel μ hm') :
-    CondIndepFun m' hm' f g μ
-      ↔ (μ.trim hm') ⊗ₘ η.map (fun ω ↦ (f ω, g ω))
-        = (μ.trim hm') ⊗ₘ (η.map f ×ₖ η.map g) := by
-  rw [condIndepFun_iff_of_mem hf.nullMeasurable hg.nullMeasurable hη]
+    {η : @Kernel Ω Ω m' mΩ} [(η.map f hf).HasCompProd ((η.map g hg).prodMkRight β)]
+    (hη : η ∈ condExpKernel μ hm') :
+    CondIndepFun m' hm' f g μ ↔
+      have := hasCompProd_trim_of_mem_condExpKernel hη
+      have := hasCompProd_trim_prod_map_map_of_mem_condExpKernel hf hg hη
+      (μ.trim hm') ⊗ₘ η.map (fun ω ↦ (f ω, g ω)) = (μ.trim hm') ⊗ₘ (η.map f ×ₖ η.map g) := by
+  have := hasCompProd_trim_of_mem_condExpKernel hη
+  have := hasCompProd_trim_prod_map_map_of_mem_condExpKernel hf hg hη
+  dsimp only
+  obtain ⟨η₀, _, hη₀⟩ := exists_isMarkovKernel_mem_condExpKernel μ hm'
+  have h := Kernel.AEClass.eventuallyEq_of_mem hη hη₀
+  rw [condIndepFun_iff_of_mem hf.nullMeasurable hg.nullMeasurable hη₀,
+    Measure.compProd_congr (map_ae_eq h (hf.prodMk hg)),
+    Measure.compProd_congr (prod_ae_eq (map_ae_eq h hf) (map_ae_eq h hg))]
   exact Kernel.indepFun_iff_compProd_map_prod_eq_compProd_prod_map_map hf hg
 
 /-- Two random variables are conditionally independent iff
 `μ⟦f ⁻¹' s ∩ g ⁻¹' t | m'⟧ = μ⟦f ⁻¹' s | m'⟧ * μ⟦g ⁻¹' t | m'⟧` as germs along `ae μ` for all
 measurable sets `s` and `t` (see `condIndepFun_iff_condExp_inter_preimage_eq_mul`).
-Here, this is phrased with a finite representative `η` of `condExpKernel μ hm'`.
+Here, this is phrased with a representative `η` of `condExpKernel μ hm'`.
 
-For a random variable `f` and a finite representative `η` of `condExpKernel μ hm'`, `η.map f` is a
-regular conditional distribution of `f` given `m'`: for every measurable set `s`,
+For a random variable `f` and a representative `η` of `condExpKernel μ hm'`, `η.map f`
+represents the conditional distribution of `f` given `m'`. For every measurable set `s`,
 `ω ↦ (η.map f ω).real s` is a version of the conditional probability of `f ⁻¹' s`
 (`ProbabilityTheory.isCondExp_condExpKernel_real`). -/
 theorem condIndepFun_iff_map_prod_eq_prod_map_map
     {mβ : SigmaAlgebra β} {mβ' : SigmaAlgebra β'} [CountableOrCountablyGenerated Ω (β × β')]
     (hf : Measurable f) (hg : Measurable g) [(condExpJointLaw μ hm').HasUniqueCondKernel]
-    {η : @Kernel Ω Ω m' mΩ} [IsFiniteKernel η] (hη : η ∈ condExpKernel μ hm') :
+    {η : @Kernel Ω Ω m' mΩ} [(η.map f hf).HasCompProd ((η.map g hg).prodMkRight β)]
+    (hη : η ∈ condExpKernel μ hm') :
     CondIndepFun m' hm' f g μ
       ↔ η.map (fun ω ↦ (f ω, g ω)) =ᵐ[μ.trim hm'] η.map f ×ₖ η.map g := by
-  rw [condIndepFun_iff_compProd_map_prod_eq_compProd_prod_map_map hf hg hη,
-    ← Kernel.compProd_eq_iff]
+  obtain ⟨η₀, _, hη₀⟩ := exists_isMarkovKernel_mem_condExpKernel μ hm'
+  have h := Kernel.AEClass.eventuallyEq_of_mem hη hη₀
+  have hL := map_ae_eq h (hf.prodMk hg)
+  have hR := prod_ae_eq (map_ae_eq h hf) (map_ae_eq h hg)
+  rw [condIndepFun_iff_compProd_map_prod_eq_compProd_prod_map_map hf hg hη₀,
+    Kernel.compProd_eq_iff]
+  exact ⟨fun e ↦ hL.trans (e.trans hR.symm), fun e ↦ hL.symm.trans (e.trans hR)⟩
 
 /-- Two random variables are conditionally independent with respect to `m'` iff the law of
 `(id, f, g)` under `μ`, in which the identity is to the space with σ-algebra `m'`, can be written
 as a product involving the conditional distributions of `f` and `g` given `m'`, as expressed by a
-finite representative `η` of `condExpKernel μ hm'`.
+representative `η` of `condExpKernel μ hm'`. Both displayed kernel products need their domains.
 
-For a random variable `f` and a finite representative `η` of `condExpKernel μ hm'`, `η.map f` is a
-regular conditional distribution of `f` given `m'`: for every measurable set `s`,
+For a random variable `f` and a representative `η` of `condExpKernel μ hm'`, `η.map f`
+represents the conditional distribution of `f` given `m'`. For every measurable set `s`,
 `ω ↦ (η.map f ω).real s` is a version of the conditional probability of `f ⁻¹' s`
 (`ProbabilityTheory.isCondExp_condExpKernel_real`). -/
 lemma condIndepFun_iff_map_prod_eq_prod_comp_trim
     {mβ : SigmaAlgebra β} {mβ' : SigmaAlgebra β'} (hf : Measurable f) (hg : Measurable g)
     [(condExpJointLaw μ hm').HasUniqueCondKernel]
-    {η : @Kernel Ω Ω m' mΩ} [IsFiniteKernel η] (hη : η ∈ condExpKernel μ hm') :
+    {η : @Kernel Ω Ω m' mΩ} [(η.map f hf).HasCompProd ((η.map g hg).prodMkRight β)]
+    [(@Kernel.id Ω m').HasCompProd
+      (@Kernel.prodMkRight Ω (β × β') m' _ Ω m' (η.map f hf ×ₖ η.map g hg))]
+    (hη : η ∈ condExpKernel μ hm') :
     CondIndepFun m' hm' f g μ
       ↔ @Measure.map _ _ _ (m'.prod _) (fun ω ↦ (ω, f ω, g ω)) μ
           (by
@@ -297,7 +348,11 @@ lemma condIndepFun_iff_map_prod_eq_prod_comp_trim
               (m'.prod (mβ.prod mβ')) (fun ω ↦ (ω, f ω, g ω)) μ
               (hjoint.mono (mb' := m'.prod (mβ.prod mβ')) le_rfl htarget))
         = (Kernel.id ×ₖ (η.map f ×ₖ η.map g)) ∘ₘ μ.trim hm' := by
-  rw [condIndepFun_iff_compProd_map_prod_eq_compProd_prod_map_map hf hg hη]
+  obtain ⟨η₀, _, hη₀⟩ := exists_isMarkovKernel_mem_condExpKernel μ hm'
+  have h := Kernel.AEClass.eventuallyEq_of_mem hη hη₀
+  have hR := prod_ae_eq (map_ae_eq h hf) (map_ae_eq h hg)
+  rw [Measure.comp_congr (prod_ae_eq (Filter.EventuallyEq.refl _ (@Kernel.id Ω m')) hR),
+    condIndepFun_iff_compProd_map_prod_eq_compProd_prod_map_map hf hg hη₀]
   congr!
   · rw [Measure.compProd_map (by fun_prop)]
     let F : Ω × Ω → Ω × (β × β') := Prod.map id fun ω ↦ (f ω, g ω)
@@ -307,7 +362,7 @@ lemma condIndepFun_iff_map_prod_eq_prod_comp_trim
         (m'.prod (mβ.prod mβ'))
         F := @Measurable.prodMap Ω Ω Ω (β × β') m' m' mΩ (mβ.prod mβ') id
           (fun ω ↦ (f ω, g ω)) measurable_id hfg
-    have hdiag := compProd_trim_condExpKernel hη
+    have hdiag := compProd_trim_condExpKernel hη₀
     simp only [hdiag, condExpJointLaw]
     have hdiagAe := aemeasurable_diag_of_le μ hm'
     have hFae : @AEMeasurable (Ω × Ω) (Ω × (β × β'))
@@ -321,9 +376,33 @@ lemma condIndepFun_iff_map_prod_eq_prod_comp_trim
     rfl
   · exact Measure.compProd_eq_comp_prod _ _
 
+section ConditionalDistributions
+
+variable {γ : Type*} {mγ : SigmaAlgebra γ} {mβ : SigmaAlgebra β} {mβ' : SigmaAlgebra β'}
+  (hf : AEMeasurable f μ) (hg : AEMeasurable g μ) {k : Ω → γ} (hk : Measurable k)
+  [(μ.map (fun ω ↦ (k ω, f ω)) (hk.aemeasurable.prodMk hf)).HasUniqueCondKernel]
+  [(μ.map (fun ω ↦ (k ω, g ω)) (hk.aemeasurable.prodMk hg)).HasUniqueCondKernel]
+  {η₁ : Kernel γ β} (hη₁ : η₁ ∈ condDistrib f k μ)
+  {η₂ : Kernel γ β'} (hη₂ : η₂ ∈ condDistrib g k μ)
+  [η₁.HasCompProd (η₂.prodMkRight β)]
+
+include hη₁ hη₂
+
+omit [IsFiniteMeasure μ] in
+/-- The law of `k` admits a composition-product with a product of representatives of the
+conditional distributions given `k`, as soon as the latter product exists. -/
+lemma hasCompProd_map_prod_of_mem_condDistrib :
+    (μ.map k hk.aemeasurable).HasCompProd (η₁ ×ₖ η₂) := by
+  obtain ⟨ξ₁, _, h₁⟩ := exists_isMarkovKernel_mem_condDistrib (X := k) (Y := f)
+    (hk.aemeasurable.prodMk hf)
+  obtain ⟨ξ₂, _, h₂⟩ := exists_isMarkovKernel_mem_condDistrib (X := k) (Y := g)
+    (hk.aemeasurable.prodMk hg)
+  exact Measure.HasCompProd.congr (prod_ae_eq (Kernel.AEClass.eventuallyEq_of_mem h₁ hη₁)
+    (Kernel.AEClass.eventuallyEq_of_mem h₂ hη₂))
+
 /-- Two random variables `f, g` are conditionally independent given a third `k` iff the
 joint distribution of `k, f, g` factors into a product of their conditional distributions
-given `k`, as expressed by finite representatives of these conditional distributions.
+given `k`, whenever the product of the supplied representatives exists.
 
 No structure on `Ω` or on the value spaces is needed beyond the classes of the joint laws of
 `(k, f)` and `(k, g)` that the conditional distributions require: by
@@ -333,16 +412,23 @@ given `k`, and the two measures give a box `s ×ˢ t ×ˢ u` the masses
 `μ (k ⁻¹' s ∩ (f ⁻¹' t ∩ g ⁻¹' u))` and `∫⁻ ω in k ⁻¹' s, η₁ (k ω) t * η₂ (k ω) u ∂μ`, which agree
 for every measurable `s` exactly when the product of these versions is a version of the conditional
 probability of `f ⁻¹' t ∩ g ⁻¹' u`. -/
-theorem condIndepFun_iff_map_prod_eq_prod_condDistrib_prod_condDistrib
-    {γ : Type*} {mγ : SigmaAlgebra γ} {mβ : SigmaAlgebra β} {mβ' : SigmaAlgebra β'}
-    (hf : AEMeasurable f μ) (hg : AEMeasurable g μ) {k : Ω → γ} (hk : Measurable k)
-    [(μ.map (fun ω ↦ (k ω, f ω)) (hk.aemeasurable.prodMk hf)).HasUniqueCondKernel]
-    [(μ.map (fun ω ↦ (k ω, g ω)) (hk.aemeasurable.prodMk hg)).HasUniqueCondKernel]
-    {η₁ : Kernel γ β} [IsFiniteKernel η₁] (hη₁ : η₁ ∈ condDistrib f k μ)
-    {η₂ : Kernel γ β'} [IsFiniteKernel η₂] (hη₂ : η₂ ∈ condDistrib g k μ) :
+theorem condIndepFun_iff_map_prod_eq_compProd_condDistrib_prod_condDistrib :
     f ⟂ᵢ[k, hk; μ] g ↔
+      have := hasCompProd_map_prod_of_mem_condDistrib hf hg hk hη₁ hη₂
       μ.map (fun ω ↦ (k ω, f ω, g ω)) (hk.aemeasurable.prodMk (hf.prodMk hg)) =
-        (Kernel.id ×ₖ (η₁ ×ₖ η₂)) ∘ₘ μ.map k hk.aemeasurable := by
+        μ.map k hk.aemeasurable ⊗ₘ (η₁ ×ₖ η₂) := by
+  wlog h : IsMarkovKernel η₁ ∧ IsMarkovKernel η₂ generalizing η₁ η₂
+  · obtain ⟨ξ₁, hξ₁, h₁⟩ := exists_isMarkovKernel_mem_condDistrib (X := k) (Y := f)
+      (hk.aemeasurable.prodMk hf)
+    obtain ⟨ξ₂, hξ₂, h₂⟩ := exists_isMarkovKernel_mem_condDistrib (X := k) (Y := g)
+      (hk.aemeasurable.prodMk hg)
+    have hR := prod_ae_eq (Kernel.AEClass.eventuallyEq_of_mem hη₁ h₁)
+      (Kernel.AEClass.eventuallyEq_of_mem hη₂ h₂)
+    have hdom := hasCompProd_map_prod_of_mem_condDistrib hf hg hk hη₁ hη₂
+    dsimp only
+    rw [Measure.compProd_congr hR]
+    exact this h₁ h₂ ⟨hξ₁, hξ₂⟩
+  obtain ⟨_, _⟩ := h
   rw [condIndepFun_iff_isCondExp_inter_preimage hf.nullMeasurable hg.nullMeasurable,
     Measure.ext_prod₃_iff]
   have h_left {s : Set γ} {t : Set β} {u : Set β'} (hs : MeasurableSet s) (ht : MeasurableSet t)
@@ -352,9 +438,9 @@ theorem condIndepFun_iff_map_prod_eq_prod_condDistrib_prod_condDistrib
     Measure.map_apply (hs.prod (ht.prod hu)) (hk.aemeasurable.prodMk (hf.prodMk hg))
   have h_right {s : Set γ} {t : Set β} {u : Set β'} (hs : MeasurableSet s) (ht : MeasurableSet t)
       (hu : MeasurableSet u) :
-      ((Kernel.id ×ₖ (η₁ ×ₖ η₂)) ∘ₘ μ.map k hk.aemeasurable) (s ×ˢ t ×ˢ u) =
+      (μ.map k hk.aemeasurable ⊗ₘ (η₁ ×ₖ η₂)) (s ×ˢ t ×ˢ u) =
         ∫⁻ ω in k ⁻¹' s, η₁ (k ω) t * η₂ (k ω) u ∂μ := by
-    rw [← Measure.compProd_eq_comp_prod, Measure.compProd_apply_prod hs (ht.prod hu),
+    rw [Measure.compProd_apply_prod hs (ht.prod hu),
       setLIntegral_map hs ((η₁ ×ₖ η₂).measurable_coe (ht.prod hu)) hk]
     simp only [Kernel.prod_apply_prod]
   -- the masses that the representatives give are versions of the conditional probabilities
@@ -395,7 +481,26 @@ theorem condIndepFun_iff_map_prod_eq_prod_condDistrib_prod_condDistrib
     rw [← h_left hs ht hu, ← h_right hs ht hu]
     exact (h hs ht hu).symm
 
-/-- Two random variables `f, g` are conditionally independent given a third `k` iff for a Markov
+/-- The graph-kernel version of the conditional factorization requires the additional product
+with the identity. Both products in the conclusion use the supplied representatives. -/
+theorem condIndepFun_iff_map_prod_eq_prod_condDistrib_prod_condDistrib
+    [(Kernel.id : Kernel γ γ).HasCompProd ((η₁ ×ₖ η₂).prodMkRight γ)] :
+    f ⟂ᵢ[k, hk; μ] g ↔
+      μ.map (fun ω ↦ (k ω, f ω, g ω)) (hk.aemeasurable.prodMk (hf.prodMk hg)) =
+        (Kernel.id ×ₖ (η₁ ×ₖ η₂)) ∘ₘ μ.map k hk.aemeasurable := by
+  obtain ⟨ξ₁, _, h₁⟩ := exists_isMarkovKernel_mem_condDistrib (X := k) (Y := f)
+    (hk.aemeasurable.prodMk hf)
+  obtain ⟨ξ₂, _, h₂⟩ := exists_isMarkovKernel_mem_condDistrib (X := k) (Y := g)
+    (hk.aemeasurable.prodMk hg)
+  have hR := prod_ae_eq (Kernel.AEClass.eventuallyEq_of_mem hη₁ h₁)
+    (Kernel.AEClass.eventuallyEq_of_mem hη₂ h₂)
+  rw [Measure.comp_congr (prod_ae_eq (Filter.EventuallyEq.refl _ Kernel.id) hR),
+    ← Measure.compProd_eq_comp_prod]
+  exact condIndepFun_iff_map_prod_eq_compProd_condDistrib_prod_condDistrib hf hg hk h₁ h₂
+
+end ConditionalDistributions
+
+/-- Two random variables `f, g` are conditionally independent given a third `k` iff for a
 representative `η` of the conditional distribution of `f` given `k`, the kernel `η.prodMkRight β'`,
 which ignores the value of `g`, represents the conditional distribution of `f` given `k` and `g`.
 
@@ -414,8 +519,19 @@ theorem condIndepFun_iff_prodMkRight_mem_condDistrib
     [(μ.map (fun ω ↦ (k ω, f ω)) (hk.aemeasurable.prodMk hf)).HasUniqueCondKernel]
     [(μ.map (fun ω ↦ ((k ω, g ω), f ω))
       ((hk.aemeasurable.prodMk hg).prodMk hf)).HasUniqueCondKernel]
-    {η : Kernel γ β} [IsMarkovKernel η] (hη : η ∈ condDistrib f k μ) :
+    {η : Kernel γ β} (hη : η ∈ condDistrib f k μ) :
     g ⟂ᵢ[k, hk; μ] f ↔ η.prodMkRight β' ∈ condDistrib f (fun ω ↦ (k ω, g ω)) μ := by
+  wlog h : IsMarkovKernel η generalizing η
+  · obtain ⟨ξ, hξ, hmem⟩ := exists_isMarkovKernel_mem_condDistrib (X := k) (Y := f)
+      (hk.aemeasurable.prodMk hf)
+    have heq : η =ᵐ[(μ.map (fun ω ↦ (k ω, g ω)) (hk.aemeasurable.prodMk hg)).fst] ξ := by
+      rw [Measure.fst_map_prodMk₀ hk.aemeasurable hg]
+      exact Kernel.AEClass.eventuallyEq_of_mem hη hmem
+    have hp : η.prodMkRight β' =ᵐ[μ.map (fun ω ↦ (k ω, g ω)) (hk.aemeasurable.prodMk hg)]
+        ξ.prodMkRight β' := ae_of_ae_map measurable_fst.aemeasurable heq
+    rw [this hmem hξ]
+    exact ⟨fun e ↦ Kernel.AEClass.mem_of_eventuallyEq e hp.symm,
+      fun e ↦ Kernel.AEClass.mem_of_eventuallyEq e hp⟩
   have hm : mγ.comap k ≤ mΩ := hk.comap_le
   -- membership is an identity on boxes
   have h_mem : η.prodMkRight β' ∈ condDistrib f (fun ω ↦ (k ω, g ω)) μ ↔
