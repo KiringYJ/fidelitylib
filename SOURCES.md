@@ -94,6 +94,7 @@ explicitly designated `reference-only`. Every source requires review before reus
 
 | Topic | Sources |
 | --- | --- |
+| Congruent polygon dissections | [dtq1997/polygon-dissection](https://github.com/dtq1997/polygon-dissection) · [kermanx/regular-polygon-dissections](https://github.com/kermanx/regular-polygon-dissections) † · [#374](https://github.com/KiringYJ/fidelitylib/issues/374) |
 | Differential geometry | [qinz1yang/differential-geometry](https://github.com/qinz1yang/differential-geometry) · [#311](https://github.com/KiringYJ/fidelitylib/issues/311) |
 | Exotic four-spheres | [openai/math](https://github.com/openai/math) ([family 381](https://github.com/openai/math/blob/231fff3d84657fd4e36282e32c099d048bbe6b68/lean/docs/381.md)) † · [manolesc/ExoticFourSphere](https://github.com/manolesc/ExoticFourSphere) † · [kim-em/exotic-s4](https://github.com/kim-em/exotic-s4) † · [#278](https://github.com/KiringYJ/fidelitylib/issues/278) |
 | Jordan–Schönflies theorem | [alonamaloh/schoenflies-lean](https://github.com/alonamaloh/schoenflies-lean) · [#128](https://github.com/KiringYJ/fidelitylib/issues/128) |
@@ -181,6 +182,7 @@ explicitly designated `reference-only`. Every source requires review before reus
 | Number theory and complexity | [anthropics/formal-math](https://github.com/anthropics/formal-math) · [Zeta and Dirichlet zeros #194](https://github.com/KiringYJ/fidelitylib/issues/194) · [3SUM and APSP #195](https://github.com/KiringYJ/fidelitylib/issues/195) · [Counting and ETH #196](https://github.com/KiringYJ/fidelitylib/issues/196) · [VP–VNP #197](https://github.com/KiringYJ/fidelitylib/issues/197) |
 | PaperLib | [google-deepmind/formal-papers](https://github.com/google-deepmind/formal-papers) · [#315](https://github.com/KiringYJ/fidelitylib/issues/315) |
 | Ten Proofs | [openai/ten-proofs](https://github.com/openai/ten-proofs) · [#193](https://github.com/KiringYJ/fidelitylib/issues/193) |
+| Truth Mines | [tomato414941/truth-mines](https://github.com/tomato414941/truth-mines) · [#375](https://github.com/KiringYJ/fidelitylib/issues/375) |
 
 ### Lean 3 preservation and reconstruction leads
 
@@ -210,6 +212,7 @@ See the [reformalization policy](.github/CONTRIBUTING.md#recovery-modes).
   [Palomar Registry](https://palomar-registry.org/) ([site](https://github.com/PalomarRegistry/PalomarWeb), [template](https://github.com/PalomarRegistry/PalomarTemplate))
 - **Collections** · [Formalization Corpus](https://github.com/dzackgarza/formalization-corpus) ·
   [LeanPool](https://github.com/LeanPool/lean-pool) ([#274](https://github.com/KiringYJ/fidelitylib/issues/274)) ·
+  [Truth Mines](https://github.com/tomato414941/truth-mines) ([#375](https://github.com/KiringYJ/fidelitylib/issues/375)) ·
   [Solved Conjectures](https://github.com/1337isnot1337/solved-conjectures) ([index](https://github.com/1337isnot1337/solved-conjectures/blob/main/CONTENTS.md), [Lean status](https://github.com/1337isnot1337/solved-conjectures/blob/main/docs/lean-status.md)) ·
   [Left to Solve](https://github.com/lefttosolve2/open-math-agents) ([verification](https://github.com/lefttosolve2/open-math-agents/blob/main/VERIFY.md), [notices](https://github.com/lefttosolve2/open-math-agents/blob/main/NOTICE)) ·
   [Formalpedia](https://prove2.me/formalpedia) ([export](https://github.com/prove2me/formalpedia), [guide](https://github.com/prove2me/formalpedia/blob/main/README.md))
