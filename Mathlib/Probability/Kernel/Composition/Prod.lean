@@ -184,7 +184,16 @@ instance IsSFiniteKernel.prod (κ : Kernel α β) [IsSFiniteKernel κ] (η : Ker
   ext a t ht
   rw [snd_apply' _ _ ht, ← Set.univ_prod, prod_apply_prod, measure_univ, one_mul]
 
-lemma comap_prod (κ : Kernel β γ) [IsSFiniteKernel κ] (η : Kernel β δ) [IsSFiniteKernel η]
+/-- An input pullback preserves the oriented product domain by precomposition. -/
+instance hasCompProd_comap_prod {κ : Kernel β γ} {η : Kernel β δ}
+    [κ.HasCompProd (prodMkRight γ η)] {f : α → β} (hf : Measurable f) :
+    (κ.comap f hf).HasCompProd (prodMkRight γ (η.comap f hf)) where
+  hasCompProd_apply a :=
+    HasCompProd.hasCompProd_apply (κ := κ) (η := prodMkRight γ η) (f a)
+  measurable_lintegral _ hs :=
+    (HasCompProd.measurable_lintegral (κ := κ) (η := prodMkRight γ η) hs).comp hf
+
+lemma comap_prod (κ : Kernel β γ) (η : Kernel β δ) [κ.HasCompProd (prodMkRight γ η)]
     {f : α → β} (hf : Measurable f) :
     (κ ×ₖ η).comap f hf = (κ.comap f hf) ×ₖ (η.comap f hf) := by
   ext x s hs

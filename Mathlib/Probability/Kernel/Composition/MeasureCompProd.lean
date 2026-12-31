@@ -259,53 +259,6 @@ instance [IsZeroOrProbabilityMeasure μ] [IsZeroOrMarkovKernel κ] :
   rw [compProd_eq_compProd_const_apply]
   exact IsZeroOrMarkovKernel.isZeroOrProbabilityMeasure ()
 
-/-- The composition-product of `μ` with `κ ⊗ₖ η` exists when the composition-products `μ ⊗ₘ κ`,
-`κ ⊗ₖ η`, and `(μ ⊗ₘ κ) ⊗ₘ η` exist; an s-finite `η` supplies the last one. For a measurable
-`s ⊆ α × β × γ` and `s' = MeasurableEquiv.prodAssoc ⁻¹' s`, the measures of the sections of `s` are
-the section integrals of the function `p ↦ η p (Prod.mk p ⁻¹' s')`, whose majorant against
-`μ ⊗ₘ κ` has section integrals with a measurable majorant, and Tonelli's theorem bounds the
-integrals.
-
-Without the domain of `(μ ⊗ₘ κ) ⊗ₘ η` the conclusion can fail (paper proof): for Lebesgue measure
-`μ` on `ℝ`, `κ = Kernel.const ℝ (dirac 0)`, and `η` the constant kernel of `Σ_{t ∈ T} dirac t` for
-a set `T ⊆ [0, 1]` that is not Lebesgue measurable, the measures of the sections of
-`{(a, b, c) | c = a}` against `κ ⊗ₖ η` form the indicator of `T`. -/
-instance hasCompProd_compProd {γ : Type*} {mγ : SigmaAlgebra γ} {η : Kernel (α × β) γ}
-    [μ.HasCompProd κ] [κ.HasCompProd η] [(μ ⊗ₘ κ).HasCompProd η] : μ.HasCompProd (κ ⊗ₖ η) where
-  exists_measurable_ge_lintegral_eq s hs := by
-    obtain ⟨G, hG, hFG, hG_eq⟩ := HasCompProd.exists_measurable_ge_lintegral_eq (μ := μ ⊗ₘ κ)
-      (κ := η) (MeasurableEquiv.prodAssoc.measurable hs)
-    obtain ⟨M, hM, hGM, hM_eq⟩ :=
-      HasCompProd.exists_measurable_ge_lintegral_lintegral_eq (μ := μ) (κ := κ) hG
-    have h_sec (a : α) : (κ ⊗ₖ η) a (Prod.mk a ⁻¹' s)
-        = ∫⁻ b, η (a, b) (Prod.mk (a, b) ⁻¹' (MeasurableEquiv.prodAssoc ⁻¹' s)) ∂κ a :=
-      Kernel.compProd_apply (measurable_prodMk_left hs) κ η a
-    simp_rw [h_sec]
-    have h_le (a : α) : ∫⁻ b, η (a, b) (Prod.mk (a, b) ⁻¹' (MeasurableEquiv.prodAssoc ⁻¹' s)) ∂κ a
-        ≤ M a :=
-      (lintegral_mono fun b ↦ hFG (a, b)).trans (hGM a)
-    refine ⟨M, hM, h_le, le_antisymm (lintegral_mono h_le) ?_⟩
-    rw [← hM_eq, ← lintegral_compProd hG, ← hG_eq]
-    exact lintegral_compProd_le _
-
-/-- `Measure.compProd` is associative. We have to insert `MeasurableEquiv.prodAssoc`
-because the products of types `α × β × γ` and `(α × β) × γ` are different. The hypotheses are the
-domains of `μ ⊗ₘ κ`, `κ ⊗ₖ η`, and `(μ ⊗ₘ κ) ⊗ₘ η`, which give that of `μ ⊗ₘ (κ ⊗ₖ η)`
-(`MeasureTheory.Measure.hasCompProd_compProd`); an s-finite `η` supplies the last one. -/
-@[simp]
-lemma compProd_assoc {γ : Type*} {mγ : SigmaAlgebra γ} {η : Kernel (α × β) γ}
-    [μ.HasCompProd κ] [κ.HasCompProd η] [(μ ⊗ₘ κ).HasCompProd η] :
-    (μ ⊗ₘ (κ ⊗ₖ η)).map MeasurableEquiv.prodAssoc.symm = μ ⊗ₘ κ ⊗ₘ η := by
-  ext s hs
-  rw [Measure.compProd_apply hs, Measure.map_apply hs (by fun_prop),
-    Measure.compProd_apply (hs.preimage (by fun_prop)),
-    lintegral_compProd_of_exists_measurable_ge
-      (HasCompProd.exists_measurable_ge_lintegral_eq (μ := μ ⊗ₘ κ) (κ := η) hs)]
-  congr with a
-  rw [Kernel.compProd_apply]
-  · congr
-  · exact hs.preimage (by fun_prop)
-
 /-- `Measure.compProd` is associative. We have to insert `MeasurableEquiv.prodAssoc`
 because the products of types `α × β × γ` and `(α × β) × γ` are different. -/
 @[simp]
