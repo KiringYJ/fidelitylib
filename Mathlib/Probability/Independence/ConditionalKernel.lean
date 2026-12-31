@@ -61,20 +61,6 @@ private lemma nullMeasurableSet_of_mem_generateFrom_singleton {s t : Set Ω}
   rcases mem_generateFrom_singleton_iff.1 ht with rfl | rfl | rfl | rfl
   exacts [nullMeasurableSet_empty, hs, hs.compl, nullMeasurableSet_univ]
 
-/-- A version `V` of the conditional expectation of an integrable function `F₁` given `m'` is one of
-an integrable function `F₂` exactly when `F₁` and `F₂` have the same integral over each set of
-`m'`. -/
-private lemma isCondExp_iff_setIntegral_eq_of_isCondExp {F₁ F₂ V : Ω → ℝ}
-    (h : IsCondExp m' μ F₁ V) (hF₁ : Integrable F₁ μ) (hF₂ : Integrable F₂ μ) :
-    IsCondExp m' μ F₂ V ↔ ∀ s ∈ m',
-      integral (μ.restrict s) F₂ hF₂.restrict.bochnerIntegralExists =
-        integral (μ.restrict s) F₁ hF₁.restrict.bochnerIntegralExists := by
-  refine ⟨fun h₂ s hs ↦ ?_, fun h_eq ↦ ⟨h.aestronglyMeasurable,
-    fun _ _ _ ↦ (h.integrable hF₁).integrableOn, fun s hs _ ↦ ?_⟩⟩
-  · rw [← h₂.setIntegral_eq s hs hF₂.integrableOn, h.setIntegral_eq s hs hF₁.integrableOn]
-  · apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
-    rw [h.setIntegral_eq s hs hF₁.integrableOn, h_eq s hs]
-
 end Helpers
 
 /-! ### Independence with respect to a conditional expectation kernel
@@ -495,7 +481,7 @@ theorem condIndepFun_iff_prodMkRight_mem_condDistrib
         Measure.restrict_restrict' (hk hs), Set.inter_comm (g ⁻¹' u) (k ⁻¹' s)]
       exact (integral_eq_iff_hasBochnerIntegral _).mp
         (integral_toReal ((η.measurable_coe ht).comp hk).aemeasurable (h_fin (s := s)))
-    rw [isCondExp_iff_setIntegral_eq_of_isCondExp hBH hHB_int hA_int]
+    rw [hBH.iff_setIntegral_eq hHB_int hA_int]
     refine ⟨fun h s hs ↦ ?_, fun h ↦ ?_⟩
     · have h₁ := h _ ⟨s, hs, rfl⟩
       rw [h_int_A hs, h_int_H hs, measureReal_def] at h₁

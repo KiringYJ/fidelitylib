@@ -3,7 +3,8 @@ Copyright (c) 2026 Yi-Jing Tseng. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Yi-Jing Tseng
 -/
-import Mathlib.Probability.Martingale.Basic
+import Mathlib.Probability.Martingale.Centering
+import Mathlib.Probability.Martingale.OptionalSampling
 import Mathlib.MeasureTheory.Measure.Count
 import Mathlib.MeasureTheory.Integral.Bochner.FiniteEvent
 
@@ -18,10 +19,23 @@ part does not. Delaying a positive increment separates consecutive from arbitrar
 open MeasureTheory Filter Set
 open scoped MeasureTheory ENNReal
 
+-- No ambient measure, bound on the stopping time, or vector space structure is needed.
+example {Ω ι β : Type*} {m : SigmaAlgebra Ω} [PartialOrder ι] [Nonempty ι]
+    [TopologicalSpace β] [TopologicalSpace.PseudoMetrizableSpace β]
+    {ℱ : Filtration ι m} {f : ι → Ω → β} {τ : Ω → WithTop ι}
+    (hf : StronglyAdapted ℱ f) (hτ : IsStoppingTime ℱ τ)
+    (hfin : ∀ ω, τ ω ≠ ⊤) (hc : (range τ).Countable) :
+    StronglyMeasurable[hτ.sigmaAlgebra] (stoppedValue f τ) :=
+  hf.stronglyMeasurable_stoppedValue_of_countable_range hτ hfin hc
+
 section
 
 variable {Ω : Type*} {m : SigmaAlgebra Ω} {ν : Measure Ω} {ℱ : Filtration ℕ m}
   {f g : ℕ → Ω → ℝ}
+
+example (hf : StronglyAdapted ℱ f) (hi : ∀ i, Integrable (f i) ν) :
+    Martingale f ℱ ν ↔ ∀ i, IsCondExp (ℱ i) ν (f (i + 1) - f i) 0 :=
+  ⟨fun h ↦ h.isCondExp_increment, martingale_of_isCondExp_sub_eq_zero_nat hf hi⟩
 
 example (hf : Submartingale f ℱ ν) (hg : Submartingale g ℱ ν)
     (h : ∀ i j, i ≤ j → ∃ v, IsCondExp (ℱ i) ν ((f ⊔ g) j) v) :

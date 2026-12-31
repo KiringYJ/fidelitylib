@@ -374,6 +374,33 @@ theorem integrableOn_indicator_iff (hs : MeasurableSet s) :
     IntegrableOn (indicator s f) t μ ↔ IntegrableOn f (s ∩ t) μ := by
   simp_rw [IntegrableOn, integrable_indicator_iff hs, IntegrableOn, Measure.restrict_restrict hs]
 
+/-- `integrability` proves `Integrable f μ`: it tries a hypothesis, then `fun_prop`, whose side
+conditions of measurability it proves from hypotheses, then the integrability of the indicator of
+a set of finite measure, null-measurable by a hypothesis about it or about its complement. Later
+files extend it with `macro_rules`. -/
+syntax (name := integrability) "integrability" : tactic
+
+macro_rules
+  | `(tactic| integrability) => `(tactic| first
+    | done
+    | assumption
+    | fun_prop (disch := first
+        | assumption
+        | exact MeasurableSet.univ
+        | exact MeasurableSet.empty
+        | exact MeasureTheory.nullMeasurableSet_univ
+        | exact MeasureTheory.nullMeasurableSet_empty
+        | (apply MeasurableSet.nullMeasurableSet; assumption))
+    | (refine MeasureTheory.IntegrableOn.integrable_indicator₀
+          (MeasureTheory.integrableOn_const ?_) ?_
+       · finiteness
+       · first
+         | assumption
+         | (apply MeasurableSet.nullMeasurableSet; assumption)
+         | (apply MeasureTheory.NullMeasurableSet.compl; assumption)
+         | (apply MeasurableSet.nullMeasurableSet; apply MeasurableSet.compl; assumption))
+    | fail "this function needs a proof that it is integrable")
+
 end indicator
 
 /-- If a function is integrable on a set `s` and nonzero there, then the measurable hull of `s` is

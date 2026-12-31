@@ -50,6 +50,41 @@ open TopologicalSpace
 
 namespace MeasureTheory
 
+variable {Ω β ι : Type*} {m : SigmaAlgebra Ω} [Nonempty ι] {u : ι → Ω → β}
+  {τ : Ω → WithTop ι} in
+/-- A strongly adapted process evaluated at a finite stopping time with countable range is
+strongly measurable for the stopping-time σ-algebra. The time need not be bounded, and the
+process need not be a martingale. -/
+theorem StronglyAdapted.stronglyMeasurable_stoppedValue_of_countable_range [PartialOrder ι]
+    [TopologicalSpace β] [PseudoMetrizableSpace β] {ℱ : Filtration ι m}
+    (hu : StronglyAdapted ℱ u) (hτ : IsStoppingTime ℱ τ) (hfin : ∀ ω, τ ω ≠ ⊤)
+    (hc : (Set.range τ).Countable) : StronglyMeasurable[hτ.sigmaAlgebra] (stoppedValue u τ) := by
+  let S := ((↑) : ι → WithTop ι) ⁻¹' Set.range τ
+  have : Countable S := (hc.preimage WithTop.coe_injective).to_subtype
+  have htime (ω : Ω) : ∃ i : S, τ ω = (i : ι) := by
+    obtain ⟨i, hi⟩ := WithTop.ne_top_iff_exists.1 (hfin ω)
+    exact ⟨⟨i, ω, hi.symm⟩, hi.symm⟩
+  borelize β
+  refine stronglyMeasurable_iff_measurable_separable.2 ⟨?_, ?_⟩
+  · intro s hs
+    have heq : stoppedValue u τ ⁻¹' s = ⋃ i : S, u i ⁻¹' s ∩ {ω | τ ω = (i : ι)} := by
+      ext ω
+      rw [Set.mem_iUnion]
+      constructor
+      · obtain ⟨i, hi⟩ := htime ω
+        intro h
+        exact ⟨i, by simpa [stoppedValue, hi] using h, hi⟩
+      · rintro ⟨i, hi, hω⟩
+        rw [Set.mem_ofPred_eq] at hω
+        simpa [stoppedValue, hω] using hi
+    rw [heq]
+    exact hτ.sigmaAlgebra.iUnion_mem fun i ↦ (hτ.measurableSet_inter_eq_iff _ i).2
+      ((ℱ i).inter_mem ((hu i).measurable hs) (hτ.measurableSet_eq_of_countable_range hc i))
+  · refine (IsSeparable.iUnion fun i : S ↦ (hu i).isSeparable_range).mono ?_
+    rintro _ ⟨ω, rfl⟩
+    obtain ⟨i, hi⟩ := htime ω
+    exact Set.mem_iUnion.2 ⟨i, ω, by simp [stoppedValue, hi]⟩
+
 namespace Martingale
 
 variable {Ω E : Type*} {m : SigmaAlgebra Ω} {μ : Measure Ω} [NormedAddCommGroup E]
@@ -145,27 +180,8 @@ theorem isCondExp_stoppedValue_of_le_const_of_countable_range (h : Martingale f 
       s ∩ {x | τ x = (i : ι)} ∈ ℱ i :=
     (hτ.measurableSet_inter_eq_iff s i).1
       (hτ.sigmaAlgebra.inter_mem hs (hτ.measurableSet_eq_of_countable_range' h_countable i))
-  have h_meas : StronglyMeasurable[hτ.sigmaAlgebra] (stoppedValue f τ) := by
-    have h_piece (i : S) :
-        StronglyMeasurable[hτ.sigmaAlgebra] ({x | τ x = (i : ι)}.indicator (f i)) := by
-      refine StronglyMeasurable.stronglyMeasurable_of_sigmaAlgebra_le_on (h_mem i)
-        (fun t ht ↦ ?_) ((h.stronglyMeasurable i).indicator (h_mem i))
-        fun x hx ↦ Set.indicator_of_notMem hx _
-      rw [Set.inter_comm] at ht ⊢
-      exact (hτ.measurableSet_inter_eq_iff t i).2 ht
-    -- `stoppedValue f τ` is the limit of the finite partial sums of these pieces
-    refine stronglyMeasurable_of_tendsto (m := hτ.sigmaAlgebra) (Filter.atTop : Filter (Finset S))
-      (fun s ↦ s.stronglyMeasurable_sum fun i _ ↦ h_piece i) (tendsto_pi_nhds.2 fun x ↦ ?_)
-    obtain ⟨i, hi⟩ := h_exists x
-    refine tendsto_const_nhds.congr' (Filter.eventually_atTop.2 ⟨{i}, fun s hs ↦ ?_⟩)
-    have h_single : ∀ j ∈ s, j ≠ i → {y | τ y = (j : ι)}.indicator (f j) x = 0 := by
-      refine fun j _ hji ↦ Set.indicator_of_notMem (fun hj ↦ hji (Subtype.ext ?_)) _
-      rw [Set.mem_ofPred_eq] at hi hj
-      exact WithTop.coe_injective (hj.symm.trans hi)
-    dsimp only
-    rw [Finset.sum_apply, Finset.sum_eq_single_of_mem i (Finset.singleton_subset_iff.1 hs)
-      h_single, Set.indicator_of_mem hi]
-    exact h_eq i hi
+  have h_meas := h.stronglyAdapted.stronglyMeasurable_stoppedValue_of_countable_range hτ
+    (fun x ↦ ne_top_of_le_ne_top WithTop.coe_ne_top (hτ_le x)) h_countable
   -- `‖f i‖` has at most the integral of `‖f n‖` on `{τ = i}`
   have h_int : Integrable (stoppedValue f τ) μ := by
     refine ⟨(h_meas.mono hτ.sigmaAlgebra_le).aestronglyMeasurable,

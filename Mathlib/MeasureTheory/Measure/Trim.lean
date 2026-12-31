@@ -141,6 +141,16 @@ theorem measure_spanningSets_trim_lt_top (hm : m ≤ m0) (μ : Measure α) [Sigm
     μ (spanningSets (μ.trim hm) n) < ⊤ :=
   (le_trim hm).trans_lt (measure_spanningSets_lt_top (μ.trim hm) n)
 
+/-- If the trim to `m` is σ-finite, an almost everywhere property can be checked on the
+sets of `m` of finite measure. The property itself need not be measurable. -/
+theorem ae_of_forall_mem_measure_lt_top_ae_restrict (hm : m ≤ m0) [SigmaFinite (μ.trim hm)]
+    {p : α → Prop} (h : ∀ A ∈ m, μ A < ∞ → ∀ᵐ a ∂μ.restrict A, p a) : ∀ᵐ a ∂μ, p a := by
+  apply (isCountablySpanning_spanningSets (μ.trim hm)).null_of_forall_restrict_null <;>
+    rintro - ⟨n, rfl⟩
+  · exact hm (measurableSet_spanningSets (μ.trim hm) n)
+  exact h _ (measurableSet_iff_mem.mp (measurableSet_spanningSets (μ.trim hm) n))
+    (measure_spanningSets_trim_lt_top hm μ n)
+
 instance (hm : m ≤ m0) (μ : Measure α) [SigmaFinite (μ.trim hm)] (n : ℕ) :
     IsFiniteMeasure (μ.restrict (spanningSets (μ.trim hm) n)) :=
   isFiniteMeasure_restrict.2 (measure_spanningSets_trim_lt_top hm μ n).ne

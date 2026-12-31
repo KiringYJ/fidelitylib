@@ -117,33 +117,6 @@ open scoped ENNReal Topology MeasureTheory
 
 namespace MeasureTheory
 
-/-- `integrability` proves `Integrable f μ`: it tries a hypothesis, then `fun_prop`, whose side
-conditions of measurability it proves from hypotheses, then the integrability of the indicator of
-a set of finite measure, null-measurable by a hypothesis about it or about its complement. Later
-files extend it with `macro_rules`. -/
-syntax (name := integrability) "integrability" : tactic
-
-macro_rules
-  | `(tactic| integrability) => `(tactic| first
-    | done
-    | assumption
-    | fun_prop (disch := first
-        | assumption
-        | exact MeasurableSet.univ
-        | exact MeasurableSet.empty
-        | exact MeasureTheory.nullMeasurableSet_univ
-        | exact MeasureTheory.nullMeasurableSet_empty
-        | (apply MeasurableSet.nullMeasurableSet; assumption))
-    | (refine MeasureTheory.IntegrableOn.integrable_indicator₀
-          (MeasureTheory.integrableOn_const ?_) ?_
-       · finiteness
-       · first
-         | assumption
-         | (apply MeasurableSet.nullMeasurableSet; assumption)
-         | (apply MeasureTheory.NullMeasurableSet.compl; assumption)
-         | (apply MeasurableSet.nullMeasurableSet; apply MeasurableSet.compl; assumption))
-    | fail "this function needs a proof that it is integrable")
-
 variable {α β E F 𝕜 : Type*} [RCLike 𝕜] [NormedAddCommGroup E] [NormedSpace ℝ E]
   [NormedAddCommGroup F] [NormedSpace ℝ F]
 
@@ -244,6 +217,20 @@ theorem congr (h : IsCondExp m μ f g) (hf : f =ᵐ[μ] f') (hg : g =ᵐ[μ] g')
 
 theorem integrable (h : IsCondExp m μ f g) (hf : Integrable f μ) : Integrable g μ := by
   simpa only [integrableOn_univ] using h.integrableOn _ m.univ_mem hf.integrableOn
+
+/-- A version `V` of the conditional expectation of an integrable function `F₁` given `m` is one of
+an integrable function `F₂` exactly when `F₁` and `F₂` have the same integral over each set of
+`m`. -/
+theorem iff_setIntegral_eq [CompleteSpace E] {F₁ F₂ V : α → E}
+    (h : IsCondExp m μ F₁ V) (hF₁ : Integrable F₁ μ) (hF₂ : Integrable F₂ μ) :
+    IsCondExp m μ F₂ V ↔ ∀ s ∈ m,
+      integral (μ.restrict s) F₂ hF₂.restrict.bochnerIntegralExists =
+        integral (μ.restrict s) F₁ hF₁.restrict.bochnerIntegralExists := by
+  refine ⟨fun h₂ s hs ↦ ?_, fun h_eq ↦ ⟨h.aestronglyMeasurable,
+    fun _ _ _ ↦ (h.integrable hF₁).integrableOn, fun s hs _ ↦ ?_⟩⟩
+  · rw [← h₂.setIntegral_eq s hs hF₂.integrableOn, h.setIntegral_eq s hs hF₁.integrableOn]
+  · apply (L1.completedIntegral_eq_iff_integral_eq _ _).mpr
+    rw [h.setIntegral_eq s hs hF₁.integrableOn, h_eq s hs]
 
 theorem integral_eq [CompleteSpace E] (h : IsCondExp m μ f g) (hf : Integrable f μ) :
     integral μ g (h.integrable hf).bochnerIntegralExists =
@@ -499,21 +486,6 @@ theorem isCondExp_bot (hf : AverageExists f μ) :
 section Complete
 
 variable [CompleteSpace E]
-
-omit [NormedSpace ℝ E] [CompleteSpace E] in
-/-- An integrable, almost everywhere `m`-strongly measurable function vanishes almost everywhere
-outside a set of `m` on which the restriction of `μ` to `m` is σ-finite. This reduces statements
-about conditional expectations of integrable functions to σ-finite sub-σ-algebras. -/
-theorem exists_mem_sigmaFinite_trim_restrict (hm : m ≤ m₀) {g : α → E} (hg : Integrable g μ)
-    (hgm : AEStronglyMeasurable[m] g μ) :
-    ∃ t ∈ m, SigmaFinite ((μ.restrict t).trim hm) ∧ g =ᵐ[μ.restrict tᶜ] 0 := by
-  obtain ⟨u, hu, hgu⟩ := hgm
-  have hu_int : Integrable u (μ.trim hm) := (hg.congr hgu).trim hm hu
-  obtain ⟨t, ht, hut, hσ⟩ := hu_int.aefinStronglyMeasurable.exists_set_sigmaFinite
-  have ht' : t ∈ m := measurableSet_iff_mem.mp ht
-  refine ⟨t, ht', by rwa [← restrict_trim hm μ ht'], ?_⟩
-  rw [restrict_trim hm μ (m.compl_mem ht')] at hut
-  exact EventuallyEq.trans (ae_restrict_of_ae hgu) (ae_eq_of_ae_eq_trim hut)
 
 /-- The representatives of `condExpL1CLM` applied to the class of an integrable function in `L¹`
 are conditional expectations of the function. -/
@@ -1056,11 +1028,23 @@ theorem finsetSum {ι : Type*} {t : Finset ι} {f : ι → α → E} (hm : m ≤
     refine or_iff_not_imp_left.mpr fun hfi ↦ integrable_finsetSum' _ fun j hj ↦ ?_
     exact by_contra fun hfj ↦ hit ((hf ⟨Finset.mem_insert_of_mem hj, hfj⟩ ⟨hi, hfi⟩) ▸ hj)
 
-theorem smul [NormedSpace 𝕜 E] [SMulCommClass ℝ 𝕜 E] (h : HasUniqueCondExp m μ f) {c : 𝕜}
-    (hc : c ≠ 0) : HasUniqueCondExp m μ (c • f) where
+/-- Scaling preserves unique existence, including at zero. Versions of zero act by addition
+on the versions of `f`, so uniqueness for `f` forces uniqueness for zero. -/
+theorem smul [NormedSpace 𝕜 E] [SMulCommClass ℝ 𝕜 E] (h : HasUniqueCondExp m μ f) (c : 𝕜) :
+    HasUniqueCondExp m μ (c • f) where
   le_eventuallySigmaAlgebra := h.le_eventuallySigmaAlgebra
   exists_isCondExp := let ⟨g, hg⟩ := h.exists_isCondExp; ⟨c • g, hg.smul c⟩
   ae_eq_of_isCondExp g₁ g₂ h₁ h₂ := by
+    by_cases hc : c = 0
+    · subst c
+      rw [zero_smul] at h₁ h₂
+      -- Adding a version of zero to a version of f preserves the latter relation.
+      obtain ⟨g, hg⟩ := h.exists_isCondExp
+      have aux {u : α → E} (hu : IsCondExp m μ 0 u) : IsCondExp m μ f (g + u) := by
+        simpa only [add_zero] using hg.add hu (.inr (integrable_zero α E μ))
+      filter_upwards [h.ae_eq_of_isCondExp (aux h₁) (aux h₂)] with x hx
+      exact add_left_cancel (show g x + g₁ x = g x + g₂ x from hx)
+    have hc : c ≠ 0 := hc
     have h_inv {g : α → E} (hg : IsCondExp m μ (c • f) g) : IsCondExp m μ f (c⁻¹ • g) := by
       simpa only [smul_smul, inv_mul_cancel₀ (ha := hc.isUnit), one_smul] using hg.smul c⁻¹
     filter_upwards [h.ae_eq_of_isCondExp (h_inv h₁) (h_inv h₂)] with x hx
@@ -1187,15 +1171,15 @@ theorem condExp_add (hf : Integrable f μ ∨ Integrable f' μ) (h : HasUniqueCo
   obtain ⟨g', hg'⟩ := h'.exists_isCondExp
   rw [hg.condExp_eq h, hg'.condExp_eq h', ← Germ.coe_add, (hg.add hg' hf).condExp_eq h'']
 
-theorem condExp_smul [NormedSpace 𝕜 E] [SMulCommClass ℝ 𝕜 E] (c : 𝕜) (h : HasUniqueCondExp m μ f)
-    (h' : HasUniqueCondExp m μ (c • f)) : condExp m μ (c • f) h' = c • condExp m μ f h := by
+theorem condExp_smul [NormedSpace 𝕜 E] [SMulCommClass ℝ 𝕜 E] (c : 𝕜) (h : HasUniqueCondExp m μ f) :
+    condExp m μ (c • f) (h.smul c) = c • condExp m μ f h := by
   obtain ⟨g, hg⟩ := h.exists_isCondExp
-  rw [hg.condExp_eq h, ← Germ.coe_smul, (hg.smul c).condExp_eq h']
+  rw [hg.condExp_eq h, ← Germ.coe_smul, (hg.smul c).condExp_eq (h.smul c)]
 
-theorem condExp_neg (h : HasUniqueCondExp m μ f) (h' : HasUniqueCondExp m μ (-f)) :
-    condExp m μ (-f) h' = -condExp m μ f h := by
+theorem condExp_neg (h : HasUniqueCondExp m μ f) :
+    condExp m μ (-f) h.neg = -condExp m μ f h := by
   obtain ⟨g, hg⟩ := h.exists_isCondExp
-  rw [hg.condExp_eq h, ← Germ.coe_neg, hg.neg.condExp_eq h']
+  rw [hg.condExp_eq h, ← Germ.coe_neg, hg.neg.condExp_eq h.neg]
 
 theorem condExp_sub (hf : Integrable f μ ∨ Integrable f' μ) (h : HasUniqueCondExp m μ f)
     (h' : HasUniqueCondExp m μ f') (h'' : HasUniqueCondExp m μ (f - f')) :

@@ -77,6 +77,21 @@ example [CompleteSpace E] {F G : ℕ → α → E} {f g : α → E} (hm : m ≤ 
     IsCondExp m μ f g :=
   IsCondExp.of_tendsto hm h hF b hb hbound hf hg
 
+example {f : α → E} (h : HasUniqueCondExp m μ f) :
+    condExp m μ ((0 : ℝ) • f) (h.smul 0) = 0 := by
+  rw [condExp_smul (0 : ℝ) h, zero_smul]
+
+example {f : α → E} (h : HasUniqueCondExp m μ f) :
+    condExp m μ (-f) h.neg = -condExp m μ f h :=
+  condExp_neg h
+
+example [CompleteSpace E] {f f' g : α → E} (h : IsCondExp m μ f g)
+    (hf : Integrable f μ) (hf' : Integrable f' μ) :
+    IsCondExp m μ f' g ↔ ∀ s ∈ m,
+      integral (μ.restrict s) f' hf'.restrict.bochnerIntegralExists =
+        integral (μ.restrict s) f hf.restrict.bochnerIntegralExists :=
+  h.iff_setIntegral_eq hf hf'
+
 end ArithmeticTests
 
 namespace CondExpArithmeticBoundary

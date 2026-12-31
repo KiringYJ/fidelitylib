@@ -37,6 +37,8 @@ from the sufficient condition `HasCondVar.of_memLp`: an integrable, square-integ
 sub-σ-algebra `m` on which `μ` is σ-finite, which instance search finds, for example from a finite
 measure. A known conditional variance of such an `X` also supplies the domain, without
 σ-finiteness (`HasCondVar.of_isCondVar`).
+The domain is closed under scalar multiplication, including by zero (`HasCondVar.smul`).
+Thus `condVar_smul` and `condVar_neg` need only the domain proof for the original variable.
 
 ## Main definitions
 
@@ -324,6 +326,21 @@ theorem congr (h : HasCondVar m μ X) (hXY : X =ᵐ[μ] Y) : HasCondVar m μ Y w
     filter_upwards [hXY] with ω hω
     rw [hω]
 
+/-- Scaling preserves the domain of conditional variance, including at scalar zero.
+Any center of the scaled variable agrees almost everywhere with the scaled original center. -/
+theorem smul (h : HasCondVar m μ X) (c : ℝ) : HasCondVar m μ (c • X) where
+  hasUniqueCondExp := h.hasUniqueCondExp.smul c
+  hasUniqueCondExp_sub_sq g' hg' := by
+    obtain ⟨g, hg⟩ := h.hasUniqueCondExp.exists_isCondExp
+    refine ((h.hasUniqueCondExp_sub_sq hg).smul (c ^ 2)).congr ?_
+    filter_upwards [(h.hasUniqueCondExp.smul c).ae_eq_of_isCondExp hg' (hg.smul c)] with ω hω
+    rw [hω]
+    simp only [Pi.smul_apply, smul_eq_mul, ← mul_sub, mul_pow]
+
+/-- Negation preserves the domain of conditional variance. -/
+theorem neg (h : HasCondVar m μ X) : HasCondVar m μ (-X) := by
+  simpa only [neg_one_smul] using h.smul (-1)
+
 /-- A conditional variance of an integrable, square-integrable random variable given a
 sub-σ-algebra makes it unique. No σ-finiteness is needed. -/
 theorem of_isCondVar (hm : m ≤ m₀) (hX : Integrable X μ) (hX₂ : MemLp X 2 μ)
@@ -475,14 +492,14 @@ theorem condVar_bot [IsProbabilityMeasure μ] (hX : MemLp X 2 μ) (h : HasCondVa
     condVar ⊥ μ X h = (Var[X; μ] : (ae μ).Germ ℝ) := by
   exact (isCondVar_bot_of_isProbabilityMeasure hX).condVar_eq h
 
-theorem condVar_smul (c : ℝ) (h : HasCondVar m μ X) (h' : HasCondVar m μ (c • X)) :
-    condVar m μ (c • X) h' = c ^ 2 • condVar m μ X h := by
+theorem condVar_smul (c : ℝ) (h : HasCondVar m μ X) :
+    condVar m μ (c • X) (h.smul c) = c ^ 2 • condVar m μ X h := by
   obtain ⟨v, hv⟩ := h.exists_isCondVar
-  rw [hv.condVar_eq h, ← Germ.coe_smul, (hv.smul c).condVar_eq h']
+  rw [hv.condVar_eq h, ← Germ.coe_smul, (hv.smul c).condVar_eq (h.smul c)]
 
-theorem condVar_neg (h : HasCondVar m μ X) (h' : HasCondVar m μ (-X)) :
-    condVar m μ (-X) h' = condVar m μ X h := by
+theorem condVar_neg (h : HasCondVar m μ X) :
+    condVar m μ (-X) h.neg = condVar m μ X h := by
   obtain ⟨v, hv⟩ := h.exists_isCondVar
-  rw [hv.condVar_eq h, hv.neg.condVar_eq h']
+  rw [hv.condVar_eq h, hv.neg.condVar_eq h.neg]
 
 end ProbabilityTheory

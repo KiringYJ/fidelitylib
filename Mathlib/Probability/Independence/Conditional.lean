@@ -130,20 +130,14 @@ private lemma integrable_indicator_one {t : Set Ω} (ht : NullMeasurableSet t μ
   (integrable_const 1).indicator₀ ht
 
 /-- A null-measurable set has a version of its conditional probability given a sub-σ-algebra. -/
-private lemma exists_isCondExp_indicator (hm' : m' ≤ mΩ) {t : Set Ω}
+lemma exists_isCondExp_indicator (hm' : m' ≤ mΩ) {t : Set Ω}
     (ht : NullMeasurableSet t μ) : ∃ g : Ω → ℝ, IsCondExp m' μ (t.indicator fun _ ↦ (1 : ℝ)) g :=
   (HasUniqueCondExp.of_integrable hm' (integrable_indicator_one ht)).exists_isCondExp
-
-omit [IsFiniteMeasure μ] in
-/-- A function whose class is the conditional expectation of `f` is a version of it. -/
-private lemma isCondExp_of_condExp_eq {f g : Ω → ℝ} {h : HasUniqueCondExp m' μ f}
-    (hg : condExp m' μ f h = g) : IsCondExp m' μ f g :=
-  isCondExp_of_mem_condExp h (hg ▸ Germ.coe_mem g)
 
 /-- For null-measurable sets `t`, `t₁` and `t₂`, the product of any versions of the conditional
 probabilities of `t₁` and `t₂` is a version of that of `t` if and only if
 `μ⟦t | m'⟧ = μ⟦t₁ | m'⟧ * μ⟦t₂ | m'⟧`. -/
-private lemma forall_isCondExp_mul_iff (hm' : m' ≤ mΩ) {t t₁ t₂ : Set Ω}
+lemma forall_isCondExp_mul_iff (hm' : m' ≤ mΩ) {t t₁ t₂ : Set Ω}
     (ht : NullMeasurableSet t μ) (ht₁ : NullMeasurableSet t₁ μ) (ht₂ : NullMeasurableSet t₂ μ) :
     (∀ ⦃g₁ g₂ : Ω → ℝ⦄, IsCondExp m' μ (t₁.indicator fun _ ↦ (1 : ℝ)) g₁ →
       IsCondExp m' μ (t₂.indicator fun _ ↦ (1 : ℝ)) g₂ →
@@ -153,14 +147,14 @@ private lemma forall_isCondExp_mul_iff (hm' : m' ≤ mΩ) {t t₁ t₂ : Set Ω}
   obtain ⟨g₂, hg₂⟩ := exists_isCondExp_indicator hm' ht₂
   rw [hg₁.condExp_eq _, hg₂.condExp_eq _, ← Germ.coe_mul]
   refine ⟨fun h ↦ (h hg₁ hg₂).condExp_eq _, fun h g₁' g₂' hg₁' hg₂' ↦ ?_⟩
-  exact (isCondExp_of_condExp_eq h).congr_right
+  exact ((condExp_eq_coe_iff _).mp h).congr_right
     ((hg₁.ae_eq hm' (integrable_indicator_one ht₁) hg₁').mul
       (hg₂.ae_eq hm' (integrable_indicator_one ht₂) hg₂'))
 
 /-- For a null-measurable set `t` and null-measurable sets `f i`, `i ∈ s`, the product of any
 versions of the conditional probabilities of the sets `f i` is a version of that of `t` if and only
 if `μ⟦t | m'⟧ = ∏ i : s, μ⟦f i | m'⟧`. -/
-private lemma forall_isCondExp_prod_iff (hm' : m' ≤ mΩ) {s : Finset ι} {f : ι → Set Ω}
+lemma forall_isCondExp_prod_iff (hm' : m' ≤ mΩ) {s : Finset ι} {f : ι → Set Ω}
     {t : Set Ω} (ht : NullMeasurableSet t μ) (hf : ∀ i ∈ s, NullMeasurableSet (f i) μ) :
     (∀ ⦃g : ι → Ω → ℝ⦄, (∀ i ∈ s, IsCondExp m' μ ((f i).indicator fun _ ↦ (1 : ℝ)) (g i)) →
       IsCondExp m' μ (t.indicator fun _ ↦ (1 : ℝ)) (∏ i ∈ s, g i)) ↔
@@ -176,7 +170,7 @@ private lemma forall_isCondExp_prod_iff (hm' : m' ≤ mΩ) {s : Finset ι} {f : 
         (map_prod (Germ.coeMulHom (ae μ)) (fun i : s ↦ g i) Finset.univ).symm
   rw [h_prod]
   refine ⟨fun h ↦ (h hg).condExp_eq _, fun h g' hg' ↦ ?_⟩
-  exact (isCondExp_of_condExp_eq h).congr_right (eventuallyEq_prod fun i hi ↦
+  exact ((condExp_eq_coe_iff _).mp h).congr_right (eventuallyEq_prod fun i hi ↦
     (hg i hi).ae_eq hm' (integrable_indicator_one (hf i hi)) (hg' i hi))
 
 /-- The variant of `forall_isCondExp_prod_iff` for a family of null-measurable sets. -/

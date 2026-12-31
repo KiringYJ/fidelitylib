@@ -217,8 +217,9 @@ theorem martingale_martingalePart
   rw [sub_self (g i)] at h'
   rwa [h]
 
-/-- The increments of a martingale have conditional expectation zero. -/
-private theorem Martingale.isCondExp_increment (hf : Martingale f ℱ μ) (i : ℕ) :
+/-- The one-step increments of a discrete-time martingale have conditional expectation zero.
+For the converse, see `martingale_of_isCondExp_sub_eq_zero_nat`. -/
+theorem Martingale.isCondExp_increment (hf : Martingale f ℱ μ) (i : ℕ) :
     IsCondExp (ℱ i) μ (f (i + 1) - f i) 0 := by
   have h := (hf.isCondExp i.le_succ).sub
     (isCondExp_self (hf.stronglyMeasurable i).aestronglyMeasurable) (.inl (hf.integrable _))

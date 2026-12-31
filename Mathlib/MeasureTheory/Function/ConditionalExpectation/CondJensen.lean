@@ -9,6 +9,7 @@ public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
 
 import Mathlib.Analysis.Convex.Approximation
 import Mathlib.Analysis.Convex.Continuous
+import Mathlib.Analysis.Convex.SpecificFunctions.Pow
 
 /-!
 # Conditional Jensen's Inequality
@@ -105,17 +106,6 @@ private lemma Convex.condExp_mem_of_isFiniteMeasure [IsFiniteMeasure μ] (hm : m
   filter_upwards [(hc.linear_preimage Y.subtype).condExp_mem_of_hereditarilyLindelofSpace
     hm hfY_int (hs.preimage Y.subtypeL.continuous) lem2 hgY, lem3] with a ha hb
   rwa [hb]
-
-/-- To prove that a property holds almost everywhere for a measure that is σ-finite on a
-sub-σ-algebra `m`, it suffices to prove it almost everywhere on each set of `m` of finite
-measure. -/
-private lemma ae_of_forall_mem_measure_lt_top_ae_restrict (hm : m ≤ mα) [SigmaFinite (μ.trim hm)]
-    {p : α → Prop} (h : ∀ A ∈ m, μ A < ∞ → ∀ᵐ a ∂μ.restrict A, p a) : ∀ᵐ a ∂μ, p a := by
-  apply (isCountablySpanning_spanningSets (μ.trim hm)).null_of_forall_restrict_null <;>
-    rintro - ⟨n, rfl⟩
-  · exact hm (measurableSet_spanningSets (μ.trim hm) n)
-  exact h _ (measurableSet_iff_mem.mp (measurableSet_spanningSets (μ.trim hm) n))
-    ((le_trim hm).trans_lt (measure_spanningSets_lt_top (μ.trim hm) n))
 
 /-- A conditional expectation of a function with values in a closed convex set `s` has values in `s`
 almost everywhere, for a measure that is σ-finite on the sub-σ-algebra `m`. -/
@@ -398,18 +388,9 @@ a sub-σ-algebra `m`, `1 ≤ p`, is at most any conditional expectation of the `
 norm of `f`, when it is integrable. -/
 theorem norm_rpow_le {p : ℝ} (hp : 1 ≤ p) (hm : m ≤ mα) (hg : IsCondExp m μ f g)
     (hk : IsCondExp m μ (‖f ·‖ ^ p) k) (hf : Integrable f μ) (hfp : Integrable (‖f ·‖ ^ p) μ) :
-    (‖g ·‖ ^ p) ≤ᵐ[μ] k := by
-  have hp' : 0 < p := by linarith
-  have hcvx : ConvexOn ℝ univ fun x : E ↦ ‖x‖ ^ p := by
-    refine convexOn_iff.2 ⟨convex_univ, fun x _ y _ a b ha hb hab ↦ ?_⟩
-    calc ‖a • x + b • y‖ ^ p
-        ≤ (a * ‖x‖ + b * ‖y‖) ^ p := by
-          refine Real.rpow_le_rpow (norm_nonneg _) ?_ hp'.le
-          simpa using convexOn_univ_norm.map_combo_le (mem_univ x) (mem_univ y) ha hb hab
-      _ ≤ a * ‖x‖ ^ p + b * ‖y‖ ^ p := by
-          simpa using (convexOn_rpow hp).map_combo_le (mem_Ici.2 (norm_nonneg x))
-            (mem_Ici.2 (norm_nonneg y)) ha hb hab
-  exact hcvx.map_condExp_le_univ hm
-    ((Real.continuous_rpow_const hp'.le).comp continuous_norm).lowerSemicontinuous hf hfp hg hk
+    (‖g ·‖ ^ p) ≤ᵐ[μ] k :=
+  (convexOn_univ_norm_rpow hp).map_condExp_le_univ hm
+    ((Real.continuous_rpow_const (zero_le_one.trans hp)).comp continuous_norm).lowerSemicontinuous
+    hf hfp hg hk
 
 end MeasureTheory.IsCondExp

@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 public import Mathlib.Analysis.SpecialFunctions.Pow.NNReal
+import Mathlib.Analysis.Normed.Module.Convex
 
 /-!
 # Convexity properties of `rpow`
@@ -19,6 +20,7 @@ require calculus, and as such this file has only moderate dependencies.
 * `NNReal.strictConcaveOn_rpow`, `Real.strictConcaveOn_rpow`: strict concavity of
   `fun x ↦ x ^ p` for p ∈ (0,1)
 * `NNReal.concaveOn_rpow`, `Real.concaveOn_rpow`: concavity of `fun x ↦ x ^ p` for p ∈ [0,1]
+* `convexOn_univ_norm_rpow`: convexity of `fun x ↦ ‖x‖ ^ p` for `1 ≤ p`
 
 Note that convexity for `p > 1` can be found in `Analysis.Convex.SpecificFunctions.Basic`, which
 requires slightly less imports.
@@ -31,6 +33,18 @@ requires slightly less imports.
 public section
 
 open Set
+
+/-- The `p`-th power of the norm on a real seminormed space is convex for `1 ≤ p`. -/
+theorem convexOn_univ_norm_rpow {E : Type*} [SeminormedAddCommGroup E] [NormedSpace ℝ E]
+    {p : ℝ} (hp : 1 ≤ p) : ConvexOn ℝ univ fun x : E ↦ ‖x‖ ^ p := by
+  refine convexOn_iff.2 ⟨convex_univ, fun x _ y _ a b ha hb hab ↦ ?_⟩
+  calc ‖a • x + b • y‖ ^ p
+      ≤ (a * ‖x‖ + b * ‖y‖) ^ p := by
+        refine Real.rpow_le_rpow (norm_nonneg _) ?_ (zero_le_one.trans hp)
+        simpa using convexOn_univ_norm.map_combo_le (mem_univ x) (mem_univ y) ha hb hab
+    _ ≤ a * ‖x‖ ^ p + b * ‖y‖ ^ p := by
+        simpa using (convexOn_rpow hp).map_combo_le (mem_Ici.2 (norm_nonneg x))
+          (mem_Ici.2 (norm_nonneg y)) ha hb hab
 
 namespace NNReal
 

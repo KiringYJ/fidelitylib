@@ -66,6 +66,21 @@ theorem MemLp.aefinStronglyMeasurable (hf : MemLp f p μ) (hp_ne_zero : p ≠ 0)
 theorem Integrable.aefinStronglyMeasurable (hf : Integrable f μ) : AEFinStronglyMeasurable f μ :=
   (memLp_one_iff_integrable.mpr hf).aefinStronglyMeasurable one_ne_zero ENNReal.coe_ne_top
 
+/-- An integrable, almost everywhere `m`-strongly measurable function vanishes almost everywhere
+outside a set of `m` on which the restriction of `μ` to `m` is σ-finite. This reduces statements
+about conditional expectations of integrable functions to σ-finite sub-σ-algebras. -/
+theorem exists_mem_sigmaFinite_trim_restrict {m : SigmaAlgebra α} (hm : m ≤ m0)
+    {g : α → G} (hg : Integrable g μ)
+    (hgm : AEStronglyMeasurable[m] g μ) :
+    ∃ t ∈ m, SigmaFinite ((μ.restrict t).trim hm) ∧ g =ᵐ[μ.restrict tᶜ] 0 := by
+  obtain ⟨u, hu, hgu⟩ := hgm
+  have hu_int : Integrable u (μ.trim hm) := (hg.congr hgu).trim hm hu
+  obtain ⟨t, ht, hut, hσ⟩ := hu_int.aefinStronglyMeasurable.exists_set_sigmaFinite
+  have ht' : t ∈ m := measurableSet_iff_mem.mp ht
+  refine ⟨t, ht', by rwa [← restrict_trim hm μ ht'], ?_⟩
+  rw [restrict_trim hm μ (m.compl_mem ht')] at hut
+  exact EventuallyEq.trans (ae_restrict_of_ae hgu) (ae_eq_of_ae_eq_trim hut)
+
 theorem Lp.finStronglyMeasurable (f : Lp G p μ) (hp_ne_zero : p ≠ 0) (hp_ne_top : p ≠ ∞) :
     FinStronglyMeasurable f μ :=
   (Lp.memLp f).finStronglyMeasurable_of_stronglyMeasurable (Lp.stronglyMeasurable f) hp_ne_zero
