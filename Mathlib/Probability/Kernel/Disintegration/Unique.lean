@@ -22,8 +22,10 @@ a unique conditional kernel when the space is a nonempty standard Borel space. E
 of a conditional kernel disintegrates the measure or kernel. A kernel represents
 `MeasureTheory.Measure.condKernel ρ` exactly when it disintegrates `ρ` and is a probability measure
 almost everywhere, which every disintegration of a measure with a σ-finite first marginal is, and
-the representatives of `ProbabilityTheory.Kernel.condKernel κ` are exactly the conditional kernels
-of `κ`. Within σ-finite measures, a σ-finite first marginal is also necessary for a Markov
+the representatives of `ProbabilityTheory.Kernel.condKernel κ` satisfy the corresponding condition
+in every fiber. A disintegration on an infinite strip need not have probability rows. See
+`Mathlib.Probability.Kernel.Disintegration.SFinite` for the exact Markov criterion.
+Within σ-finite measures, a σ-finite first marginal is also necessary for a Markov
 disintegration (`MeasureTheory.Measure.IsCondKernel.sigmaFinite_fst`).
 
 ## Main statements
@@ -40,7 +42,7 @@ disintegration (`MeasureTheory.Measure.IsCondKernel.sigmaFinite_fst`).
 * `MeasureTheory.Measure.mem_condKernel_iff`: for a measure whose first marginal is σ-finite, a
   kernel represents `ρ.condKernel` if and only if it disintegrates `ρ`.
 * `ProbabilityTheory.Kernel.mem_condKernel_iff`: a kernel represents `κ.condKernel` if and only if
-  it disintegrates `κ`.
+  it disintegrates `κ`, provided each first marginal is σ-finite.
 * `ProbabilityTheory.Kernel.sectR_mem_condKernel_of_mem`: the section over `a` of a representative
   of `κ.condKernel` represents the conditional kernel of the measure `κ a`.
 * `MeasureTheory.Measure.hasUniqueCondKernel_map_prodMk_comp`: the joint law of `X` and `f ∘ X`
@@ -498,7 +500,7 @@ lemma IsCondKernel.sectR_mem_condKernel {η : Kernel (α × β) Ω} [κ.IsCondKe
 
 /-! ### Representatives of the conditional kernel of a kernel -/
 
-variable [IsFiniteKernel κ] [StandardBorelSpace Ω] [Nonempty Ω] [CountableOrCountablyGenerated α β]
+variable [κ.HasUniqueCondKernel]
 
 /-- A representative of `condKernel κ` disintegrates `κ`: it agrees almost everywhere on every fiber
 with a Markov representative, so the composition-product with it exists and is the same. -/
@@ -509,32 +511,62 @@ theorem isCondKernel_of_mem_condKernel {η : Kernel (α × β) Ω} (hη : η ∈
   have : (fst κ).HasCompProd η := .congr h
   exact ⟨this, by rw [← compProd_congr h, κ.disintegrate η₀]⟩
 
-/-- Every conditional kernel of `κ` represents `condKernel κ`: on every fiber it is almost
-everywhere a probability measure (`ProbabilityTheory.Kernel.IsCondKernel.ae_isProbabilityMeasure`),
-so it agrees almost everywhere on every fiber with the Markov kernel equal to it where it is a
-probability measure and to a Markov representative elsewhere. -/
-theorem IsCondKernel.mem_condKernel {η : Kernel (α × β) Ω} [κ.IsCondKernel η] :
-    η ∈ condKernel κ := by
+/-- A representative is exactly a disintegrator whose rows are probability measures almost
+everywhere in each fiber. On infinite strips the probability condition is essential. -/
+theorem mem_condKernel_iff_isCondKernel_and_ae_isProbabilityMeasure {η : Kernel (α × β) Ω} :
+    η ∈ condKernel κ ↔ κ.IsCondKernel η ∧
+      ∀ a, ∀ᵐ b ∂κ.fst a, IsProbabilityMeasure (η (a, b)) := by
   obtain ⟨η₀, _, _, hη₀⟩ := exists_isMarkovKernel_mem_condKernel κ
+  constructor
+  · intro h
+    refine ⟨isCondKernel_of_mem_condKernel h, fun a ↦ ?_⟩
+    filter_upwards [eventuallyEq_fiberwiseAE_iff.1
+      (AEClass.eventuallyEq_of_mem h hη₀) a] with b hb
+    rw [hb]
+    infer_instance
+  rintro ⟨hη, hp⟩
   have := isMarkovKernel_patch η η₀
   have h_eq (a : α) : ∀ᵐ b ∂(fst κ a), η (a, b) = patch η η₀ (a, b) := by
-    filter_upwards [IsCondKernel.ae_isProbabilityMeasure κ η a] with b hb
+    filter_upwards [hp a] with b hb
     exact (patch_apply_of_isProbabilityMeasure hb).symm
+  have : κ.fst.HasCompProd (patch η η₀) := .congr h_eq
   have : κ.IsCondKernel (patch η η₀) :=
     ⟨inferInstance, by rw [← compProd_congr h_eq, κ.disintegrate η]⟩
   refine AEClass.mem_of_eventuallyEq hη₀ (eventuallyEq_fiberwiseAE_iff.2 fun a ↦ ?_)
-  filter_upwards [IsCondKernel.ae_eq η₀ (patch η η₀) a, h_eq a] with b h₁ h₂ using
+  filter_upwards [HasUniqueCondKernel.ae_eq_of_isCondKernel (κ := κ) η₀ (patch η η₀) a,
+    h_eq a] with b h₁ h₂ using
     h₁.trans h₂.symm
 
-/-- A kernel represents `condKernel κ` if and only if it disintegrates `κ`. -/
+/-- Markov kernels represent the conditional law precisely when they disintegrate the joint. -/
+theorem mem_condKernel_iff_of_isMarkovKernel {η : Kernel (α × β) Ω} [IsMarkovKernel η] :
+    η ∈ condKernel κ ↔ κ.IsCondKernel η :=
+  mem_condKernel_iff_isCondKernel_and_ae_isProbabilityMeasure.trans
+    (and_iff_left fun _ ↦ ae_of_all _ fun _ ↦ inferInstance)
+
+section SigmaFiniteFibers
+
+variable [∀ a, SigmaFinite (κ.fst a)]
+
+/-- Over σ-finite marginal fibers, every disintegration belongs to the conditional class. -/
+theorem IsCondKernel.mem_condKernel {η : Kernel (α × β) Ω} [κ.IsCondKernel η] :
+    η ∈ condKernel κ :=
+  mem_condKernel_iff_isCondKernel_and_ae_isProbabilityMeasure.2
+    ⟨inferInstance, fun a ↦ IsCondKernel.ae_isProbabilityMeasure κ η a⟩
+
+/-- For σ-finite marginal fibers, membership is equivalent to disintegration. -/
 theorem mem_condKernel_iff {η : Kernel (α × β) Ω} : η ∈ condKernel κ ↔ κ.IsCondKernel η :=
   ⟨isCondKernel_of_mem_condKernel, fun _ ↦ IsCondKernel.mem_condKernel⟩
 
+end SigmaFiniteFibers
+
 /-- The section over `a` of a representative of `condKernel κ` represents the conditional kernel of
 the measure `κ a`. -/
-lemma sectR_mem_condKernel_of_mem {η : Kernel (α × β) Ω} (hη : η ∈ condKernel κ) (a : α) :
-    sectR η a ∈ (κ a).condKernel :=
-  have := isCondKernel_of_mem_condKernel hη
-  IsCondKernel.sectR_mem_condKernel a
+lemma sectR_mem_condKernel_of_mem {η : Kernel (α × β) Ω} (hη : η ∈ condKernel κ) (a : α)
+    [(κ a).HasUniqueCondKernel] : sectR η a ∈ (κ a).condKernel := by
+  obtain ⟨h, hp⟩ := mem_condKernel_iff_isCondKernel_and_ae_isProbabilityMeasure.1 hη
+  refine Measure.mem_condKernel_iff_isCondKernel_and_ae_isProbabilityMeasure.2
+    ⟨IsCondKernel.isCondKernel_sectR κ η a, ?_⟩
+  rw [← fst_apply_eq_fst]
+  exact hp a
 
 end ProbabilityTheory.Kernel

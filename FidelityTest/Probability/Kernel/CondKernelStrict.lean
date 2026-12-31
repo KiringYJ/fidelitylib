@@ -1,4 +1,4 @@
-import Mathlib.Probability.Kernel.Disintegration.Unique
+import Mathlib.Probability.Kernel.Disintegration.SFinite
 
 /-!
 # Conditional kernels as almost-everywhere classes
@@ -12,8 +12,8 @@ represents the conditional kernel exactly when it disintegrates, and that a Mark
 exists; that every representative is determined at atoms, while two representatives may differ on a
 null set and the classes reject a kernel that is wrong on a set of positive measure; and that the
 conditional kernel of a measure requires a unique conditional kernel
-(`MeasureTheory.Measure.HasUniqueCondKernel`), which finite measures have, while the conditional
-kernel of a kernel requires a finite kernel.
+(`MeasureTheory.Measure.HasUniqueCondKernel`), and the kernel construction requires the analogous
+unique Markov class (`ProbabilityTheory.Kernel.HasUniqueCondKernel`).
 -/
 
 open MeasureTheory ProbabilityTheory SigmaAlgebra
@@ -224,6 +224,37 @@ example (κ : Kernel α (ℝ × Ω)) [IsFiniteKernel κ] : Kernel.AEClass (Kerne
 
 end General
 
+/-! ### Jointly s-finite kernels with arbitrary measurable parameters -/
+
+section SFinite
+
+variable {α β Ω : Type*} [SigmaAlgebra α] [SigmaAlgebra β] [SigmaAlgebra Ω]
+  [StandardBorelSpace β] [StandardBorelSpace Ω]
+  (κ : Kernel α (β × Ω)) [IsSFiniteKernel κ]
+
+example [Nonempty Ω] :
+    (∃ P : Kernel (α × β) Ω, IsMarkovKernel P ∧ κ.IsCondKernel P) ↔
+      κ.IsZeroOrTopOnInfiniteStrip :=
+  Kernel.exists_isMarkovKernel_isCondKernel_iff κ
+
+example [Nonempty Ω] [∀ a, SigmaFinite (κ.fst a)] : κ.HasUniqueCondKernel :=
+  inferInstance
+
+example (P : Kernel (α × β) Ω) [IsMarkovKernel P] [κ.IsCondKernel P] :
+    κ.HasUniqueCondKernel ↔ ∀ a, ∀ᵐ b ∂(κ a).fst.restrict (κ a).fst.sigmaFiniteSetᶜ,
+      ∃ y, P (a, b) = Measure.dirac y :=
+  Kernel.hasUniqueCondKernel_iff_ae_dirac κ P
+
+omit [StandardBorelSpace β] in
+example (P Q : Kernel (α × β) Ω) [IsMarkovKernel P] [IsMarkovKernel Q] :
+    κ.fst ⊗ₖ P = κ.fst ⊗ₖ Q ↔ ∀ a,
+      (∀ᵐ b ∂(κ a).fst.restrict (κ a).fst.sigmaFiniteSet, P (a, b) = Q (a, b)) ∧
+      ∀ᵐ b ∂(κ a).fst.restrict (κ a).fst.sigmaFiniteSetᶜ,
+        P (a, b) ≪ Q (a, b) ∧ Q (a, b) ≪ P (a, b) :=
+  Kernel.compProd_eq_iff_fiberwise κ P Q
+
+end SFinite
+
 /-! ### Determined at atoms, and only almost everywhere -/
 
 /-- The point mass at `(0, 1)`: its first marginal is `dirac 0`. -/
@@ -303,7 +334,7 @@ example : Kernel.AEClass (ae (Measure.count : Measure (ℝ × ℝ)).fst) ℝ :=
 
 /--
 error: failed to synthesize instance of type class
-  IsFiniteKernel (Kernel.const Unit Measure.count)
+  (Kernel.const Unit Measure.count).HasUniqueCondKernel
 
 Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
 -/

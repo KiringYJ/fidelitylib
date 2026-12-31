@@ -5,7 +5,9 @@ Authors: Rémy Degenne
 -/
 module
 
+public import Mathlib.Probability.CDF
 public import Mathlib.Probability.Kernel.AEClass
+public import Mathlib.Probability.Kernel.CompProdEqIff
 public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 public import Mathlib.Probability.Kernel.FiberwiseAE
 public import Mathlib.Probability.Kernel.Disintegration.Basic
@@ -19,11 +21,12 @@ import Mathlib.Probability.Kernel.Composition.WithDensity
 /-!
 # Existence of disintegration of measures and kernels for standard Borel spaces
 
-Let `κ : Kernel α (β × Ω)` be a finite kernel, where `Ω` is a nonempty standard Borel space. Then
-if `α` is countable or `β` has a countably generated σ-algebra (for example if it is standard
-Borel), then there exists a Markov kernel `η : Kernel (α × β) Ω` such that `κ = fst κ ⊗ₖ η`. The
-conditional kernel `condKernel κ` is the class of these kernels up to `fst κ a`-null sets for every
-`a`.
+For `κ : Kernel α (β × Ω)`, the conditional kernel `condKernel κ` is defined whenever the Markov
+kernels `η : Kernel (α × β) Ω` satisfying `κ = fst κ ⊗ₖ η` form a single nonempty class up to
+`fst κ a`-null sets for every `a` (`ProbabilityTheory.Kernel.HasUniqueCondKernel`). This holds
+for finite `κ` with `Ω` a nonempty standard Borel space when `α` is countable or `β` has a
+countably generated σ-algebra.
+
 We also define the conditional kernel of a measure `ρ : Measure (β × Ω)` with a unique conditional
 kernel (`MeasureTheory.Measure.HasUniqueCondKernel`): the `ρ.fst`-almost-everywhere class
 `ρ.condKernel` of the Markov kernels `η : Kernel β Ω` with `ρ = ρ.fst ⊗ₘ η`. A measure whose first
@@ -31,8 +34,7 @@ marginal is σ-finite, for a nonempty standard Borel space `Ω`, has a unique co
 the file `Unique.lean`): such a measure becomes finite when it is reweighted by a positive function
 of the first coordinate with a finite integral, and a disintegration of the reweighted measure
 disintegrates the measure.
-A conditional kernel is determined almost everywhere (see the file `Unique.lean`), and only almost
-everywhere: every kernel that agrees with a conditional kernel almost everywhere is one too
+Changing a disintegration on marginal-null sets preserves its reconstruction identity
 (`MeasureTheory.Measure.HasCompProd.congr` with `MeasureTheory.Measure.compProd_congr`, and
 `ProbabilityTheory.Kernel.HasCompProd.congr` with `ProbabilityTheory.Kernel.compProd_congr`). So
 `κ` and `ρ` determine these classes, but not the values of a conditional kernel on null sets.
@@ -45,7 +47,7 @@ complement of the range of the embedding. For the conditional kernels of the ima
 `β × ℝ` built below, this happens only on `fst κ a`-null sets, and the construction serves only to
 build the witnesses of the existence statements.
 
-For `κ : Kernel α (β × ℝ)`, the construction of a conditional kernel proceeds as follows:
+For a finite `κ : Kernel α (β × ℝ)`, the construction of a conditional kernel proceeds as follows:
 * Build a measurable function `f : (α × β) → ℚ → ℝ` such that for all measurable sets
   `s` and all `q : ℚ`, `∫ x in s, f (a, x) q ∂(Kernel.fst κ a) = (κ a).real (s ×ˢ Iic (q : ℝ))`.
   We restrict to `ℚ` here to be able to prove the measurability.
@@ -55,6 +57,12 @@ For `κ : Kernel α (β × ℝ)`, the construction of a conditional kernel proce
 * Finally obtain from the measurable Stieltjes function a measure on `ℝ` for each element of `α × β`
   in a measurable way: we have obtained a `Kernel (α × β) ℝ`.
   See the file `CDFToKernel.lean` for that step.
+
+For a general real-valued output, `IsMarkovCondKernelCDF` tests whether the measures
+associated to the proposed CDFs form a Markov kernel reconstructing the entire joint law.
+The integral requirements of `IsCondKernelCDF` force σ-finite marginal fibers, so they cannot
+cover every Markov disintegration. When the Markov class is unique, `Kernel.condKernelCDF`
+records its CDFs up to fiberwise almost-everywhere equality.
 
 The first step (building the measurable function on `ℚ`) is done differently depending on whether
 `α` is countable or not.
@@ -71,27 +79,29 @@ The first step (building the measurable function on `ℚ`) is done differently d
   countably generated σ-algebra (this is the case in particular for standard Borel spaces).
   See the file `Density.lean`.
 
-The conditional kernel is defined under the typeclass assumption
-`CountableOrCountablyGenerated α β`, which encodes the property
-`Countable α ∨ CountablyGenerated β`.
+The finite construction uses `CountableOrCountablyGenerated α β`, which encodes
+`Countable α ∨ CountablyGenerated β`. For the existence and uniqueness criteria for jointly
+s-finite kernels, see `Mathlib.Probability.Kernel.Disintegration.SFinite`.
 
 Properties of integrals against conditional kernels are collated in the file `Integral.lean`.
-Conditional kernels are unique almost everywhere, so that the representatives of `condKernel κ`
-are exactly the conditional kernels of `κ`, and those of `ρ.condKernel` are the conditional kernels
-of `ρ` that are probability measures almost everywhere, which all are when `ρ.fst` is σ-finite:
-this is proved in the file `Unique.lean`.
+On the domain of uniqueness, every representative disintegrates the given law. Over a σ-finite
+marginal, every disintegration is a probability measure almost everywhere and therefore
+represents the class. This last implication from disintegration to membership can fail on
+infinite atoms. See `Unique.lean` for the membership criteria.
 
 ## Main definitions
 
 * `ProbabilityTheory.Kernel.condKernel κ : Kernel.AEClass (fst κ).fiberwiseAE Ω`: the conditional
   kernel described above.
+* `ProbabilityTheory.IsMarkovCondKernelCDF f κ`: the CDFs `f` of a Markov disintegration of `κ`.
+* `ProbabilityTheory.Kernel.condKernelCDF κ`: the germ of these CDFs for a unique Markov class.
 * `MeasureTheory.Measure.condKernel ρ : Kernel.AEClass (ae ρ.fst) Ω`: the conditional kernel of a
   measure.
 
 ## Main statements
 
-* `ProbabilityTheory.Kernel.exists_isMarkovKernel_isCondKernel`: a Markov kernel `η` with
-  `fst κ ⊗ₖ η = κ` exists.
+* `ProbabilityTheory.Kernel.exists_isMarkovKernel_isCondKernel`: under the finite construction
+  hypotheses there is a Markov kernel `η` with `fst κ ⊗ₖ η = κ`.
 * `MeasureTheory.Measure.exists_isMarkovKernel_isCondKernel`: a Markov kernel `η` with
   `ρ.fst ⊗ₘ η = ρ` exists if `ρ.fst` is σ-finite.
 * `ProbabilityTheory.Kernel.exists_isMarkovKernel_mem_condKernel` and
@@ -156,61 +166,6 @@ lemma isRatCondKernelCDFAux_density_Iic (κ : Kernel α (γ × ℝ)) [IsFiniteKe
 lemma isRatCondKernelCDF_density_Iic (κ : Kernel α (γ × ℝ)) [IsFiniteKernel κ] :
     IsRatCondKernelCDF (fun (p : α × γ) q ↦ density κ (fst κ) p.1 p.2 (Iic q)) κ (fst κ) :=
   (isRatCondKernelCDFAux_density_Iic κ).isRatCondKernelCDF
-
-/-- Some germ along `(fst κ).fiberwiseAE` is represented by a conditional kernel CDF of `κ` with
-respect to `fst κ`. Since two conditional kernel CDFs agree `fst κ a`-almost everywhere for every
-`a` (`ProbabilityTheory.IsCondKernelCDF.ae_eq`), such a germ is unique, and every conditional
-kernel CDF represents it (`ProbabilityTheory.IsCondKernelCDF.mem_condKernelCDF`). -/
-lemma exists_germ_isCondKernelCDF (κ : Kernel α (γ × ℝ)) [IsFiniteKernel κ] :
-    ∃ φ : (fst κ).fiberwiseAE.Germ (StieltjesFunction ℝ), ∃ f,
-      IsCondKernelCDF f κ (fst κ) ∧ f ∈ φ :=
-  let ⟨f, hf, _⟩ := (isRatCondKernelCDF_density_Iic κ).exists_isCondKernelCDF
-  ⟨f, f, hf, Filter.Germ.coe_mem f⟩
-
-/-- The conditional kernel CDF of a finite kernel `κ : Kernel α (γ × ℝ)` with respect to `fst κ`,
-where `γ` is countably generated: the class of the conditional kernel CDFs of `κ` along
-`(fst κ).fiberwiseAE`, that is, up to `fst κ a`-null sets for every `a`.
-
-A family `f` represents it, written `f ∈ condKernelCDF κ`, when for every `a` it agrees
-`fst κ a`-almost everywhere with a conditional kernel CDF of `κ`. Every conditional kernel CDF
-represents it (`ProbabilityTheory.IsCondKernelCDF.mem_condKernelCDF`); one exists by
-`isRatCondKernelCDF_density_Iic`. The values of a conditional kernel CDF on `fst κ a`-null sets are
-not determined by `κ` (`ProbabilityTheory.IsCondKernelCDF.congr`). -/
-noncomputable
-def condKernelCDF (κ : Kernel α (γ × ℝ)) [IsFiniteKernel κ] :
-    (fst κ).fiberwiseAE.Germ (StieltjesFunction ℝ) :=
-  (exists_germ_isCondKernelCDF κ).choose
-
-/-- Every conditional kernel CDF of `κ` with respect to `fst κ` represents `condKernelCDF κ`. -/
-lemma _root_.ProbabilityTheory.IsCondKernelCDF.mem_condKernelCDF {κ : Kernel α (γ × ℝ)}
-    [IsFiniteKernel κ] {f : α × γ → StieltjesFunction ℝ} (hf : IsCondKernelCDF f κ (fst κ)) :
-    f ∈ condKernelCDF κ := by
-  obtain ⟨g, hg, hg_mem⟩ := (exists_germ_isCondKernelCDF κ).choose_spec
-  exact Filter.Germ.mem_of_eventuallyEq hg_mem (eventuallyEq_fiberwiseAE_iff.2 (hg.ae_eq hf))
-
-/-- `condKernelCDF κ` is represented by a conditional kernel CDF of `κ`. -/
-lemma exists_isCondKernelCDF_mem_condKernelCDF (κ : Kernel α (γ × ℝ)) [IsFiniteKernel κ] :
-    ∃ f, IsCondKernelCDF f κ (fst κ) ∧ f ∈ condKernelCDF κ :=
-  let ⟨f, hf, _⟩ := (isRatCondKernelCDF_density_Iic κ).exists_isCondKernelCDF
-  ⟨f, hf, hf.mem_condKernelCDF⟩
-
-/-- Given a conditional kernel CDF `f` of `κ`, the representatives of `condKernelCDF κ` are the
-families that agree with `f` `fst κ a`-almost everywhere for every `a`. -/
-lemma _root_.ProbabilityTheory.IsCondKernelCDF.mem_condKernelCDF_iff {κ : Kernel α (γ × ℝ)}
-    [IsFiniteKernel κ] {f g : α × γ → StieltjesFunction ℝ} (hf : IsCondKernelCDF f κ (fst κ)) :
-    g ∈ condKernelCDF κ ↔ ∀ a, ∀ᵐ b ∂(fst κ a), g (a, b) = f (a, b) :=
-  (Filter.Germ.mem_iff_eventuallyEq hf.mem_condKernelCDF).trans eventuallyEq_fiberwiseAE_iff
-
-/-- A representative of `condKernelCDF κ` that is measurable and consists of probability cdfs is a
-conditional kernel CDF of `κ`. -/
-lemma isCondKernelCDF_of_mem_condKernelCDF {κ : Kernel α (γ × ℝ)} [IsFiniteKernel κ]
-    {g : α × γ → StieltjesFunction ℝ} (hg : g ∈ condKernelCDF κ)
-    (hg_meas : ∀ x, Measurable fun p ↦ g p x) (hg_atBot : ∀ p, Tendsto (g p) atBot (𝓝 0))
-    (hg_atTop : ∀ p, Tendsto (g p) atTop (𝓝 1)) :
-    IsCondKernelCDF g κ (fst κ) := by
-  obtain ⟨f, hf, hf_mem⟩ := exists_isCondKernelCDF_mem_condKernelCDF κ
-  exact hf.congr hg_meas hg_atBot hg_atTop
-    (eventuallyEq_fiberwiseAE_iff.1 (Filter.Germ.eventuallyEq_of_mem hf_mem hg))
 
 /-- A conditional kernel for `κ : Kernel α (γ × ℝ)`, where `γ` is countably generated, built from a
 conditional kernel CDF. It serves only to build the witness of
@@ -516,24 +471,49 @@ theorem exists_isMarkovKernel_isCondKernel :
   · have := h.countableOrCountablyGenerated.resolve_left hα
     exact exists_isMarkovKernel_isCondKernel_of_countablyGenerated κ
 
-/-- Some class of kernels along `(fst κ).fiberwiseAE` contains a Markov kernel that disintegrates
-`κ`. Since two conditional kernels of `κ` agree `fst κ a`-almost everywhere for every `a`
-(`ProbabilityTheory.Kernel.IsCondKernel.ae_eq`), such a class is unique. -/
+end CountableOrCountablyGenerated
+
+/-- A jointly measurable Markov disintegration exists and is unique up to marginal-null sets
+on every fiber. This does not assert uniqueness among arbitrary disintegrators. -/
+class HasUniqueCondKernel (κ : Kernel α (β × Ω)) : Prop where
+  /-- A single Markov kernel disintegrates all fibers. -/
+  exists_isMarkovKernel_isCondKernel :
+    ∃ η : Kernel (α × β) Ω, IsMarkovKernel η ∧ κ.IsCondKernel η
+  /-- The exceptional set may depend on the parameter. -/
+  ae_eq_of_isCondKernel (η η' : Kernel (α × β) Ω) [IsMarkovKernel η] [IsMarkovKernel η']
+    [κ.IsCondKernel η] [κ.IsCondKernel η'] (a : α) :
+    ∀ᵐ b ∂κ.fst a, η (a, b) = η' (a, b)
+
+instance (priority := 100) hasUniqueCondKernel_of_isFiniteKernel (κ : Kernel α (β × Ω))
+    [CountableOrCountablyGenerated α β] [IsFiniteKernel κ] : κ.HasUniqueCondKernel where
+  exists_isMarkovKernel_isCondKernel := exists_isMarkovKernel_isCondKernel κ
+  ae_eq_of_isCondKernel η η' _ _ _ _ a := by
+    have h := IsCondKernel.isCondKernel_sectR κ η a
+    have h' := IsCondKernel.isCondKernel_sectR κ η' a
+    rw [fst_apply_eq_fst]
+    exact ae_eq_of_compProd_eq (κ := sectR η a) (η := sectR η' a)
+      (h.disintegrate.trans h'.disintegrate.symm)
+
+end ProbabilityTheory.Kernel
+
+namespace ProbabilityTheory.Kernel
+
+section ConditionalClass
+
+variable {α β Ω : Type*} [SigmaAlgebra α] [SigmaAlgebra β] [SigmaAlgebra Ω]
+  (κ : Kernel α (β × Ω)) [κ.HasUniqueCondKernel]
+
+/-- The Markov disintegrations form one class for fiberwise almost-everywhere equality. -/
 lemma exists_aeClass_isCondKernel :
     ∃ c : AEClass (fst κ).fiberwiseAE Ω, ∃ η : Kernel (α × β) Ω,
       IsMarkovKernel η ∧ κ.IsCondKernel η ∧ η ∈ c :=
-  let ⟨η, h₁, h₂⟩ := exists_isMarkovKernel_isCondKernel κ
+  let ⟨η, h₁, h₂⟩ := HasUniqueCondKernel.exists_isMarkovKernel_isCondKernel (κ := κ)
   ⟨AEClass.mk _ η, η, h₁, h₂, AEClass.mem_mk _ η⟩
 
-/-- The conditional kernel of a finite kernel `κ : Kernel α (β × Ω)`, where `Ω` is a nonempty
-standard Borel space and either `α` is countable or `β` is countably generated: the class along
-`(fst κ).fiberwiseAE` of the Markov kernels `η` with `fst κ ⊗ₖ η = κ`, that is, of these kernels up
-to `fst κ a`-null sets for every `a`.
-
-A kernel represents it if and only if it disintegrates `κ`
-(`ProbabilityTheory.Kernel.mem_condKernel_iff`), and a Markov representative exists
-(`ProbabilityTheory.Kernel.exists_isMarkovKernel_mem_condKernel`). The class is determined by `κ`,
-while the values of a conditional kernel on such null sets are not. -/
+/-- The unique almost-everywhere class of Markov disintegrations of `κ`. A representative
+may differ from a Markov kernel on a marginal-null set at each parameter. See
+`Mathlib.Probability.Kernel.Disintegration.SFinite` for the existence and uniqueness criteria
+for jointly s-finite kernels. -/
 noncomputable
 def condKernel : AEClass (fst κ).fiberwiseAE Ω :=
   (exists_aeClass_isCondKernel κ).choose
@@ -543,6 +523,155 @@ lemma exists_isMarkovKernel_mem_condKernel :
     ∃ η : Kernel (α × β) Ω, IsMarkovKernel η ∧ κ.IsCondKernel η ∧ η ∈ condKernel κ :=
   (exists_aeClass_isCondKernel κ).choose_spec
 
-end CountableOrCountablyGenerated
+end ConditionalClass
+
+section ConditionalCDF
+
+/-! ### Conditional CDFs determined by the full joint kernel -/
+
+variable {α β : Type*} [SigmaAlgebra α] [SigmaAlgebra β]
+  {κ : Kernel α (β × ℝ)} {f g : α × β → StieltjesFunction ℝ}
+
+/-- A family of probability CDFs is conditional for `κ` when the corresponding Markov
+kernel disintegrates `κ` on all measurable sets. This predicate also applies when multiple
+inequivalent versions exist. On a marginal taking only the values zero and infinity, even
+agreement of the integrals of all lower rays can fail to determine the joint law. -/
+def _root_.ProbabilityTheory.IsMarkovCondKernelCDF (f : α × β → StieltjesFunction ℝ)
+    (κ : Kernel α (β × ℝ)) : Prop :=
+  ∃ η : Kernel (α × β) ℝ, ∃ _ : IsMarkovKernel η, κ.IsCondKernel η ∧ ∀ p, f p = cdf (η p)
+
+/-- A proposed Markov kernel passes the CDF test exactly when it reconstructs the joint law. -/
+lemma isMarkovCondKernelCDF_iff_isCondKernel (η : Kernel (α × β) ℝ) [IsMarkovKernel η] :
+    IsMarkovCondKernelCDF (fun p ↦ cdf (η p)) κ ↔ κ.IsCondKernel η := by
+  refine ⟨?_, fun h ↦ ⟨η, inferInstance, h, fun _ ↦ rfl⟩⟩
+  rintro ⟨ξ, _, hξ, he⟩
+  have h : η = ξ := Kernel.ext fun p ↦ Measure.eq_of_cdf _ _ (he p)
+  rwa [h]
+
+/-- The existence of a conditional CDF is equivalent to the existence of a Markov
+disintegration, whether or not the marginal is σ-finite. -/
+lemma exists_isMarkovCondKernelCDF_iff :
+    (∃ f, IsMarkovCondKernelCDF f κ) ↔
+      ∃ η : Kernel (α × β) ℝ, IsMarkovKernel η ∧ κ.IsCondKernel η := by
+  constructor
+  · rintro ⟨_, η, hη, h, _⟩
+    exact ⟨η, hη, h⟩
+  · rintro ⟨η, hη, h⟩
+    exact ⟨_, (isMarkovCondKernelCDF_iff_isCondKernel η).2 h⟩
+
+/-- Conditional CDFs for a kernel with a unique Markov disintegration agree almost
+everywhere for each parameter. -/
+lemma _root_.ProbabilityTheory.IsMarkovCondKernelCDF.ae_eq [κ.HasUniqueCondKernel]
+    (hf : IsMarkovCondKernelCDF f κ) (hg : IsMarkovCondKernelCDF g κ) (a : α) :
+    ∀ᵐ b ∂(fst κ a), f (a, b) = g (a, b) := by
+  obtain ⟨η, _, _, he⟩ := hf
+  obtain ⟨ξ, _, _, he'⟩ := hg
+  filter_upwards [HasUniqueCondKernel.ae_eq_of_isCondKernel (κ := κ) η ξ a] with b hb
+  exact (he _).trans ((Measure.cdf_eq_iff _ _).2 hb |>.trans (he' _).symm)
+
+/-- Some germ contains the CDF of a Markov disintegration. -/
+lemma exists_germ_isMarkovCondKernelCDF (κ : Kernel α (β × ℝ)) [κ.HasUniqueCondKernel] :
+    ∃ φ : (fst κ).fiberwiseAE.Germ (StieltjesFunction ℝ), ∃ f,
+      IsMarkovCondKernelCDF f κ ∧ f ∈ φ := by
+  obtain ⟨f, hf⟩ := (exists_isMarkovCondKernelCDF_iff (κ := κ)).2
+    HasUniqueCondKernel.exists_isMarkovKernel_isCondKernel
+  exact ⟨f, f, hf, Filter.Germ.coe_mem f⟩
+
+/-- The germ of the CDFs of the Markov disintegrations of `κ`, modulo `fst κ a`-null sets
+for every `a`. The domain is uniqueness of the Markov class, as for `Kernel.condKernel`.
+For nonunique disintegrations use `ProbabilityTheory.IsMarkovCondKernelCDF` directly. -/
+noncomputable def condKernelCDF (κ : Kernel α (β × ℝ)) [κ.HasUniqueCondKernel] :
+    (fst κ).fiberwiseAE.Germ (StieltjesFunction ℝ) :=
+  (exists_germ_isMarkovCondKernelCDF κ).choose
+
+/-- Every CDF of a Markov disintegration represents the conditional CDF. -/
+lemma _root_.ProbabilityTheory.IsMarkovCondKernelCDF.mem_condKernelCDF
+    [κ.HasUniqueCondKernel] (hf : IsMarkovCondKernelCDF f κ) :
+    f ∈ condKernelCDF κ := by
+  obtain ⟨g, hg, hg_mem⟩ := (exists_germ_isMarkovCondKernelCDF κ).choose_spec
+  exact Filter.Germ.mem_of_eventuallyEq hg_mem (eventuallyEq_fiberwiseAE_iff.2 (hg.ae_eq hf))
+
+/-- Characterize all representatives using any CDF of a Markov disintegration. -/
+lemma _root_.ProbabilityTheory.IsMarkovCondKernelCDF.mem_condKernelCDF_iff
+    [κ.HasUniqueCondKernel] (hf : IsMarkovCondKernelCDF f κ) :
+    g ∈ condKernelCDF κ ↔ ∀ a, ∀ᵐ b ∂(fst κ a), g (a, b) = f (a, b) :=
+  (Filter.Germ.mem_iff_eventuallyEq hf.mem_condKernelCDF).trans eventuallyEq_fiberwiseAE_iff
+
+/-- A measurable family of probability CDFs belongs to the germ exactly when its
+associated Markov kernel reconstructs the full joint. -/
+lemma isMarkovCondKernelCDF_iff_mem_condKernelCDF [κ.HasUniqueCondKernel]
+    (hf_meas : ∀ x, Measurable fun p ↦ f p x) (hf_atBot : ∀ p, Tendsto (f p) atBot (𝓝 0))
+    (hf_atTop : ∀ p, Tendsto (f p) atTop (𝓝 1)) :
+    IsMarkovCondKernelCDF f κ ↔ f ∈ condKernelCDF κ := by
+  refine ⟨fun hf ↦ hf.mem_condKernelCDF, fun hf ↦ ?_⟩
+  let η : Kernel (α × β) ℝ :=
+    { toFun p := (f p).measure
+      measurable' := StieltjesFunction.measurable_measure hf_meas hf_atBot hf_atTop }
+  have hη : IsMarkovKernel η :=
+    ⟨fun p ↦ (f p).isProbabilityMeasure (hf_atBot p) (hf_atTop p)⟩
+  have he (p) : f p = cdf (η p) := (cdf_measure_stieltjesFunction _ (hf_atBot p)).symm
+  obtain ⟨g, hg, _⟩ := (exists_germ_isMarkovCondKernelCDF κ).choose_spec
+  have heq := hg.mem_condKernelCDF_iff.1 hf
+  obtain ⟨ξ, _, _, hξ⟩ := hg
+  have ha (a : α) : ∀ᵐ b ∂(fst κ a), ξ (a, b) = η (a, b) := by
+    filter_upwards [heq a] with b hb
+    exact Measure.eq_of_cdf _ _ ((hξ _).symm.trans (hb.symm.trans (he _)))
+  have := HasCompProd.congr ha
+  exact ⟨η, hη, ⟨this, by rw [← compProd_congr ha, κ.disintegrate ξ]⟩, he⟩
+
+/-- For finite kernels the integral conditions on lower rays imply reconstruction on
+all measurable sets. -/
+lemma _root_.ProbabilityTheory.IsCondKernelCDF.isMarkovCondKernelCDF [IsFiniteKernel κ]
+    (hf : IsCondKernelCDF f κ (fst κ)) : IsMarkovCondKernelCDF f κ :=
+  ⟨hf.toKernel f, inferInstance, ⟨inferInstance, compProd_toKernel hf⟩,
+    fun p ↦ (cdf_measure_stieltjesFunction _ (hf.tendsto_atBot_zero p)).symm⟩
+
+end ConditionalCDF
+
+section FiniteCDF
+
+variable {α γ : Type*} [SigmaAlgebra α] [SigmaAlgebra γ] [SigmaAlgebra.CountablyGenerated γ]
+
+/-- Some germ along `(fst κ).fiberwiseAE` is represented by a conditional kernel CDF of `κ` with
+respect to `fst κ`. Since two conditional kernel CDFs agree `fst κ a`-almost everywhere for every
+`a` (`ProbabilityTheory.IsCondKernelCDF.ae_eq`), such a germ is unique, and every conditional
+kernel CDF represents it (`ProbabilityTheory.IsCondKernelCDF.mem_condKernelCDF`). -/
+lemma exists_germ_isCondKernelCDF (κ : Kernel α (γ × ℝ)) [IsFiniteKernel κ] :
+    ∃ φ : (fst κ).fiberwiseAE.Germ (StieltjesFunction ℝ), ∃ f,
+      IsCondKernelCDF f κ (fst κ) ∧ f ∈ φ :=
+  let ⟨f, hf, _⟩ := (isRatCondKernelCDF_density_Iic κ).exists_isCondKernelCDF
+  ⟨f, f, hf, Filter.Germ.coe_mem f⟩
+
+/-- Every conditional kernel CDF of `κ` with respect to `fst κ` represents `condKernelCDF κ`. -/
+lemma _root_.ProbabilityTheory.IsCondKernelCDF.mem_condKernelCDF {κ : Kernel α (γ × ℝ)}
+    [IsFiniteKernel κ] {f : α × γ → StieltjesFunction ℝ} (hf : IsCondKernelCDF f κ (fst κ)) :
+    f ∈ condKernelCDF κ :=
+  hf.isMarkovCondKernelCDF.mem_condKernelCDF
+
+/-- `condKernelCDF κ` is represented by a conditional kernel CDF of `κ`. -/
+lemma exists_isCondKernelCDF_mem_condKernelCDF (κ : Kernel α (γ × ℝ)) [IsFiniteKernel κ] :
+    ∃ f, IsCondKernelCDF f κ (fst κ) ∧ f ∈ condKernelCDF κ :=
+  let ⟨f, hf, _⟩ := (isRatCondKernelCDF_density_Iic κ).exists_isCondKernelCDF
+  ⟨f, hf, hf.mem_condKernelCDF⟩
+
+/-- Given a conditional kernel CDF `f` of `κ`, the representatives of `condKernelCDF κ` are the
+families that agree with `f` `fst κ a`-almost everywhere for every `a`. -/
+lemma _root_.ProbabilityTheory.IsCondKernelCDF.mem_condKernelCDF_iff {κ : Kernel α (γ × ℝ)}
+    [IsFiniteKernel κ] {f g : α × γ → StieltjesFunction ℝ} (hf : IsCondKernelCDF f κ (fst κ)) :
+    g ∈ condKernelCDF κ ↔ ∀ a, ∀ᵐ b ∂(fst κ a), g (a, b) = f (a, b) :=
+  (Filter.Germ.mem_iff_eventuallyEq hf.mem_condKernelCDF).trans eventuallyEq_fiberwiseAE_iff
+
+/-- A representative of `condKernelCDF κ` that is measurable and consists of probability cdfs is a
+conditional kernel CDF of `κ`. -/
+lemma isCondKernelCDF_of_mem_condKernelCDF {κ : Kernel α (γ × ℝ)} [IsFiniteKernel κ]
+    {g : α × γ → StieltjesFunction ℝ} (hg : g ∈ condKernelCDF κ)
+    (hg_meas : ∀ x, Measurable fun p ↦ g p x) (hg_atBot : ∀ p, Tendsto (g p) atBot (𝓝 0))
+    (hg_atTop : ∀ p, Tendsto (g p) atTop (𝓝 1)) :
+    IsCondKernelCDF g κ (fst κ) := by
+  obtain ⟨f, hf, hf_mem⟩ := exists_isCondKernelCDF_mem_condKernelCDF κ
+  exact hf.congr hg_meas hg_atBot hg_atTop
+    (eventuallyEq_fiberwiseAE_iff.1 (Filter.Germ.eventuallyEq_of_mem hf_mem hg))
+
+end FiniteCDF
 
 end ProbabilityTheory.Kernel

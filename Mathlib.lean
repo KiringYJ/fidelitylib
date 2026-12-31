@@ -6640,10 +6640,15 @@ public import Mathlib.Probability.Kernel.Disintegration.Basic
 public import Mathlib.Probability.Kernel.Disintegration.CDFToKernel
 public import Mathlib.Probability.Kernel.Disintegration.CondCDF
 public import Mathlib.Probability.Kernel.Disintegration.Density
+public import Mathlib.Probability.Kernel.Disintegration.FiniteReference
+public import Mathlib.Probability.Kernel.Disintegration.InfiniteStrip
 public import Mathlib.Probability.Kernel.Disintegration.Integral
 public import Mathlib.Probability.Kernel.Disintegration.MeasurableStieltjes
+public import Mathlib.Probability.Kernel.Disintegration.SFinite
 public import Mathlib.Probability.Kernel.Disintegration.StandardBorel
+public import Mathlib.Probability.Kernel.Disintegration.Tilt
 public import Mathlib.Probability.Kernel.Disintegration.Unique
+public import Mathlib.Probability.Kernel.Disintegration.Versions
 public import Mathlib.Probability.Kernel.FiberwiseAE
 public import Mathlib.Probability.Kernel.Integral
 public import Mathlib.Probability.Kernel.Invariance

@@ -1,5 +1,6 @@
+import Counterexamples.CondKernel
 import Mathlib.Probability.CDF
-import Mathlib.Probability.Kernel.Disintegration.StandardBorel
+import Mathlib.Probability.Kernel.Disintegration.SFinite
 
 /-!
 # Conditional kernel CDFs without a public default
@@ -7,11 +8,10 @@ import Mathlib.Probability.Kernel.Disintegration.StandardBorel
 These tests check that the construction with the former default, `stieltjesOfMeasurableRat`, is not
 public; that a rational conditional kernel CDF of a finite kernel gives a conditional kernel CDF
 that agrees with it almost everywhere at every rational; that a conditional kernel CDF forces the
-measures `ν a` to be σ-finite and is determined exactly up to null sets, so that
-`ProbabilityTheory.Kernel.condKernelCDF`, which requires a finite kernel, is the class of the
-conditional kernel CDFs, which every one of them represents and whose representatives are determined
-at atoms, while no conditional kernel CDF is chosen; and that the specification and its rational
-version reject the former default on sets of positive measure.
+measures `ν a` to be σ-finite and is determined exactly up to null sets. We also test the
+full-joint criterion `IsMarkovCondKernelCDF` and its germ `Kernel.condKernelCDF` on the domain
+of unique Markov disintegration. Both the finite and rational specifications reject the former
+default on sets of positive measure.
 -/
 
 open MeasureTheory Set Filter ProbabilityTheory
@@ -98,6 +98,22 @@ example {f g : α × β → StieltjesFunction ℝ} (hf : IsCondKernelCDF f κ ν
 
 end General
 
+section Markov
+
+variable {α β : Type*} [SigmaAlgebra α] [SigmaAlgebra β] {κ : Kernel α (β × ℝ)}
+
+example (η : Kernel (α × β) ℝ) [IsMarkovKernel η] :
+    IsMarkovCondKernelCDF (fun p ↦ cdf (η p)) κ ↔ κ.IsCondKernel η :=
+  Kernel.isMarkovCondKernelCDF_iff_isCondKernel η
+
+example [κ.HasUniqueCondKernel] {f : α × β → StieltjesFunction ℝ}
+    (hf_meas : ∀ x, Measurable fun p ↦ f p x) (hf_atBot : ∀ p, Tendsto (f p) atBot (𝓝 0))
+    (hf_atTop : ∀ p, Tendsto (f p) atTop (𝓝 1)) :
+    IsMarkovCondKernelCDF f κ ↔ f ∈ Kernel.condKernelCDF κ :=
+  Kernel.isMarkovCondKernelCDF_iff_mem_condKernelCDF hf_meas hf_atBot hf_atTop
+
+end Markov
+
 section StandardBorel
 
 variable {α γ : Type*} [SigmaAlgebra α] [SigmaAlgebra γ] [SigmaAlgebra.CountablyGenerated γ]
@@ -139,7 +155,7 @@ end StandardBorel
 
 /--
 error: failed to synthesize instance of type class
-  IsFiniteKernel (Kernel.const Unit Measure.count)
+  (Kernel.const Unit Measure.count).HasUniqueCondKernel
 
 Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
 -/
@@ -150,13 +166,74 @@ example : (Kernel.fst (Kernel.const Unit (Measure.count : Measure (ℝ × ℝ)))
 
 /--
 error: failed to synthesize instance of type class
-  IsFiniteKernel (Kernel.const Unit Measure.count)
+  (Kernel.const Unit Measure.count).HasUniqueCondKernel
 
 Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
 -/
 #guard_msgs in
 example (f : Unit × ℝ → StieltjesFunction ℝ) : Prop :=
   f ∈ Kernel.condKernelCDF (Kernel.const Unit (Measure.count : Measure (ℝ × ℝ)))
+
+/-! ### Infinite mass on a single atom -/
+
+namespace InfinitePointCDF
+
+open Counterexample.CondKernel
+open scoped ENNReal
+
+private abbrev joint := Kernel.const Unit infDirac
+private abbrev atZero := Kernel.const (Unit × Unit) (Measure.dirac (0 : ℝ))
+
+private lemma disintegrates : joint.IsCondKernel atZero := by
+  have : IsSFiniteKernel joint := by unfold joint infDirac; infer_instance
+  refine ⟨inferInstance, Kernel.ext fun a ↦ ?_⟩
+  rw [Kernel.compProd_apply_eq_compProd_sectR,
+    Measure.compProd_congr_measure (Kernel.fst_apply_eq_fst joint a)]
+  exact isCondKernel_infDirac.disintegrate
+
+local instance : joint.HasUniqueCondKernel := by
+  have : IsSFiniteKernel joint := by unfold joint infDirac; infer_instance
+  have := disintegrates
+  exact (Kernel.hasUniqueCondKernel_iff_ae_dirac joint atZero).2 fun _ ↦
+    ae_of_all _ fun _ ↦ ⟨0, rfl⟩
+
+example : joint.IsZeroOrTopOnInfiniteStrip := by
+  have : IsSFiniteKernel joint := by unfold joint infDirac; infer_instance
+  exact (Kernel.exists_isMarkovCondKernelCDF_iff_isZeroOrTopOnInfiniteStrip joint).1
+    ⟨_, (Kernel.isMarkovCondKernelCDF_iff_isCondKernel atZero).2 disintegrates⟩
+
+-- This law has a unique Markov conditional CDF despite its non-σ-finite marginal.
+example : (fun _ ↦ cdf (Measure.dirac (0 : ℝ))) ∈ Kernel.condKernelCDF joint :=
+  ((Kernel.isMarkovCondKernelCDF_iff_isCondKernel atZero).2 disintegrates).mem_condKernelCDF
+
+-- The lower-ray integral identities alone accept the fair coin.
+example : IsCondCDF infDirac (fun _ ↦ cdf halfDiracZeroOne) := by
+  apply isCondCDF_infDirac
+  intro x
+  by_cases hx : x < 0
+  · have hx1 : ¬ (1 : ℝ) ≤ x := fun h ↦ by linarith
+    simp [halfDiracZeroOne, Measure.dirac_apply' _ measurableSet_Iic, hx, hx1, not_le.2 hx]
+  · simp [halfDiracZeroOne, Measure.dirac_apply' _ measurableSet_Iic, hx, not_lt.1 hx]
+
+private lemma fair_mass :
+    (infDirac.fst ⊗ₘ Kernel.const Unit halfDiracZeroOne) {((), (1 : ℝ))} = ∞ := by
+  rw [Measure.compProd_apply (measurableSet_singleton _), fst_infDirac,
+    lintegral_smul_measure, lintegral_dirac, Kernel.const_apply]
+  rw [show Prod.mk () ⁻¹' {((), (1 : ℝ))} = {1} by ext; simp, smul_eq_mul]
+  simp [halfDiracZeroOne]
+
+-- The full joint rejects the coin at the singleton that the rays cannot distinguish.
+example : ¬ IsMarkovCondKernelCDF (fun _ ↦ cdf halfDiracZeroOne) joint := by
+  intro h
+  have hc := (Kernel.isMarkovCondKernelCDF_iff_isCondKernel
+    (Kernel.const (Unit × Unit) halfDiracZeroOne)).1 h
+  have h' : infDirac.IsCondKernel (Kernel.const Unit halfDiracZeroOne) :=
+    Kernel.IsCondKernel.isCondKernel_sectR joint (Kernel.const (Unit × Unit) halfDiracZeroOne) ()
+  have he := fair_mass
+  rw [h'.disintegrate] at he
+  simp [infDirac] at he
+
+end InfinitePointCDF
 
 /-! ### A positive control: a point mass -/
 
