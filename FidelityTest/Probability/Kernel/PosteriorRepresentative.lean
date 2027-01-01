@@ -15,7 +15,9 @@ With prior `δ₀` and datum `0`, changing the posterior away from zero preserve
 reconstruction. The graph product can nevertheless fail to exist.
 
 For the identity from the Borel reals to the countable-cocountable reals,
-even the Markov posterior need not push forward to the identity kernel.
+even the Markov posterior need not push forward to the identity kernel. The posterior
+equals the diffuse prior almost everywhere, yet every forward row charges a data-null
+singleton. The data measure algebra has two elements.
 -/
 
 open MeasureTheory ProbabilityTheory Set
@@ -150,6 +152,43 @@ private abbrev forward := Kernel.deterministic observe measurable_observe
 
 private abbrev independent := Kernel.const CountableCocountable uniform
 
+private abbrev dataLaw := forward ∘ₘ uniform
+
+local instance : MeasurableSingletonClass CountableCocountable where
+  measurableSet_singleton a :=
+    Counterexample.CondExpKernelCocountable.measurableSet_iff.mpr (.inl (countable_singleton a))
+
+private lemma dataLaw_null {s : Set CountableCocountable} (hs : s.Countable) :
+    dataLaw s = 0 := by
+  change (Kernel.deterministic observe measurable_observe ∘ₘ uniform) s = 0
+  rw [Measure.deterministic_comp_eq_map,
+    Measure.map_apply hs.measurableSet measurable_observe.aemeasurable]
+  exact (show (observe ⁻¹' s).Countable from hs).measure_zero uniform
+
+private lemma null_or_conull {s : Set CountableCocountable} (hs : MeasurableSet s) :
+    dataLaw s = 0 ∨ dataLaw sᶜ = 0 :=
+  (Counterexample.CondExpKernelCocountable.measurableSet_iff.mp hs).imp dataLaw_null dataLaw_null
+
+-- The measure algebra is generated modulo null sets by the empty family.
+example {s : Set CountableCocountable} (hs : MeasurableSet s) :
+    s =ᵐ[dataLaw] ∅ ∨ s =ᵐ[dataLaw] univ := by
+  rcases null_or_conull hs with h | h
+  · exact .inl (ae_eq_empty.mpr h)
+  · exact .inr (ae_eq_univ.mpr h)
+
+-- Countable generation together with measurable singletons would force a conull singleton.
+example : ¬ SigmaAlgebra.CountableOrCountablyGenerated ℝ CountableCocountable := by
+  intro h
+  rcases h.countableOrCountablyGenerated with hc | hg
+  · exact Cardinal.not_countable_real Set.countable_univ
+  obtain ⟨s, hs, hm⟩ := Filter.exists_subsingleton_mem_of_forall_separating
+    (l := ae dataLaw) MeasurableSet fun t ht ↦ by
+      rcases null_or_conull ht with h0 | h1
+      · exact .inr (compl_mem_ae_iff.mpr h0)
+      · exact .inl (mem_ae_iff.mpr h1)
+  exact zero_ne_one ((dataLaw_null hs.countable).symm.trans
+    ((mem_ae_iff_prob_eq_one hs.countable.measurableSet).mp hm))
+
 -- Every observable event has probability zero or one, so the posterior stays uniform.
 private lemma independent_mem : independent ∈ forward†uniform := by
   apply mem_posterior_of_compProd_eq_of_isMarkovKernel
@@ -166,12 +205,31 @@ private lemma independent_mem : independent ∈ forward†uniform := by
   · have hz := (show (observe ⁻¹' A)ᶜ.Countable from h).measure_zero uniform
     rw [(prob_compl_eq_zero_iff (measurable_observe hA)).1 hz, mul_one, measure_inter_conull hz]
 
+-- Every posterior representative agrees almost everywhere with the constant prior.
+example (η : Kernel CountableCocountable ℝ) (hη : η ∈ forward†uniform) :
+    ∀ᵐ b ∂dataLaw, η b = uniform :=
+  Kernel.AEClass.eventuallyEq_of_mem hη independent_mem
+
+private lemma row_not_ac (a : ℝ) : ¬ forward a ≪ dataLaw := by
+  intro h
+  have h0 := h (dataLaw_null (countable_singleton (observe a)))
+  simp [forward, Kernel.deterministic_apply] at h0
+
+-- Countable generation modulo data-null events cannot ensure posterior domination
+-- transfers to the forward rows. The exceptional singleton depends on the prior point.
+example : independent ∈ forward†uniform ∧
+    (∀ᵐ b ∂dataLaw, independent b ≪ uniform) ∧
+    (∀ a, ¬ forward a ≪ dataLaw) ∧ ¬ (∀ᵐ a ∂uniform, forward a ≪ dataLaw) := by
+  refine ⟨independent_mem, ae_of_all _ fun _ ↦ Measure.AbsolutelyContinuous.rfl, row_not_ac, ?_⟩
+  intro h
+  obtain ⟨a, ha⟩ := h.exists
+  exact row_not_ac a ha
+
 example : independent ∈ forward†uniform ∧
     ¬ (forward ∘ₖ independent =ᵐ[forward ∘ₘ uniform] Kernel.id) := by
   refine ⟨independent_mem, fun h ↦ ?_⟩
   obtain ⟨x, hx⟩ := h.exists
-  have hs : MeasurableSet ({x} : Set CountableCocountable) :=
-    Counterexample.CondExpKernelCocountable.measurableSet_iff.2 (.inl (countable_singleton x))
+  have hs := measurableSet_singleton x
   have hone : (forward ∘ₖ independent) x {x} = 1 := by
     rw [hx, Kernel.id_apply]
     exact Measure.dirac_apply_of_mem rfl

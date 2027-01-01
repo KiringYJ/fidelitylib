@@ -11,6 +11,7 @@ public import Mathlib.Probability.Kernel.Disintegration.Unique
 public import Mathlib.Probability.Kernel.Deterministic
 
 import Mathlib.MeasureTheory.Measure.WithDensityFinite
+import Mathlib.MeasureTheory.SetAlgebra
 
 /-!
 
@@ -49,6 +50,12 @@ kernel and every prior in a countably generated space.
   representative of `κ†μ` for the prior `κ ∘ₘ μ` whenever that posterior is defined.
 * `comp_mem_posterior_comp`: the composition of representatives of `κ†μ` and `η†(κ ∘ₘ μ)`
   represents `(η ∘ₖ κ)†μ`.
+
+* `absolutelyContinuous_posterior_iff`: for finite forward kernels, the posterior rows are
+  almost everywhere dominated by the prior exactly when the forward rows are almost everywhere
+  dominated by the data law, under the countability assumptions in both directions.
+  Neither measure needs to be s-finite. See
+  `FidelityTest.Probability.Kernel.PosteriorDomination` for a diffuse example.
 
 * `posterior_eq_withDensity`: If `κ ω ≪ κ ∘ₘ μ` for `μ`-almost every `ω`, then for every
   representative `η` of `κ†μ` and `κ ∘ₘ μ`-almost every `x`,
@@ -470,105 +477,463 @@ lemma absolutelyContinuous_posterior [SigmaAlgebra.CountableOrCountablyGenerated
     Kernel.AEClass.eventuallyEq_of_mem hη₀ hη] with b hb hb_eq
   rwa [← hb_eq]
 
-/-- The case of an s-finite prior of `absolutelyContinuous_of_posterior`: the joint law is
-absolutely continuous with respect to the product of the prior with `(κ ∘ₘ μ).toFinite`. -/
-private lemma absolutelyContinuous_of_posterior_of_sFinite
-    [SigmaAlgebra.CountableOrCountablyGenerated Ω 𝓧] [SFinite μ] [IsFiniteKernel κ]
-    (hη : η ∈ κ†μ) (h_ac : ∀ᵐ b ∂(κ ∘ₘ μ), η b ≪ μ) :
-    ∀ᵐ ω ∂μ, κ ω ≪ κ ∘ₘ μ := by
-  have := hasCompProd_of_mem_posterior hη
-  have h_toFinite : μ ⊗ₘ Kernel.const Ω (Measure.bind μ κ κ.aemeasurable) ≪
-      μ ⊗ₘ Kernel.const Ω (Measure.bind μ κ κ.aemeasurable).toFinite :=
-    Measure.AbsolutelyContinuous.compProd_right
-      (ae_of_all _ fun _ ↦ absolutelyContinuous_toFinite _)
-  suffices μ ⊗ₘ κ ≪ μ ⊗ₘ Kernel.const Ω (κ ∘ₘ μ) by
-    filter_upwards [(this.trans h_toFinite).kernel_of_compProd] with ω hω
-    exact hω.trans (toFinite_absolutelyContinuous _)
-  rw [Measure.compProd_const]
-  suffices (κ ∘ₘ μ) ⊗ₘ η ≪ (κ ∘ₘ μ).productBySections μ by
-    rw [← swap_compProd_posterior hη, ← Measure.productBySections_swap, Measure.swap_comp]
-    exact this.map measurable_swap
-  rw [← Measure.compProd_const]
-  refine Measure.AbsolutelyContinuous.compProd_right ?_
-  simpa
+end AbsolutelyContinuous
 
-/-- If `η x ≪ μ` for `κ ∘ₘ μ`-almost every `x`, for a representative `η` of `κ†μ`, then
-`κ ω ≪ κ ∘ₘ μ` for `μ`-almost every `ω`, if `κ ∘ₘ μ` is s-finite. Off the set `A` of the points
-`ω` with `κ ω ≠ 0` this holds trivially. The prior restricted to `A` has the same joint law and
-posterior, its posterior gives no mass to the complement of `A`, and it is s-finite, being
-absolutely continuous with respect to the first marginal of the joint law, which is `η₀ ∘ₘ κ ∘ₘ μ`
-for a Markov representative `η₀`; an s-finite prior reduces to the comparison of the joint law with
-the product of the prior with `(κ ∘ₘ μ).toFinite`. -/
-lemma absolutelyContinuous_of_posterior [SigmaAlgebra.CountableOrCountablyGenerated Ω 𝓧]
-    [SFinite (κ ∘ₘ μ)] [IsFiniteKernel κ] (hη : η ∈ κ†μ)
-    (h_ac : ∀ᵐ b ∂(κ ∘ₘ μ), η b ≪ μ) :
-    ∀ᵐ ω ∂μ, κ ω ≪ κ ∘ₘ μ := by
-  set A : Set Ω := {ω | κ ω Set.univ ≠ 0}
-  have hA : MeasurableSet A := (κ.measurable_coe .univ) (measurableSet_singleton 0).compl
-  have h_zero (ω : Ω) (hω : ω ∉ A) : κ ω = 0 := Measure.measure_univ_eq_zero.1 (not_not.1 hω)
-  have h_joint : μ.restrict A ⊗ₘ κ = μ ⊗ₘ κ := by
-    ext s hs
-    rw [Measure.compProd_apply hs, Measure.compProd_apply hs, ← lintegral_indicator hA]
-    congr 1 with ω
-    by_cases hω : ω ∈ A
-    · simp [hω]
-    · simp [hω, h_zero ω hω]
-  have h_comp : κ ∘ₘ μ.restrict A = κ ∘ₘ μ := by
-    rw [← Measure.snd_compProd, h_joint, Measure.snd_compProd]
-  obtain ⟨η₀, _, hη₀⟩ := exists_isMarkovKernel_mem_posterior (κ := κ) (μ := μ)
-  have h_fst : η₀ ∘ₘ (κ ∘ₘ μ) = μ.withDensity fun ω ↦ κ ω Set.univ := by
-    rw [← Measure.snd_compProd, compProd_posterior_eq_map_swap hη₀, Measure.snd_map_swap]
+/-! ### Domination for arbitrary data laws
+
+For a measurable joint event with null sections, first test the joint on every finite
+data cut using the two finite marginals of that cut. The set of data points where the
+posterior charges the reverse section then has only zero or infinite mass on measurable
+subsets. On this set uniqueness of the original Markov reconstruction forces every fixed
+posterior event to have probability zero or one almost everywhere.
+
+Countable tests allow us to use this conclusion simultaneously. In the forward direction
+we compare the rows at a prior draw and an additional posterior draw. In the reverse
+direction we use only the countably many prior tests needed by the joint event itself.
+
+Finally, compare the forward kernel with the kernel obtained by taking a forward step,
+a reverse step and another forward step. This turns vanishing of the joint on events with
+null sections into domination of entire rows on one conull set. The comparison applies
+in both directions and does not require a second posterior.
+-/
+
+section JointDomination
+
+open Set Filter SigmaAlgebra
+
+section FiniteCuts
+
+variable {Ω X : Type*} [SigmaAlgebra Ω] [SigmaAlgebra X] {μ : Measure Ω}
+  {κ : Kernel Ω X} [IsFiniteKernel κ] {π : Kernel X Ω} [IsMarkovKernel π]
+  [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel]
+
+/-- On finite cuts, domination in either direction annihilates events with null sections in
+the opposite direction. The two finite measures used in Fubini are the marginals of the cut. -/
+private lemma finite_cut_null (hp : π ∈ κ†μ) (F : Set (Ω × X)) (hF : MeasurableSet F)
+    (h : ((∀ a, (κ ∘ₘ μ) (Prod.mk a ⁻¹' F) = 0) ∧ (∀ᵐ b ∂(κ ∘ₘ μ), π b ≪ μ)) ∨
+      ((∀ b, μ ((fun a ↦ (a, b)) ⁻¹' F) = 0) ∧ (∀ᵐ a ∂μ, κ a ≪ κ ∘ₘ μ)))
+    (C : Set X) (hC : MeasurableSet C) (hfin : (κ ∘ₘ μ) C < ∞) :
+    (μ ⊗ₘ κ) (F ∩ (univ ×ˢ C)) = 0 := by
+  let w := fun a ↦ κ a C
+  have hw : Measurable w := κ.measurable_coe hC
+  let ν := μ.withDensity w
+  let L := (κ ∘ₘ μ).restrict C
+  have : IsFiniteMeasure L := isFiniteMeasure_restrict.2 hfin.ne
+  have : IsFiniteMeasure ν := isFiniteMeasure_withDensity (by
+    rw [Measure.bind_apply hC κ.aemeasurable] at hfin
+    exact hfin.ne)
+  have hcomm : (∀ᵐ a ∂ν, ∀ᵐ b ∂L, (a, b) ∉ F) ↔ (∀ᵐ b ∂L, ∀ᵐ a ∂ν, (a, b) ∉ F) :=
+    Measure.ae_ae_comm (p := fun a b ↦ (a, b) ∉ F) hF.compl
+  have hE := hF.inter (MeasurableSet.univ.prod hC)
+  rcases h with ⟨hn, ha⟩ | ⟨hn, ha⟩
+  · have hzero : ∀ᵐ b ∂L, π b {a | w a = 0} = 0 := by
+      have hz : MeasurableSet {a | w a = 0} := hw (measurableSet_singleton 0)
+      apply (lintegral_eq_zero_iff (π.measurable_coe hz)).1
+      unfold L
+      rw [← Measure.compProd_apply_prod hC hz, compProd_posterior_eq_map_swap hp,
+        Measure.map_apply (hC.prod hz) measurable_swap.aemeasurable,
+        Set.preimage_swap_prod, Measure.compProd_apply_prod hz hC]
+      exact lintegral_eq_zero_of_ae_eq_zero (ae_restrict_mem hz)
+    have hrev : ∀ᵐ b ∂L, ∀ᵐ a ∂ν, (a, b) ∉ F :=
+      hcomm.1 (ae_of_all _ fun a ↦ ae_restrict_of_ae (measure_eq_zero_iff_ae_notMem.1 (hn a)))
+    suffices h' : ((κ ∘ₘ μ) ⊗ₘ π) (Prod.swap ⁻¹' (F ∩ (univ ×ˢ C))) = 0 by
+      rw [compProd_posterior_eq_map_swap hp, Measure.map_apply (measurable_swap hE)
+        measurable_swap.aemeasurable] at h'
+      exact h'
+    rw [measure_eq_zero_iff_ae_notMem, Measure.ae_compProd_iff (measurable_swap hE).compl]
+    filter_upwards [(ae_restrict_iff' hC).1 hzero, (ae_restrict_iff' hC).1 hrev, ha]
+      with b hb hν hbμ
+    by_cases hbc : b ∈ C
+    · filter_upwards [measure_eq_zero_iff_ae_notMem.1 (hb hbc),
+        hbμ.ae_le ((ae_withDensity_iff hw).1 (hν hbc))] with a h1 h2
+      exact fun h ↦ h2 h1 h.1
+    · exact ae_of_all _ fun _ h ↦ hbc h.2.2
+  · have hfor : ∀ᵐ a ∂ν, ∀ᵐ b ∂L, (a, b) ∉ F :=
+      hcomm.2 (ae_of_all _ fun b ↦ (withDensity_absolutelyContinuous μ w).ae_le
+        (measure_eq_zero_iff_ae_notMem.1 (hn b)))
+    rw [measure_eq_zero_iff_ae_notMem, Measure.ae_compProd_iff hE.compl]
+    filter_upwards [(ae_withDensity_iff hw).1 hfor, ha] with a hν ha
+    by_cases hz : w a = 0
+    · filter_upwards [measure_eq_zero_iff_ae_notMem.1 (show κ a C = 0 from hz)] with b hb
+      exact fun h ↦ hb h.2.2
+    filter_upwards [ha.ae_le ((ae_restrict_iff' hC).1 (hν hz))] with b hb
+    exact fun h ↦ hb h.2.2 h.1
+
+end FiniteCuts
+
+section ForwardRows
+
+variable {Ω X : Type*} [SigmaAlgebra Ω] [SigmaAlgebra X]
+  {μ : Measure Ω} {κ : Kernel Ω X} [IsFiniteKernel κ] {π : Kernel X Ω}
+  [IsMarkovKernel π] {T : Set X}
+
+private lemma ae_same_event_of_zero_one
+    (hjoint : (κ ∘ₘ μ) ⊗ₘ π = (μ ⊗ₘ κ).map Prod.swap)
+    (hT : MeasurableSet T) {A : Set Ω} (hA : MeasurableSet A)
+    (hzero : ∀ᵐ b ∂(κ ∘ₘ μ), b ∈ T → π b A = 0 ∨ π b A = 1) :
+    ∀ᵐ a ∂μ, ∀ᵐ b ∂κ a, ∀ᵐ a' ∂π b, b ∈ T → (a ∈ A ↔ a' ∈ A) := by
+  have h : ∀ᵐ b ∂(κ ∘ₘ μ), ∀ᵐ a ∂π b, b ∈ T → (a ∈ A ↔ π b A = 1) := by
+    filter_upwards [hzero] with b hb
+    by_cases hbT : b ∈ T
+    · rcases hb hbT with h0 | h1
+      · filter_upwards [measure_eq_zero_iff_ae_notMem.mp h0] with a ha
+        simp [ha, h0]
+      · have hmem : ∀ᵐ a ∂π b, a ∈ A := (mem_ae_iff_prob_eq_one hA).mpr h1
+        filter_upwards [hmem] with a ha
+        simp [ha, h1]
+    · exact ae_of_all _ fun _ h' ↦ (hbT h').elim
+  have hp : ∀ᵐ p ∂(κ ∘ₘ μ) ⊗ₘ π, p.1 ∈ T → (p.2 ∈ A ↔ π p.1 A = 1) := by
+    refine Measure.ae_compProd_of_ae_ae ?_ h
+    exact MeasurableSet.imp (measurable_fst hT) (MeasurableSet.iff (measurable_snd hA)
+      (((π.measurable_coe hA).comp measurable_fst) (measurableSet_singleton 1)))
+  rw [hjoint] at hp
+  have hp' := Measure.ae_ae_of_ae_compProd (ae_of_ae_map measurable_swap.aemeasurable hp)
+  filter_upwards [hp', Measure.ae_ae_of_ae_comp h] with a ha ha'
+  filter_upwards [ha, ha'] with b hb hb'
+  filter_upwards [hb'] with a' ha' using fun ht ↦ (hb ht).trans (ha' ht).symm
+
+private lemma ae_same_eval_of_zero_one
+    (hjoint : (κ ∘ₘ μ) ⊗ₘ π = (μ ⊗ₘ κ).map Prod.swap)
+    (hT : MeasurableSet T)
+    (hzero : ∀ A : Set Ω, MeasurableSet A →
+      ∀ᵐ b ∂(κ ∘ₘ μ), b ∈ T → π b A = 0 ∨ π b A = 1)
+    (s : Set X) (hs : MeasurableSet s) :
+    ∀ᵐ a ∂μ, ∀ᵐ b ∂κ a, ∀ᵐ a' ∂π b, b ∈ T → κ a s = κ a' s := by
+  obtain ⟨C, hc, hm, hsep⟩ := exists_countable_separating ℝ≥0∞ MeasurableSet univ
+  have h : ∀ᵐ a ∂μ, ∀ᵐ b ∂κ a, ∀ᵐ a' ∂π b, ∀ U ∈ C, b ∈ T → (κ a s ∈ U ↔ κ a' s ∈ U) := by
+    simp_rw [ae_ball_iff hc]
+    intro U hU
+    have hA := κ.measurable_coe hs (hm U hU)
+    exact ae_same_event_of_zero_one hjoint hT hA (hzero _ hA)
+  filter_upwards [h] with a ha
+  filter_upwards [ha] with b hb
+  filter_upwards [hb] with a' ha' using fun ht ↦ hsep _ trivial _ trivial fun U hU ↦ ha' U hU ht
+
+/-- When the posterior gives every measurable prior event probability zero or one almost
+everywhere on `T`, almost every forward row charging `T` is dominated by the data law.
+For each prior event the swapped joint first compares membership of the sampled point with
+the posterior probability. Countably many such comparisons then identify the forward row
+of the sampled point with that of almost every posterior draw. -/
+private lemma absolutelyContinuous_on_zero_one [hc : CountableOrCountablyGenerated Ω X]
+    (hjoint : (κ ∘ₘ μ) ⊗ₘ π = (μ ⊗ₘ κ).map Prod.swap)
+    (hac : ∀ᵐ b ∂(κ ∘ₘ μ), π b ≪ μ) (hT : MeasurableSet T)
+    (hzero : ∀ A : Set Ω, MeasurableSet A →
+      ∀ᵐ b ∂(κ ∘ₘ μ), b ∈ T → π b A = 0 ∨ π b A = 1) :
+    ∀ᵐ a ∂μ, κ a T ≠ 0 → κ a ≪ κ ∘ₘ μ := by
+  have hnull {s : Set X} (hs : (κ ∘ₘ μ) s = 0) : ∀ᵐ a ∂μ, κ a s = 0 := by
+    simp_rw [measure_eq_zero_iff_ae_notMem] at hs ⊢
+    exact Measure.ae_ae_of_ae_comp hs
+  rcases hc.countableOrCountablyGenerated with hcount | hgen
+  · have h : ∀ᵐ a ∂μ, ∀ a' : Ω, a = a' → κ a' ≪ κ ∘ₘ μ := by
+      refine ae_all_iff.mpr fun a' ↦ ?_
+      by_cases ha' : κ a' ≪ κ ∘ₘ μ
+      · exact ae_of_all _ fun _ _ ↦ ha'
+      change ¬ ∀ ⦃s : Set X⦄, (κ ∘ₘ μ) s = 0 → κ a' s = 0 at ha'
+      push Not at ha'
+      obtain ⟨s, hs, hs'⟩ := ha'
+      filter_upwards [hnull hs] with a ha
+      rintro rfl
+      exact (hs' ha).elim
+    exact h.mono fun a ha _ ↦ ha a rfl
+  let C := generateSetAlgebra (countableGeneratingSet X)
+  have hC : C.Countable := countable_generateSetAlgebra countable_countableGeneratingSet
+  have hX : ‹SigmaAlgebra X› = generateFrom C :=
+    (generateFrom_generateSetAlgebra_eq.trans generateFrom_countableGeneratingSet).symm
+  have h : ∀ᵐ a ∂μ, ∀ᵐ b ∂κ a, ∀ᵐ a' ∂π b, ∀ s ∈ C, b ∈ T → κ a s = κ a' s := by
+    simp_rw [ae_ball_iff hC]
+    intro s hs
+    refine ae_same_eval_of_zero_one hjoint hT hzero s ?_
+    rw [hX]
+    exact mem_generateFrom hs
+  filter_upwards [h, ae_same_eval_of_zero_one hjoint hT hzero univ .univ,
+    Measure.ae_ae_of_ae_comp hac] with a ha hu ha_ac
+  intro hpos s hs
+  obtain ⟨b, hbT, hb, hbu, hb_ac⟩ := Measure.exists_mem_of_measure_ne_zero_of_ae hpos
+    (ae_restrict_of_ae (ha.and (hu.and ha_ac)))
+  obtain ⟨a', ha', hu', hnull'⟩ := (hb.and (hbu.and (hb_ac.ae_le (hnull hs)))).exists
+  have he : κ a = κ a' := ext_of_generate_finite C hX
+    isSetAlgebra_generateSetAlgebra.isPiSystem (fun t ht ↦ ha' t ht hbT) (hu' hbT)
+  exact he.symm ▸ hnull'
+
+end ForwardRows
+
+section ReverseRows
+
+variable {Ω X : Type*} [SigmaAlgebra Ω] [SigmaAlgebra X]
+
+private lemma countable_left_tests {F : Set (Ω × X)} (hF : MeasurableSet F) :
+    ∃ C : Set (Set Ω), C.Countable ∧ (∀ s ∈ C, MeasurableSet s) ∧
+      ∀ a c : Ω, (∀ s ∈ C, a ∈ s ↔ c ∈ s) → ∀ b : X, (a, b) ∈ F ↔ (c, b) ∈ F := by
+  rw [← generateFrom_prod] at hF
+  induction hF using generateFrom_induction with
+  | basic u hu =>
+    obtain ⟨s, hs, t, _, rfl⟩ := hu
+    refine ⟨{s}, countable_singleton _, by simpa using (show MeasurableSet s from hs),
+      fun a c hac b ↦ ?_⟩
+    exact and_congr (hac s (mem_singleton _)) Iff.rfl
+  | empty => exact ⟨∅, countable_empty, by simp, by simp⟩
+  | compl u _ hu =>
+    obtain ⟨C, hc, hm, he⟩ := hu
+    exact ⟨C, hc, hm, fun a c hac b ↦ not_congr (he a c hac b)⟩
+  | iUnion f _ hf =>
+    choose C hc hm he using hf
+    refine ⟨⋃ n, C n, countable_iUnion hc, ?_, ?_⟩
+    · intro s hs
+      obtain ⟨n, hn⟩ := mem_iUnion.1 hs
+      exact hm n s hn
+    · intro a c hac b
+      simp only [mem_iUnion]
+      exact exists_congr fun n ↦ he n a c (fun s hs ↦ hac s (mem_iUnion.2 ⟨n, hs⟩)) b
+
+variable {μ : Measure Ω} {κ : Kernel Ω X} [IsFiniteKernel κ]
+  [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel]
+  {π : Kernel X Ω} [IsMarkovKernel π]
+
+private lemma null_on_zero_one_strip (hπ : π ∈ κ†μ) (h_ac : ∀ᵐ a ∂μ, κ a ≪ κ ∘ₘ μ)
+    {F : Set (Ω × X)} (hF : MeasurableSet F) (hsec : ∀ b, μ {a | (a, b) ∈ F} = 0)
+    {T : Set X} (hT : MeasurableSet T)
+    (h01 : ∀ A : Set Ω, MeasurableSet A → ∀ᵐ b ∂(κ ∘ₘ μ), b ∈ T → π b A = 0 ∨ π b A = 1) :
+    (μ ⊗ₘ κ) (F ∩ (univ ×ˢ T)) = 0 := by
+  obtain ⟨C, hc, hm, he⟩ := countable_left_tests hF
+  have hcode (s : Set Ω) (hs : MeasurableSet s) :
+      ∀ᵐ b ∂(κ ∘ₘ μ), ∀ᵐ a ∂π b, b ∈ T → (a ∈ s ↔ π b s = 1) := by
+    filter_upwards [h01 s hs] with b hb
+    by_cases hbt : b ∈ T
+    · rcases hb hbt with hz | ho
+      · filter_upwards [measure_eq_zero_iff_ae_notMem.1 hz] with a ha
+        simp [ha, hz]
+      · have hh : ∀ᵐ a ∂π b, a ∈ s := (mem_ae_iff_prob_eq_one hs).2 ho
+        filter_upwards [hh] with a ha using fun _ ↦ iff_of_true ha ho
+    · simp [hbt]
+  have hcode' (s : Set Ω) (hs : MeasurableSet s) :
+      ∀ᵐ a ∂μ, ∀ᵐ b ∂κ a, b ∈ T → (a ∈ s ↔ π b s = 1) := by
+    have h : ∀ᵐ p ∂((κ ∘ₘ μ) ⊗ₘ π), p.1 ∈ T → (p.2 ∈ s ↔ π p.1 s = 1) := by
+      apply Measure.ae_compProd_of_ae_ae _ (hcode s hs)
+      refine MeasurableSet.imp ?_ (MeasurableSet.iff ?_ ?_)
+      · exact measurable_fst hT
+      · exact measurable_snd hs
+      · exact measurableSet_eq_fun ((π.measurable_coe hs).comp measurable_fst) measurable_const
+    rw [compProd_posterior_eq_map_swap hπ] at h
+    exact Measure.ae_ae_of_ae_compProd (ae_of_ae_map measurable_swap.aemeasurable h)
+  have hfst : π ∘ₘ (κ ∘ₘ μ) ≪ μ := by
+    rw [← Measure.snd_compProd, compProd_posterior_eq_map_swap hπ, Measure.snd_map_swap]
+    refine Measure.AbsolutelyContinuous.mk fun s hs hz ↦ ?_
+    rw [Measure.fst_apply hs, ← Set.prod_univ, Measure.compProd_apply_prod hs .univ,
+      Measure.restrict_eq_zero.2 hz, lintegral_zero_measure]
+  rw [measure_eq_zero_iff_ae_notMem]
+  refine Measure.ae_compProd_of_ae_ae (hF.inter (.prod .univ hT)).compl ?_
+  have hsim := (ae_ball_iff hc).2 fun s hs ↦ hcode' s (hm s hs)
+  filter_upwards [h_ac, hsim] with a ha hac
+  let D := {c | ∀ s ∈ C, a ∈ s ↔ c ∈ s}
+  by_cases hz : μ D = 0
+  · have hda : ∀ᵐ b ∂(κ ∘ₘ μ), ∀ᵐ c ∂π b, c ∉ D :=
+      Measure.ae_ae_of_ae_comp (measure_eq_zero_iff_ae_notMem.1 (hfst hz))
+    have hd : ∀ᵐ b ∂(κ ∘ₘ μ), ∀ᵐ c ∂π b, ∀ s ∈ C, b ∈ T → (c ∈ s ↔ π b s = 1) := by
+      simp only [ae_ball_iff hc]
+      exact fun s hs ↦ hcode s (hm s hs)
+    filter_upwards [ha.ae_le hda, ha.ae_le hd, (ae_ball_iff hc).2 hac] with b hb hbc hab
+    intro hmem
+    obtain ⟨c, hcD, hc'⟩ := (hb.and hbc).exists
+    exact hcD fun s hs ↦ (hab s hs hmem.2.2).trans (hc' s hs hmem.2.2).symm
+  · exact ae_of_all _ fun b hmem ↦ hz (measure_mono_null
+      (fun c hcD ↦ (he a c hcD b).1 hmem.1) (hsec b))
+
+end ReverseRows
+
+section Comparison
+
+variable {Ω 𝓧 : Type*} [SigmaAlgebra Ω] [SigmaAlgebra 𝓧]
+  {κ : Kernel Ω 𝓧} {μ : Measure Ω} {η : Kernel 𝓧 Ω}
+  [IsFiniteKernel κ] [IsFiniteKernel η] {ν : Measure 𝓧}
+
+/-- On the active rows, a draw almost surely has positive predictive mass
+for each fixed measurable event containing it. -/
+private lemma null_inter_zero_predictive
+    (hη : ν ⊗ₘ η = (μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable)
+    {H : Set 𝓧} (hH : MeasurableSet H) :
+    ν (H ∩ {b | (κ ∘ₖ η) b H = 0} ∩ {b | η b univ ≠ 0}) = 0 := by
+  let D := H ∩ {b | (κ ∘ₖ η) b H = 0} ∩ {b | η b univ ≠ 0}
+  let A := {a | κ a H = 0}
+  have hD : MeasurableSet D :=
+    (hH.inter ((κ ∘ₖ η).measurable_coe hH (measurableSet_singleton _))).inter
+      (η.measurable_coe .univ (measurableSet_singleton 0).compl)
+  have hA : MeasurableSet A := κ.measurable_coe hH (measurableSet_singleton _)
+  have hπ : ∫⁻ b in D, η b A ∂ν = 0 := by
+    rw [← Measure.compProd_apply_prod hD hA, hη,
+      Measure.map_apply (hD.prod hA) measurable_swap.aemeasurable,
+      Set.preimage_swap_prod, Measure.compProd_apply_prod hA hD,
+      lintegral_eq_zero_iff (κ.measurable_coe hD)]
+    filter_upwards [ae_restrict_mem hA] with a ha
+    exact measure_mono_null (inter_subset_left.trans inter_subset_left) ha
+  rw [setLIntegral_eq_zero_iff hD (η.measurable_coe hA)] at hπ
+  apply measure_eq_zero_iff_ae_notMem.2
+  filter_upwards [hπ] with b hb hbD
+  have ha : ∀ᵐ a ∂η b, a ∈ A := (Kernel.comp_null b hH).1 hbD.1.2
+  have he : A =ᵐ[η b] univ := ha.mono fun a h ↦ propext (iff_of_true h (mem_univ a))
+  exact hbD.2 ((measure_congr he).symm.trans (hb hbD))
+
+private lemma measurable_predictive_section (L : Kernel 𝓧 𝓧) [IsFiniteKernel L]
+    {E : Set (Ω × 𝓧)} (hE : MeasurableSet E) :
+    Measurable fun p : Ω × 𝓧 ↦ L p.2 (Prod.mk p.1 ⁻¹' E) := by
+  let T := {p : (Ω × 𝓧) × 𝓧 | (p.1.1, p.2) ∈ E}
+  have hT : MeasurableSet T := measurable_fst.fst.prodMk measurable_snd hE
+  exact Kernel.measurable_kernel_prodMk_left (κ := Kernel.prodMkLeft Ω L) hT
+
+/-- Domination of the forward kernel follows from the posterior's domination and
+the vanishing of the joint law on events with null data sections. -/
+private lemma absolutelyContinuous_of_posterior_of_null_sections
+    [SigmaAlgebra.CountableOrCountablyGenerated Ω 𝓧]
+    (hη : ν ⊗ₘ η = (μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable)
+    (h_ac : ∀ᵐ b ∂ν, η b ≪ μ)
+    (hnull : ∀ F : Set (Ω × 𝓧), MeasurableSet F →
+      (∀ a, ν (Prod.mk a ⁻¹' F) = 0) → (μ ⊗ₘ κ) F = 0) :
+    ∀ᵐ a ∂μ, κ a ≪ ν := by
+  have he : κ ∘ₘ μ = ν.withDensity fun b ↦ η b univ := by
+    rw [← fst_map_swap_compProd, ← hη]
     ext s hs
     rw [Measure.fst_apply hs, ← Set.prod_univ, Measure.compProd_apply_prod hs .univ,
       withDensity_apply _ hs]
-  have : SFinite (μ.restrict A) := by
-    refine sFinite_of_absolutelyContinuous (ν := η₀ ∘ₘ (κ ∘ₘ μ))
-      (Measure.AbsolutelyContinuous.mk fun s hs hs0 ↦ ?_)
-    rw [h_fst, withDensity_apply _ hs, lintegral_eq_zero_iff (κ.measurable_coe .univ)] at hs0
-    have h0 : ∀ᵐ ω ∂μ.restrict s, ω ∉ A := hs0.mono fun ω hω hωA ↦ hωA hω
-    have h1 : μ (A ∩ s) = 0 := by
-      rw [ae_iff, Measure.restrict_apply' hs] at h0
-      simpa using h0
-    rwa [Measure.restrict_apply hs, Set.inter_comm]
-  have : ((μ.restrict A ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel :=
-    h_joint ▸ inferInstance
-  have hη' : η ∈ κ†(μ.restrict A) := by
-    rw [mem_posterior_iff_mem_condKernel,
-      Measure.mem_condKernel_congr (ρ' := (μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable)
-        (by rw [h_joint])]
-    exact mem_posterior_iff_mem_condKernel.1 hη
-  have h_null : ∀ᵐ b ∂(κ ∘ₘ μ), η b Aᶜ = 0 := by
-    have := hasCompProd_of_mem_posterior hη
-    have h0 : ((κ ∘ₘ μ) ⊗ₘ η) (Set.univ ×ˢ Aᶜ) = 0 := by
-      rw [compProd_posterior_eq_map_swap hη,
-        Measure.map_apply (MeasurableSet.univ.prod hA.compl) measurable_swap.aemeasurable,
-        Set.preimage_swap_prod, Measure.compProd_apply_prod hA.compl .univ]
-      refine (lintegral_congr_ae ?_).trans lintegral_zero
-      filter_upwards [ae_restrict_mem hA.compl] with ω hω
-      simp [h_zero ω hω]
-    rw [Measure.compProd_apply_prod .univ hA.compl, Measure.restrict_univ,
-      lintegral_eq_zero_iff (η.measurable_coe hA.compl)] at h0
-    exact h0
-  have h_ac' : ∀ᵐ b ∂(κ ∘ₘ μ.restrict A), η b ≪ μ.restrict A := by
-    rw [h_comp]
-    filter_upwards [h_ac, h_null] with b hb hb0
-    refine Measure.AbsolutelyContinuous.mk fun s hs hs0 ↦ le_antisymm ?_ zero_le
-    rw [Measure.restrict_apply hs] at hs0
-    calc η b s ≤ η b (s ∩ A) + η b (s \ A) := measure_le_inter_add_sdiff _ _ _
-      _ = 0 := by rw [hb hs0, measure_mono_null (fun x hx ↦ hx.2) hb0, add_zero]
-  have h := absolutelyContinuous_of_posterior_of_sFinite (μ := μ.restrict A) hη' h_ac'
-  rw [h_comp, ae_restrict_iff' hA] at h
-  filter_upwards [h] with ω hω
-  by_cases hωA : ω ∈ A
-  · exact hω hωA
-  · rw [h_zero ω hωA]
-    exact Measure.AbsolutelyContinuous.zero _
+  have hdom : κ ∘ₘ μ ≪ ν := he.symm ▸ withDensity_absolutelyContinuous ν _
+  let B := {b | η b univ ≠ 0}
+  have hB : MeasurableSet B := η.measurable_coe .univ (measurableSet_singleton 0).compl
+  have hact : ∀ᵐ b ∂(κ ∘ₘ μ), b ∈ B := by
+    rw [he, ae_withDensity_iff (η.measurable_coe .univ)]
+    exact Filter.Eventually.of_forall fun _ ↦ id
+  have hactive : ∀ᵐ p ∂(μ ⊗ₘ κ), p.2 ∈ B :=
+    Measure.ae_compProd_of_ae_ae (measurable_snd hB) (Measure.ae_ae_of_ae_comp hact)
+  let L := κ ∘ₖ η
+  have hJ : μ ⊗ₘ κ ≪ μ ⊗ₘ (L ∘ₖ κ) := by
+    refine Measure.AbsolutelyContinuous.mk fun E hE h0 ↦ ?_
+    let Z := {p : Ω × 𝓧 | L p.2 (Prod.mk p.1 ⁻¹' E) = 0}
+    have hZ : MeasurableSet Z := measurable_predictive_section L hE (measurableSet_singleton 0)
+    have hF : (μ ⊗ₘ κ) (E ∩ Z ∩ Prod.snd ⁻¹' B) = 0 :=
+      hnull _ ((hE.inter hZ).inter (measurable_snd hB)) fun a ↦
+        null_inter_zero_predictive hη (H := Prod.mk a ⁻¹' E) (measurable_prodMk_left hE)
+    have hfull : ∀ᵐ p ∂(μ ⊗ₘ κ), p ∈ Z := by
+      rw [Measure.compProd_apply hE, Measure.HasCompProd.lintegral_eq_zero_iff hE] at h0
+      refine Measure.ae_compProd_of_ae_ae hZ ?_
+      filter_upwards [h0] with a ha
+      exact (Kernel.comp_null (κ := κ) (η := L) a (s := Prod.mk a ⁻¹' E)
+        (measurable_prodMk_left hE)).1 ha
+    exact (measure_congr (show E =ᵐ[μ ⊗ₘ κ] E ∩ Z ∩ Prod.snd ⁻¹' B from
+      (hfull.and hactive).mono fun _ hp ↦
+        propext ⟨fun h ↦ ⟨⟨h, hp.1⟩, hp.2⟩, fun h ↦ h.1.1⟩)).trans hF
+  have hac : ∀ᵐ b ∂(κ ∘ₘ μ), η b ≪ μ := ae_iff.mpr (hdom (ae_iff.mp h_ac))
+  filter_upwards [hJ.kernel_of_compProd, Measure.ae_ae_of_ae_comp hac] with a ha ha'
+  refine ha.trans (Measure.AbsolutelyContinuous.mk fun H hH h0 ↦ ?_)
+  rw [Kernel.comp_null a hH]
+  filter_upwards [ha'] with b hb
+  exact (hb.comp_right κ) (hdom h0)
 
-lemma absolutelyContinuous_posterior_iff [SigmaAlgebra.CountableOrCountablyGenerated Ω 𝓧]
-    [SigmaAlgebra.CountableOrCountablyGenerated 𝓧 Ω] [SFinite (κ ∘ₘ μ)] [IsFiniteKernel κ]
-    (hη : η ∈ κ†μ) :
-    (∀ᵐ b ∂(κ ∘ₘ μ), η b ≪ μ) ↔ ∀ᵐ ω ∂μ, κ ω ≪ κ ∘ₘ μ :=
-  ⟨absolutelyContinuous_of_posterior hη, fun h ↦ absolutelyContinuous_posterior h hη⟩
+end Comparison
+
+section Domination
+
+variable {Ω X : Type*} [SigmaAlgebra Ω] [SigmaAlgebra X] {μ : Measure Ω}
+  {κ : Kernel Ω X} [IsFiniteKernel κ] {π η : Kernel X Ω} [IsMarkovKernel π]
+  [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel]
+
+/-- A joint event invisible on all finite data cuts is supported on a set on which each
+measurable prior test has posterior probability zero or one almost everywhere. -/
+private lemma null_of_finite_cuts_and_zero_one (hp : π ∈ κ†μ)
+    {F : Set (Ω × X)} (hF : MeasurableSet F)
+    (hcut : ∀ C : Set X, MeasurableSet C → (κ ∘ₘ μ) C < ∞ →
+      (μ ⊗ₘ κ) (F ∩ (univ ×ˢ C)) = 0)
+    (hstrip : ∀ T : Set X, MeasurableSet T →
+      (∀ A : Set Ω, MeasurableSet A → ∀ᵐ b ∂(κ ∘ₘ μ), b ∈ T → π b A = 0 ∨ π b A = 1) →
+      (μ ⊗ₘ κ) (F ∩ (univ ×ˢ T)) = 0) :
+    (μ ⊗ₘ κ) F = 0 := by
+  let T := {b | π b ((fun a ↦ (a, b)) ⁻¹' F) ≠ 0}
+  have hT : MeasurableSet T :=
+    Kernel.measurable_kernel_prodMk_right hF (measurableSet_singleton 0).compl
+  have htest (C : Set X) (hC : MeasurableSet C) :
+      (μ ⊗ₘ κ) (F ∩ (univ ×ˢ C)) = 0 ↔ ∀ᵐ b ∂(κ ∘ₘ μ), b ∈ C → b ∉ T := by
+    have hE := measurable_swap (hF.inter (.prod .univ hC))
+    have he : ((κ ∘ₘ μ) ⊗ₘ π) (Prod.swap ⁻¹' (F ∩ (univ ×ˢ C))) =
+        (μ ⊗ₘ κ) (F ∩ (univ ×ˢ C)) := by
+      rw [compProd_posterior_eq_map_swap hp, Measure.map_apply hE measurable_swap.aemeasurable]
+      rfl
+    rw [← he, measure_eq_zero_iff_ae_notMem, Measure.ae_compProd_iff hE.compl]
+    apply Filter.eventually_congr
+    refine Filter.Eventually.of_forall fun b ↦ ?_
+    have ht : b ∉ T ↔ ∀ᵐ a ∂π b, (a, b) ∉ F := by
+      simp only [T, mem_ofPred_eq, not_not, measure_eq_zero_iff_ae_notMem, mem_preimage]
+    by_cases hb : b ∈ C <;> simp [hb, ht]
+  have hpure (C : Set X) (hc : C ⊆ T) (hC : MeasurableSet C) :
+      (κ ∘ₘ μ) C = 0 ∨ (κ ∘ₘ μ) C = ∞ := by
+    by_cases h : (κ ∘ₘ μ) C = ∞
+    · exact Or.inr h
+    left
+    apply measure_eq_zero_iff_ae_notMem.2
+    filter_upwards [(htest C hC).1 (hcut C hC (lt_top_iff_ne_top.2 h))] with b hb
+    exact fun hbc ↦ hb hbc (hc hbc)
+  have hz (A : Set Ω) (hA : MeasurableSet A) :
+      ∀ᵐ b ∂(κ ∘ₘ μ), b ∈ T → π b A = 0 ∨ π b A = 1 := by
+    have hfst := fst_map_swap_compProd κ μ
+    rw [← hfst]
+    apply Measure.ae_apply_eq_zero_or_one_of_mem_condKernel
+      (mem_posterior_iff_mem_condKernel.1 hp) hT _ hA
+    rw [hfst]
+    exact hpure
+  have hnull := (htest T hT).1 (hstrip T hT hz)
+  have := (htest univ .univ).2 (hnull.mono fun _ hb _ ht ↦ hb ht ht)
+  simpa using this
+
+/-- Posterior domination implies forward domination for arbitrary data laws. -/
+theorem absolutelyContinuous_of_posterior
+    [SigmaAlgebra.CountableOrCountablyGenerated Ω X] (hη : η ∈ κ†μ)
+    (hac : ∀ᵐ b ∂(κ ∘ₘ μ), η b ≪ μ) :
+    ∀ᵐ a ∂μ, κ a ≪ κ ∘ₘ μ := by
+  obtain ⟨π, _, hp⟩ := exists_isMarkovKernel_mem_posterior (κ := κ) (μ := μ)
+  have ha : ∀ᵐ b ∂(κ ∘ₘ μ), π b ≪ μ := by
+    filter_upwards [hac, Kernel.AEClass.eventuallyEq_of_mem hp hη] with b hb he
+    rwa [he]
+  have hj := compProd_posterior_eq_map_swap hp
+  refine absolutelyContinuous_of_posterior_of_null_sections hj ha fun F hF hn ↦ ?_
+  refine null_of_finite_cuts_and_zero_one hp hF (finite_cut_null hp F hF (.inl ⟨hn, ha⟩))
+    fun T hT hzero ↦ ?_
+  rw [measure_eq_zero_iff_ae_notMem, Measure.ae_compProd_iff (hF.inter (.prod .univ hT)).compl]
+  filter_upwards [absolutelyContinuous_on_zero_one hj ha hT hzero] with a had
+  by_cases h : κ a T = 0
+  · filter_upwards [measure_eq_zero_iff_ae_notMem.1 h] with b hb using fun h ↦ hb h.2.2
+  filter_upwards [measure_eq_zero_iff_ae_notMem.1 (had h (hn a))] with b hb using fun h ↦ hb h.1
+
+/-- Forward domination implies posterior domination for arbitrary data laws. -/
+theorem absolutelyContinuous_posterior_of_ac_comp
+    [SigmaAlgebra.CountableOrCountablyGenerated X Ω] (hη : η ∈ κ†μ)
+    (hac : ∀ᵐ a ∂μ, κ a ≪ κ ∘ₘ μ) :
+    ∀ᵐ b ∂(κ ∘ₘ μ), η b ≪ μ := by
+  obtain ⟨π, _, hp⟩ := exists_isMarkovKernel_mem_posterior (κ := κ) (μ := μ)
+  suffices ha : ∀ᵐ b ∂(κ ∘ₘ μ), π b ≪ μ by
+    filter_upwards [ha, Kernel.AEClass.eventuallyEq_of_mem hp hη] with b hb he
+    rwa [← he]
+  have hj : μ ⊗ₘ κ = ((κ ∘ₘ μ) ⊗ₘ π).map Prod.swap measurable_swap.aemeasurable := by
+    rw [compProd_posterior_eq_map_swap hp,
+      Measure.map_map measurable_swap.aemeasurable measurable_swap.aemeasurable]
+    exact Measure.map_id'.symm
+  refine absolutelyContinuous_of_posterior_of_null_sections hj hac fun F hF hn ↦ ?_
+  rw [compProd_posterior_eq_map_swap hp, Measure.map_apply hF measurable_swap.aemeasurable]
+  have hs := measurable_swap hF
+  refine null_of_finite_cuts_and_zero_one hp hs (finite_cut_null hp _ hs (.inr ⟨hn, hac⟩))
+    fun _ hT hzero ↦ ?_
+  exact null_on_zero_one_strip hp hac hs hn hT hzero
+
+/-- For finite forward kernels, posterior domination and forward domination are equivalent
+under the respective countability assumptions. Both assertions concern entire rows. -/
+theorem absolutelyContinuous_posterior_iff
+    [SigmaAlgebra.CountableOrCountablyGenerated Ω X]
+    [SigmaAlgebra.CountableOrCountablyGenerated X Ω] (hη : η ∈ κ†μ) :
+    (∀ᵐ b ∂(κ ∘ₘ μ), η b ≪ μ) ↔ ∀ᵐ a ∂μ, κ a ≪ κ ∘ₘ μ :=
+  ⟨absolutelyContinuous_of_posterior hη, absolutelyContinuous_posterior_of_ac_comp hη⟩
+
+end Domination
+
+end JointDomination
+
+section Density
+
+variable [μ.HasCompProd κ]
+  [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel] {η : Kernel 𝓧 Ω}
 
 section RadonNikodym
 
@@ -665,7 +1030,7 @@ lemma posterior_eq_withDensity (hf : κ.IsRNDeriv (Kernel.const Ω (κ ∘ₘ μ
 
 end RadonNikodym
 
-end AbsolutelyContinuous
+end Density
 
 section Semifinite
 

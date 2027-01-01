@@ -594,14 +594,14 @@ example (κ : Kernel ℝ ℝ) [IsMarkovKernel κ] [SigmaFinite (κ ∘ₘ volume
     ∀ᵐ b ∂(κ ∘ₘ volume), η b ≪ volume :=
   absolutelyContinuous_posterior h_ac hη
 
--- The converse needs only an s-finite law of the data, not an s-finite prior.
-example {μ : Measure ℝ} (κ : Kernel ℝ ℝ) [IsFiniteKernel κ] [SFinite (κ ∘ₘ μ)]
+-- Both implications apply to arbitrary data laws.
+example {μ : Measure ℝ} (κ : Kernel ℝ ℝ) [IsFiniteKernel κ]
     [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel]
     (η : Kernel ℝ ℝ) (hη : η ∈ κ†μ) (h_ac : ∀ᵐ b ∂(κ ∘ₘ μ), η b ≪ μ) :
     ∀ᵐ ω ∂μ, κ ω ≪ κ ∘ₘ μ :=
   absolutelyContinuous_of_posterior hη h_ac
 
-example {μ : Measure ℝ} (κ : Kernel ℝ ℝ) [IsFiniteKernel κ] [SFinite (κ ∘ₘ μ)]
+example {μ : Measure ℝ} (κ : Kernel ℝ ℝ) [IsFiniteKernel κ]
     [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel]
     (η : Kernel ℝ ℝ) (hη : η ∈ κ†μ) :
     (∀ᵐ b ∂(κ ∘ₘ μ), η b ≪ μ) ↔ ∀ᵐ ω ∂μ, κ ω ≪ κ ∘ₘ μ :=
