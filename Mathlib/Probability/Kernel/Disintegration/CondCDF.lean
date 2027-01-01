@@ -7,6 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
 public import Mathlib.MeasureTheory.Measure.Prod
+public import Mathlib.MeasureTheory.Measure.Semifinite
 public import Mathlib.Order.Filter.Germ.Representative
 public import Mathlib.Probability.Kernel.Disintegration.CDFToKernel
 
@@ -31,6 +32,16 @@ conditional cdf of `ρ` exists and that any two of them agree `ρ.fst`-almost ev
 conditional cdf is determined up to such modifications. It is the exact domain of
 `ProbabilityTheory.condCDF ρ`, the `ρ.fst`-almost-everywhere class of the conditional cdfs of `ρ`,
 which is canonical: no conditional cdf is chosen.
+
+The exact criterion in `ProbabilityTheory.hasUniqueCondCDF_iff` requires a semifinite first
+marginal and measurable densities for all real lower rays. On each finite vertical cut the
+rational densities agree almost everywhere with a finite conditional cdf. Right continuity
+identifies the extension on that cut at every real argument. Comparing with each supplied
+real density on finite cuts then gives agreement almost everywhere on the base, so the
+integral identity holds even on sets of infinite measure. For s-finite joint measures this
+criterion reduces to σ-finiteness of the first marginal. See
+`FidelityTest.Probability.Kernel.CondCDFDomain` for the irrational cut and the failure of
+finite-cut recovery to supply a measurable density on a nonlocalizable space.
 
 Instance search derives `HasUniqueCondCDF ρ` from `SigmaFinite ρ.fst`
 (`ProbabilityTheory.hasUniqueCondCDF_of_sigmaFinite_fst`), which it finds for a finite measure `ρ`
@@ -102,7 +113,7 @@ finite measure `ρ' := ρ.withDensity fun p ↦ w p.1`, using the Radon-Nikodym 
 itself, which are also densities of the rays of `ρ'` with respect to `ρ'.fst`. The weight `w` is
 then divided out of the identity for the rays.
 
-Uniqueness follows from `MeasureTheory.ae_eq_of_forall_setLIntegral_eq_of_sigmaFinite` at rational
+Uniqueness follows from `MeasureTheory.ae_eq_of_forall_setLIntegral_eq_of_semifinite` at rational
 points and the right continuity of Stieltjes functions.
 
 This construction is not canonical: Radon-Nikodym derivatives and conditional kernel CDFs are
@@ -484,12 +495,12 @@ private lemma exists_isCondCDF_of_sigmaFinite_fst (ρ : Measure (α × ℝ)) [Si
     (fun a ↦ ENNReal.coe_ne_zero.2 (hw_pos a).ne') (fun _ ↦ ENNReal.coe_ne_top)
     (hw_lt.trans ENNReal.one_lt_top).ne
 
-/-- Two conditional cdfs of a measure with σ-finite first marginal agree almost everywhere. -/
-private lemma ae_eq_of_isCondCDF_of_sigmaFinite (ρ : Measure (α × ℝ)) [SigmaFinite ρ.fst]
+/-- Two conditional cdfs of a measure with semifinite first marginal agree almost everywhere. -/
+lemma IsCondCDF.ae_eq {ρ : Measure (α × ℝ)} [Semifinite ρ.fst]
     {F G : α → StieltjesFunction ℝ} (hF : IsCondCDF ρ F) (hG : IsCondCDF ρ G) :
     ∀ᵐ a ∂ρ.fst, F a = G a := by
   have h_rat (q : ℚ) : ∀ᵐ a ∂ρ.fst, F a q = G a q := by
-    have h := ae_eq_of_forall_setLIntegral_eq_of_sigmaFinite (μ := ρ.fst)
+    have h := ae_eq_of_forall_setLIntegral_eq_of_semifinite (μ := ρ.fst)
       (hF.measurable q).ennreal_ofReal (hG.measurable q).ennreal_ofReal
       fun s hs _ ↦ by rw [hF.setLIntegral q hs, hG.setLIntegral q hs]
     filter_upwards [h] with a ha
@@ -505,9 +516,189 @@ private lemma ae_eq_of_isCondCDF_of_sigmaFinite (ρ : Measure (α × ℝ)) [Sigm
 instance (priority := 100) hasUniqueCondCDF_of_sigmaFinite_fst (ρ : Measure (α × ℝ))
     [SigmaFinite ρ.fst] : HasUniqueCondCDF ρ where
   exists_isCondCDF := exists_isCondCDF_of_sigmaFinite_fst ρ
-  ae_eq_of_isCondCDF := fun _ _ hF hG ↦ ae_eq_of_isCondCDF_of_sigmaFinite ρ hF hG
+  ae_eq_of_isCondCDF := fun _ _ hF hG ↦ hF.ae_eq hG
 
 end Construction
+
+/-! ### The exact domain of the conditional cdf -/
+
+/-- Average a cdf with its translate to the right by one unit. -/
+private noncomputable def shiftedAverage (F : StieltjesFunction ℝ) : StieltjesFunction ℝ where
+  toFun x := (F x + F (x - 1)) * (1 / 2)
+  mono' x y hxy := by
+    dsimp only
+    have h := F.mono hxy
+    have h' := F.mono (show x - 1 ≤ y - 1 by linarith)
+    linarith
+  right_continuous' x := by
+    have hc : ContinuousWithinAt (fun y : ℝ ↦ y - 1) (Ici x) x :=
+      continuousWithinAt_id.sub continuousWithinAt_const
+    have hm : MapsTo (fun y : ℝ ↦ y - 1) (Ici x) (Ici (x - 1)) :=
+      fun y hy ↦ show x - 1 ≤ y - 1 from by linarith [show x ≤ y from hy]
+    exact ((F.right_continuous x).add
+      ((F.right_continuous (x - 1)).comp (f := fun y : ℝ ↦ y - 1) hc hm)).mul_const (1 / 2 : ℝ)
+
+private lemma shiftedAverage_ne {F : StieltjesFunction ℝ}
+    (h₀ : Tendsto F atBot (𝓝 0)) (h₁ : Tendsto F atTop (𝓝 1)) :
+    F ≠ shiftedAverage F := by
+  intro h
+  have step (x : ℝ) : F (x + 1) = F x := by
+    have he : F (x + 1) = (F (x + 1) + F (x + 1 - 1)) * (1 / 2) :=
+      congrArg (fun G : StieltjesFunction ℝ ↦ G (x + 1)) h
+    rw [add_sub_cancel_right] at he
+    linarith
+  have hall (x : ℝ) : F x = 1 := by
+    have hn (n : ℕ) : F (x + n) = F x := by
+      induction n with
+      | zero => simp
+      | succ n ih => rw [Nat.cast_succ, ← add_assoc, step, ih]
+    have ht : Tendsto (fun n : ℕ ↦ F (x + n)) atTop (𝓝 1) :=
+      h₁.comp (tendsto_atTop_add_const_left _ x tendsto_natCast_atTop_atTop)
+    simp_rw [hn] at ht
+    exact tendsto_nhds_unique tendsto_const_nhds ht
+  have he : Tendsto (fun _ : ℝ ↦ (1 : ℝ)) atBot (𝓝 0) :=
+    h₀.congr hall
+  exact one_ne_zero (tendsto_nhds_unique tendsto_const_nhds he)
+
+/-- Uniqueness of a conditional cdf forces semifiniteness of the first marginal.
+On a positive set with no subset of finite positive measure, mixing with a translate
+preserves all ray integrals, yet changes each distribution function on that set. -/
+theorem HasUniqueCondCDF.semifinite_fst (ρ : Measure (α × ℝ)) [HasUniqueCondCDF ρ] :
+    Semifinite ρ.fst := by
+  classical
+  obtain ⟨F, hF⟩ := HasUniqueCondCDF.exists_isCondCDF (ρ := ρ)
+  constructor
+  intro s hs hpos
+  by_contra htop
+  push Not at htop
+  have hμ : ρ.fst + ρ.fst.restrict s = ρ.fst := by
+    ext t ht
+    rw [Measure.add_apply, Measure.restrict_apply ht]
+    rcases eq_zero_or_pos (ρ.fst (t ∩ s)) with hz | hp
+    · rw [hz, add_zero]
+    · have htop' : ∞ ≤ ρ.fst t :=
+        (htop _ inter_subset_right (ht.inter hs) hp).trans (measure_mono inter_subset_left)
+      simp [top_unique htop']
+  let G : α → StieltjesFunction ℝ := fun a ↦ if a ∈ s then shiftedAverage (F a) else F a
+  have hm (x : ℝ) : Measurable fun a ↦ G a x := by
+    have he : (fun a ↦ G a x) = s.piecewise
+        (fun a ↦ (F a x + F a (x - 1)) * (1 / 2)) (fun a ↦ F a x) := by
+      funext a
+      by_cases ha : a ∈ s <;> simp [G, ha, shiftedAverage]
+    rw [he]
+    exact (((hF.measurable x).add (hF.measurable (x - 1))).mul_const (1 / 2 : ℝ)).piecewise
+      hs (hF.measurable x)
+  have hG : IsCondCDF ρ G := by
+    refine ⟨hm, fun a ↦ ?_, fun a ↦ ?_, fun x t ht ↦ ?_⟩
+    · dsimp [G]
+      split
+      · have h := hF.tendsto_atBot_zero a
+        simpa [shiftedAverage, Function.comp_def, sub_eq_add_neg] using
+          (h.add (h.comp (tendsto_atBot_add_const_right _ (-1 : ℝ) tendsto_id))).mul_const
+            (1 / 2 : ℝ)
+      · exact hF.tendsto_atBot_zero a
+    · dsimp [G]
+      split
+      · have h := hF.tendsto_atTop_one a
+        have he : (1 + 1) * (1 / 2 : ℝ) = 1 := by norm_num
+        simpa only [shiftedAverage, Function.comp_def, sub_eq_add_neg, he, id_eq] using
+          (h.add (h.comp (tendsto_atTop_add_const_right _ (-1 : ℝ) tendsto_id))).mul_const
+            (1 / 2 : ℝ)
+      · exact hF.tendsto_atTop_one a
+    · rw [← hF.setLIntegral x ht]
+      apply le_antisymm
+      · refine lintegral_mono fun a ↦ ENNReal.ofReal_le_ofReal ?_
+        by_cases ha : a ∈ s
+        · simp only [G, ha, ite_true, shiftedAverage]
+          linarith [(F a).mono (show x - 1 ≤ x by linarith)]
+        · simp [G, ha]
+      · let g := fun a ↦ ENNReal.ofReal (G a x)
+        calc
+          _ ≤ ∫⁻ a in t, g a + s.indicator g a ∂ρ.fst := by
+            apply lintegral_mono
+            intro a
+            by_cases ha : a ∈ s
+            · dsimp only [g]
+              rw [indicator_of_mem ha]
+              refine (ENNReal.ofReal_le_ofReal ?_).trans ENNReal.ofReal_add_le
+              simp only [G, ha, ite_true, shiftedAverage]
+              linarith [hF.nonneg a (x - 1)]
+            · simp [g, G, ha]
+          _ = _ := by
+            rw [lintegral_add_left (hm x).ennreal_ofReal, lintegral_indicator hs,
+              Measure.restrict_comm hs, ← lintegral_add_measure, ← Measure.restrict_add, hμ]
+  apply hpos.ne'
+  apply measure_eq_zero_iff_ae_notMem.2
+  filter_upwards [HasUniqueCondCDF.ae_eq_of_isCondCDF hF hG] with a ha has
+  exact shiftedAverage_ne (hF.tendsto_atBot_zero a) (hF.tendsto_atTop_one a)
+    (by simpa [G, has] using ha)
+
+variable {ρ : Measure (α × ℝ)} in
+/-- If every real lower ray has a density, local finite conditional cdfs determine a global
+conditional cdf over a semifinite first marginal. -/
+theorem exists_isCondCDF_of_forall_withDensity [Semifinite ρ.fst]
+    (h : ∀ x : ℝ, ∃ d : α → ℝ≥0∞, Measurable d ∧ ρ.fst.withDensity d = ρ.IicSnd x) :
+    ∃ F, IsCondCDF ρ F := by
+  choose d hd he using h
+  let f (a : α) (q : ℚ) := (min (d q a) 1).toReal
+  have hf : Measurable f := Measurable.of_eval fun q : ℚ ↦
+    ((hd q).min measurable_const).ennreal_toReal
+  obtain ⟨F, hm, h₀, h₁, hF⟩ := exists_stieltjesFunction_of_measurable_rat hf
+  refine ⟨F, hm, h₀, h₁, ?_⟩
+  intro x s hs
+  suffices h : (fun a ↦ ENNReal.ofReal (F a x)) =ᵐ[ρ.fst] d x by
+    rw [lintegral_congr_ae (ae_restrict_of_ae h), ← withDensity_apply _ hs, he,
+      Measure.IicSnd_apply _ _ hs]
+  refine ae_eq_of_forall_setLIntegral_eq_of_semifinite (hm x).ennreal_ofReal (hd x)
+    fun t ht hfin ↦ ?_
+  let ν := ρ.restrict (Prod.fst ⁻¹' t)
+  have hν : ν.fst = ρ.fst.restrict t := by
+    ext u hu
+    rw [Measure.fst_apply hu, Measure.restrict_apply hu, Measure.fst_apply (hu.inter ht)]
+    exact Measure.restrict_apply (measurable_fst hu)
+  have : IsFiniteMeasure ν.fst := hν.symm ▸ isFiniteMeasure_restrict.2 hfin.ne
+  obtain ⟨G, hG⟩ := HasUniqueCondCDF.exists_isCondCDF (ρ := ν)
+  have hdG (y : ℝ) : d y =ᵐ[ρ.fst.restrict t] fun a ↦ ENNReal.ofReal (G a y) := by
+    rw [← hν]
+    refine ae_eq_of_forall_setLIntegral_eq_of_sigmaFinite (hd y) (hG.measurable y).ennreal_ofReal
+      fun u hu _ ↦ ?_
+    rw [hG.setLIntegral y hu, hν, Measure.restrict_restrict hu,
+      ← withDensity_apply _ (hu.inter ht), he, Measure.IicSnd_apply _ _ (hu.inter ht)]
+    unfold ν
+    rw [Measure.restrict_apply (hu.prod measurableSet_Iic)]
+    congr 1
+    ext p
+    simp [and_comm, and_left_comm]
+  have hrat : ∀ᵐ a ∂ρ.fst.restrict t, ∀ q : ℚ, f a q = G a q := by
+    refine ae_all_iff.2 fun q ↦ ?_
+    filter_upwards [hdG q] with a ha
+    have hle : ENNReal.ofReal (G a q) ≤ 1 := ENNReal.ofReal_le_one.mpr (hG.le_one a q)
+    simp only [f, ha, min_eq_left hle, ENNReal.toReal_ofReal (hG.nonneg a q)]
+  apply lintegral_congr_ae
+  filter_upwards [hrat, hdG x] with a ha hx
+  rw [hF a (G a) (hG.tendsto_atBot_zero a) (hG.tendsto_atTop_one a) ha, hx]
+
+/-- The first marginal must be semifinite, and every real lower ray must have a density.
+Rational rays determine a version but do not suffice to verify its existence. -/
+theorem hasUniqueCondCDF_iff (ρ : Measure (α × ℝ)) :
+    HasUniqueCondCDF ρ ↔ Semifinite ρ.fst ∧
+      ∀ x : ℝ, ∃ d : α → ℝ≥0∞, Measurable d ∧ ρ.fst.withDensity d = ρ.IicSnd x := by
+  constructor
+  · intro h
+    obtain ⟨F, hF⟩ := h.exists_isCondCDF
+    exact ⟨HasUniqueCondCDF.semifinite_fst ρ, fun x ↦
+      ⟨_, (hF.measurable x).ennreal_ofReal, hF.withDensity_eq x⟩⟩
+  · rintro ⟨_, hd⟩
+    exact ⟨exists_isCondCDF_of_forall_withDensity hd, fun _ _ hF hG ↦
+      hF.ae_eq hG⟩
+
+/-- For s-finite joint measures, uniqueness of the conditional cdf is equivalent to
+σ-finiteness of the first marginal. -/
+theorem hasUniqueCondCDF_iff_sigmaFinite_fst (ρ : Measure (α × ℝ)) [SFinite ρ] :
+    HasUniqueCondCDF ρ ↔ SigmaFinite ρ.fst := by
+  refine ⟨fun h ↦ ?_, fun _ ↦ inferInstance⟩
+  have := HasUniqueCondCDF.semifinite_fst ρ
+  exact Semifinite.sigmaFinite_of_sFinite _
 
 /-! ### Conditional cdf -/
 

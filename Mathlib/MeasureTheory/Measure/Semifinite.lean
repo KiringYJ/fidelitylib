@@ -64,4 +64,22 @@ theorem ae_eq_of_forall_setLIntegral_eq_of_semifinite [Semifinite μ] {f g : α 
     inter_eq_self_of_subset_right ht] at he
   exact hpos.ne' he
 
+/-- A semifinite s-finite measure is σ-finite. A countable family of finite-measure sets
+covers every finite-measure set up to a null set, so its complement is null by semifiniteness. -/
+theorem Semifinite.sigmaFinite_of_sFinite (μ : Measure α) [Semifinite μ] [SFinite μ] :
+    SigmaFinite μ := by
+  let C := {s : Set α | MeasurableSet s ∧ μ s < ∞}
+  obtain ⟨D, hD, hc, hcover⟩ :=
+    Measure.exists_ae_subset_biUnion_countable μ (C := C) fun _ hs ↦ hs.1
+  have hnull : μ (⋃₀ D)ᶜ = 0 := by
+    by_contra h
+    obtain ⟨t, ht, htm, hp, hf⟩ := Semifinite.exists_subset_measure_lt_top _
+      (MeasurableSet.sUnion hc fun _ hs ↦ (hD hs).1).compl (pos_of_ne_zero h)
+    exact hp.ne' (measure_mono_null (show t ⊆ t \ ⋃₀ D from fun _ hx ↦ ⟨hx, ht hx⟩)
+      (ae_le_set.1 (hcover t ⟨htm, hf⟩)))
+  refine Measure.sigmaFinite_of_countable (hc.insert (⋃₀ D)ᶜ) ?_ (by simp)
+  rintro s (rfl | hs)
+  · simp [hnull]
+  · exact (hD hs).2
+
 end MeasureTheory

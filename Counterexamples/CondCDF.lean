@@ -189,15 +189,8 @@ lemma isCondCDF_countOnAxis : IsCondCDF countOnAxis fun _ ↦ cdf (Measure.dirac
 marginal is not σ-finite. -/
 theorem hasUniqueCondCDF_countOnAxis : HasUniqueCondCDF countOnAxis where
   exists_isCondCDF := ⟨_, isCondCDF_countOnAxis⟩
-  ae_eq_of_isCondCDF F G hF hG := by
-    -- Testing against singletons, which have counting measure `1`, determines every value.
-    have h_apply {H : ℝ → StieltjesFunction ℝ} (hH : IsCondCDF countOnAxis H) (a x : ℝ) :
-        ENNReal.ofReal (H a x) = countOnAxis ({a} ×ˢ Iic x) := by
-      have := hH.setLIntegral x (measurableSet_singleton a)
-      rwa [fst_countOnAxis, lintegral_singleton, Measure.count_singleton, mul_one] at this
-    refine ae_of_all _ fun a ↦ ?_
-    ext x
-    exact (ENNReal.ofReal_eq_ofReal_iff (hF.nonneg a x) (hG.nonneg a x)).1
-      ((h_apply hF a x).trans (h_apply hG a x).symm)
+  ae_eq_of_isCondCDF _ _ hF hG := by
+    have : Semifinite countOnAxis.fst := by rw [fst_countOnAxis]; infer_instance
+    exact hF.ae_eq hG
 
 end Counterexample.CondCDF

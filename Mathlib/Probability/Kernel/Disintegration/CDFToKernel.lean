@@ -58,8 +58,9 @@ A conditional kernel CDF is determined only `(ν a)`-almost everywhere. The exis
 `IsRatCondKernelCDF` requires for `(ν a)`-almost every `b`, and uses the cdf of `dirac 0` at the
 other points. That value is an arbitrary choice: any measurable family of probability cdfs could be
 used on the exceptional null sets (`ProbabilityTheory.IsCondKernelCDF.congr`). The construction and
-its lemmas are therefore private and serve only as the witness of
-`ProbabilityTheory.IsRatCondKernelCDF.exists_isCondKernelCDF`.
+its auxiliary definitions are private. The existence statements
+`ProbabilityTheory.exists_stieltjesFunction_of_measurable_rat` and
+`ProbabilityTheory.IsRatCondKernelCDF.exists_isCondKernelCDF` leave the choice unspecified.
 
 -/
 
@@ -78,9 +79,7 @@ variable {α β : Type*} {mα : SigmaAlgebra α} {mβ : SigmaAlgebra β}
 
 `stieltjesOfMeasurableRat f hf` extends `f a` from `ℚ` to `ℝ` at every `a` where
 `IsRatStieltjesPoint f a` holds, and is the cdf of `dirac 0` at the other points. That value is an
-arbitrary choice, so the construction is private: it serves only as the witness of
-`ProbabilityTheory.IsRatCondKernelCDF.exists_isCondKernelCDF`, whose hypothesis confines the
-replacement to null sets. -/
+arbitrary choice. The public existence results specify agreement on the valid data. -/
 
 section ToRatCDF
 
@@ -192,6 +191,39 @@ private lemma measure_stieltjesOfMeasurableRat_Iic (hf : Measurable f) (a : α) 
 private lemma isProbabilityMeasure_stieltjesOfMeasurableRat (hf : Measurable f) (a : α) :
     IsProbabilityMeasure (stieltjesOfMeasurableRat f hf a).measure :=
   IsMeasurableRatCDF.instIsProbabilityMeasure_stieltjesFunction _ _
+
+/-- Realize measurable rational data by distribution functions wherever they admit such an
+extension. No particular choice of distribution is specified on the remaining points. -/
+theorem exists_stieltjesFunction_of_measurable_rat (hf : Measurable f) :
+    ∃ F : α → StieltjesFunction ℝ, (∀ x, Measurable fun a ↦ F a x) ∧
+      (∀ a, Tendsto (F a) atBot (𝓝 0)) ∧ (∀ a, Tendsto (F a) atTop (𝓝 1)) ∧
+      ∀ a (G : StieltjesFunction ℝ), Tendsto G atBot (𝓝 0) → Tendsto G atTop (𝓝 1) →
+        (∀ q : ℚ, f a q = G q) → F a = G := by
+  refine ⟨_, measurable_stieltjesOfMeasurableRat hf, tendsto_stieltjesOfMeasurableRat_atBot hf,
+    tendsto_stieltjesOfMeasurableRat_atTop hf, ?_⟩
+  intro a G h₀ h₁ h
+  have ha : IsRatStieltjesPoint f a := by
+    have he : f a = fun q : ℚ ↦ G q := funext h
+    constructor
+    · rw [he]
+      exact G.mono.comp Rat.cast_mono
+    · rw [he]
+      exact h₁.comp (tendsto_ratCast_atTop_iff (f := id) |>.2 tendsto_id)
+    · rw [he]
+      exact h₀.comp (tendsto_ratCast_atBot_iff (f := id) |>.2 tendsto_id)
+    · intro q
+      rw [he]
+      refine Eq.trans ?_ (G.iInf_rat_gt_eq q)
+      refine Equiv.iInf_congr ?_ ?_
+      · exact { toFun := fun t ↦ ⟨t.1, mod_cast t.2⟩
+                invFun := fun t ↦ ⟨t.1, mod_cast t.2⟩ }
+      · intro t
+        rfl
+  ext x
+  rw [← StieltjesFunction.iInf_rat_gt_eq (stieltjesOfMeasurableRat f hf a) x,
+    ← G.iInf_rat_gt_eq x]
+  exact iInf_congr fun r ↦ (stieltjesOfMeasurableRat_eq hf a r).trans
+    ((toRatCDF_of_isRatStieltjesPoint ha r).trans (h r))
 
 end ToRatCDF
 
