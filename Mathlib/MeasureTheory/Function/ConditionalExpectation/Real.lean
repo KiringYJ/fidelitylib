@@ -36,8 +36,8 @@ real-valued integrable function.
 
 The bounds do not assume that the measure is σ-finite on the sub-σ-algebra: a conditional
 expectation of an integrable function vanishes outside a set of `m` on which the measure is
-σ-finite (`MeasureTheory.exists_mem_sigmaFinite_trim_restrict`). The Radon-Nikodym statement
-assumes this σ-finiteness, and the uniform integrability a finite measure.
+σ-finite (`MeasureTheory.exists_mem_sigmaFinite_trim_restrict`). The Radon-Nikodym statement uses an
+explicit density of the trimmed signed measure. Uniform integrability assumes a finite measure.
 
 -/
 
@@ -54,30 +54,20 @@ namespace MeasureTheory
 
 variable {α : Type*} {m m0 : SigmaAlgebra α} {μ : Measure α}
 
-/-- The Radon-Nikodym derivative of `fμ` restricted to `m` with respect to `μ` restricted to `m` is
-a conditional expectation of an integrable `f` given `m`. -/
-theorem isCondExp_rnDeriv_withDensityᵥ (hm : m ≤ m0) [SigmaFinite (μ.trim hm)] {f : α → ℝ}
-    (hf : Integrable f μ) :
-    IsCondExp m μ f
-      (SignedMeasure.rnDeriv ((μ.withDensityᵥ f hf.hasBochnerDensity).trim hm) (μ.trim hm)) := by
-  let ν := (μ.withDensityᵥ f hf.hasBochnerDensity).trim hm
-  have hg := SignedMeasure.integrable_rnDeriv ν (μ.trim hm)
-  have hg' := integrable_of_integrable_trim hm hg
-  have hgm := (SignedMeasure.measurable_rnDeriv ν (μ.trim hm)).stronglyMeasurable
-  refine isCondExp_of_forall_setIntegral_eq hm hf (fun _ _ _ ↦ hg'.integrableOn) ?_ ?_
-  · intro s hs _
-    have he : integral (μ.restrict s) (SignedMeasure.rnDeriv ν (μ.trim hm))
-          hg'.restrict.bochnerIntegralExists =
-        integral (μ.restrict s) f hf.restrict.bochnerIntegralExists := by
-      rw [setIntegral_trim hm hgm hs hg'.restrict.bochnerIntegralExists,
-        ← withDensityᵥ_apply hg.hasBochnerDensity hs,
-        SignedMeasure.withDensityᵥ_rnDeriv_eq ν (μ.trim hm)
-          (hf.hasBochnerDensity.withDensityᵥ_trim_absolutelyContinuous hm),
-        hf.withDensityᵥ_trim_eq_integral hm hs]
-    simpa only [he, sub_self] using
-      (hasBochnerIntegral_integral (μ := μ.restrict s) hg'.restrict.bochnerIntegralExists).sub
-        (hasBochnerIntegral_integral hf.restrict.bochnerIntegralExists)
-  · exact hgm.aestronglyMeasurable
+/-- Every integrable density of the trimmed signed measure is a conditional expectation. -/
+theorem isCondExp_rnDeriv_withDensityᵥ (hm : m ≤ m0) {f g : α → ℝ} (hf : Integrable f μ)
+    (hg : SignedMeasure.IsRNDeriv ((μ.withDensityᵥ f hf.hasBochnerDensity).trim hm) (μ.trim hm) g) :
+    IsCondExp m μ f g := by
+  have hg' := hg.congr hg.integrable.1.ae_eq_mk
+  have hgm := hg.integrable.1.stronglyMeasurable_mk
+  have hgi := integrable_of_integrable_trim hm hg'.integrable
+  refine IsCondExp.congr_right ?_ (ae_eq_of_ae_eq_trim hg.integrable.1.ae_eq_mk.symm)
+  refine ⟨hgm.aestronglyMeasurable, fun _ _ _ ↦ hgi.integrableOn, fun s hs hfs ↦ ?_⟩
+  apply (L1.completedIntegral_eq_iff_integral_eq _ _).2
+  rw [setIntegral_trim hm hgm hs hgi.restrict.bochnerIntegralExists,
+    ← withDensityᵥ_apply hg'.integrable.hasBochnerDensity hs,
+    hg'.withDensityᵥ_eq (hf.hasBochnerDensity.withDensityᵥ_trim_absolutelyContinuous hm),
+    hf.withDensityᵥ_trim_eq_integral hm hs]
 
 section Support
 

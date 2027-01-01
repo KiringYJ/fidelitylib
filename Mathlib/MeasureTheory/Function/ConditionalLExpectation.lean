@@ -334,9 +334,9 @@ theorem exists_measurable_isCondLExp (hm : m ≤ m₀) [SigmaFinite (P.trim hm)]
     ∃ G, Measurable[m] G ∧ IsCondLExp m P X G := by
   have h := AbsolutelyContinuous.trim (withDensity_absolutelyContinuous P X) hm
   have : SFinite ((P.withDensity X).trim hm) := sFinite_of_absolutelyContinuous h
-  refine ⟨((P.withDensity X).trim hm).rnDeriv (P.trim hm), measurable_rnDeriv _ _,
-    (measurable_rnDeriv _ _).stronglyMeasurable.aestronglyMeasurable, fun s hs ↦ ?_⟩
-  rw [← setLIntegral_trim hm (measurable_rnDeriv _ _) hs, setLIntegral_rnDeriv' h hs,
+  obtain ⟨d, hd⟩ := exists_isRNDeriv ((P.withDensity X).trim hm) (P.trim hm)
+  refine ⟨d, hd.measurable, hd.measurable.stronglyMeasurable.aestronglyMeasurable, fun s hs ↦ ?_⟩
+  rw [← setLIntegral_trim hm hd.measurable hs, hd.setLIntegral_eq_of_measurable h hs,
     trim_measurableSet_eq hm hs, withDensity_apply _ (hm hs)]
 
 /-! ### The domain -/

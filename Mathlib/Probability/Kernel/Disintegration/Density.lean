@@ -42,13 +42,10 @@ There are two main applications of this construction.
 
 ## Construction of the density
 
-If we were interested only in a fixed `a : α`, then we could use the Radon-Nikodym derivative to
-build the density function `density κ ν`, as follows.
-```
-def density' (κ : Kernel α (γ × β)) (ν : kernel a γ) (a : α) (x : γ) (s : Set β) : ℝ :=
-  (((κ a).restrict (univ ×ˢ s)).fst.rnDeriv (ν a) x).toReal
-```
-However, we can't turn those functions for each `a` into a measurable function of the pair `(a, x)`.
+For a fixed parameter `a` and event `s`, a measurable Radon–Nikodym version of
+`((κ a).restrict (univ ×ˢ s)).fst` with respect to `ν a` gives a density. The derivative is a
+class modulo `ν a`-almost everywhere equality. Independent choices of representatives in the rows
+need not give a measurable function of the pair `(a, x)`.
 
 In order to obtain measurability through countability, we use the fact that the measurable space `γ`
 is countably generated. For each `n : ℕ`, we define (in the file

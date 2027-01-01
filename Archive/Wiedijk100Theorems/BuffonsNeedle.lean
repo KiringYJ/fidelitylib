@@ -92,7 +92,7 @@ variable
   (B : Ω → ℝ × ℝ)
   (hBₘ : Measurable B)
   /- `B` is uniformly distributed on `[-d/2, d/2] × [0, π]`. -/
-  (hB : pdf.IsUniform B ((Set.Icc (-d / 2) (d / 2)) ×ˢ (Set.Icc 0 π)) ℙ)
+  (hB : pdf.IsUniform B ((Set.Icc (-d / 2) (d / 2)) ×ˢ (Set.Icc 0 π)) ℙ MeasureTheory.volume)
 
 /--
 Projection of a needle onto the x-axis. The needle's center is at x-coordinate `x`, of length

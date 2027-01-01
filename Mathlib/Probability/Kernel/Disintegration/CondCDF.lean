@@ -84,9 +84,8 @@ This is why the domain is a class rather than the hypothesis `SigmaFinite ρ.fst
   in `a` and consists of probability cdfs is a conditional cdf.
 * `ProbabilityTheory.IsCondCDF.congr`: a measurable family of probability cdfs that agrees
   `ρ.fst`-almost everywhere with a conditional cdf is a conditional cdf.
-* `ProbabilityTheory.IsCondCDF.ofReal_ae_eq_rnDeriv`: if `ρ.fst` is σ-finite, every conditional cdf
-  `F` is a version of the Radon-Nikodym derivative of `ρ.IicSnd x` with respect to `ρ.fst`:
-  `ENNReal.ofReal (F a x) = (ρ.IicSnd x).rnDeriv ρ.fst a` for `ρ.fst`-almost every `a`.
+* `ProbabilityTheory.IsCondCDF.isRNDeriv`: every conditional cdf supplies measurable
+  Radon–Nikodym versions for every real lower ray.
 * `ProbabilityTheory.IsCondCDF.integrable`, `ProbabilityTheory.IsCondCDF.setIntegral`,
   `ProbabilityTheory.IsCondCDF.integral` and `ProbabilityTheory.IsCondCDF.isCondKernelCDF`: the
   statements about Bochner integrals and kernels hold for every conditional cdf of a finite measure.
@@ -308,12 +307,11 @@ lemma isCondKernelCDF [IsFiniteMeasure ρ] (hF : IsCondCDF ρ F) :
   tendsto_atBot_zero p := hF.tendsto_atBot_zero p.2
   setIntegral _ _ hs x := hF.setIntegral x hs
 
-/-- If `ρ.fst` is σ-finite, a conditional cdf is a version of the Radon-Nikodym derivative of
-`ρ.IicSnd x` with respect to `ρ.fst`, at every real `x`. -/
-lemma ofReal_ae_eq_rnDeriv [SigmaFinite ρ.fst] (hF : IsCondCDF ρ F) (x : ℝ) :
-    (fun a ↦ ENNReal.ofReal (F a x)) =ᵐ[ρ.fst] (ρ.IicSnd x).rnDeriv ρ.fst := by
+/-- Every real evaluation of a conditional cdf represents the corresponding ray density. -/
+lemma isRNDeriv (hF : IsCondCDF ρ F) (x : ℝ) :
+    (ρ.IicSnd x).IsRNDeriv ρ.fst (fun a ↦ ENNReal.ofReal (F a x)) := by
   rw [← hF.withDensity_eq x]
-  exact (Measure.rnDeriv_withDensity ρ.fst (hF.measurable x).ennreal_ofReal).symm
+  exact .of_withDensity _ (hF.measurable x).ennreal_ofReal
 
 end IsCondCDF
 
@@ -338,48 +336,6 @@ section Construction
 
 attribute [local instance] MeasureTheory.Measure.IsFiniteMeasure.IicSnd
   MeasureTheory.Measure.SigmaFinite.IicSnd
-
-/-- The Radon-Nikodym derivative of `ρ.IicSnd r` with respect to `ρ.fst`. When `ρ.fst` is σ-finite,
-it is a density of `ρ.IicSnd r`, so its real part is a version of the conditional cdf at the
-rational `r`. It is determined only `ρ.fst`-almost everywhere, and `rnDeriv` takes a fallback value
-without a Lebesgue decomposition. Without σ-finiteness it has no such meaning: for planar Lebesgue
-measure, `ρ.IicSnd r = ρ.fst` for every `r`, so it does not depend on `r`. This declaration is
-private: it is used only to construct a conditional cdf. -/
-private noncomputable def preCDF (ρ : Measure (α × ℝ)) (r : ℚ) : α → ℝ≥0∞ :=
-  Measure.rnDeriv (ρ.IicSnd r) ρ.fst
-
-private lemma measurable_preCDF {ρ : Measure (α × ℝ)} {r : ℚ} : Measurable (preCDF ρ r) :=
-  Measure.measurable_rnDeriv _ _
-
-private lemma measurable_preCDF' {ρ : Measure (α × ℝ)} :
-    Measurable fun a r ↦ (preCDF ρ r a).toReal := by
-  rw [measurable_pi_iff]
-  exact fun _ ↦ measurable_preCDF.ennreal_toReal
-
-private lemma withDensity_preCDF (ρ : Measure (α × ℝ)) (r : ℚ) [SigmaFinite ρ.fst] :
-    ρ.fst.withDensity (preCDF ρ r) = ρ.IicSnd r :=
-  Measure.absolutelyContinuous_iff_withDensity_rnDeriv_eq.mp (Measure.IicSnd_ac_fst ρ r)
-
-private lemma setLIntegral_preCDF_fst (ρ : Measure (α × ℝ)) (r : ℚ) {s : Set α}
-    (hs : MeasurableSet s) [SigmaFinite ρ.fst] :
-    ∫⁻ x in s, preCDF ρ r x ∂ρ.fst = ρ.IicSnd r s := by
-  rw [← withDensity_apply _ hs, withDensity_preCDF ρ r]
-
-private lemma monotone_preCDF (ρ : Measure (α × ℝ)) [SigmaFinite ρ.fst] :
-    ∀ᵐ a ∂ρ.fst, Monotone fun r ↦ preCDF ρ r a := by
-  simp_rw [Monotone, ae_all_iff]
-  refine fun r r' hrr' ↦ ae_le_of_forall_setLIntegral_le_of_sigmaFinite measurable_preCDF
-    fun s hs _ ↦ ?_
-  rw [setLIntegral_preCDF_fst ρ r hs, setLIntegral_preCDF_fst ρ r' hs]
-  exact Measure.IicSnd_mono ρ (mod_cast hrr') s
-
-private lemma preCDF_le_one (ρ : Measure (α × ℝ)) [SigmaFinite ρ.fst] :
-    ∀ᵐ a ∂ρ.fst, ∀ r, preCDF ρ r a ≤ 1 := by
-  rw [ae_all_iff]
-  refine fun r ↦ ae_le_of_forall_setLIntegral_le_of_sigmaFinite measurable_preCDF fun s hs _ ↦ ?_
-  rw [setLIntegral_preCDF_fst ρ r hs]
-  simp only [lintegral_one, Measure.restrict_apply, MeasurableSet.univ, univ_inter]
-  exact Measure.IicSnd_le_fst ρ r s
 
 /-! #### Reweighting by a function of the first coordinate
 
@@ -416,37 +372,48 @@ private lemma exists_isCondCDF_of_weight [SigmaFinite ρ.fst] (hw : Measurable w
   have h_Iic (x : ℝ) : ρ'.IicSnd x = (ρ.IicSnd x).withDensity w := IicSnd_withDensity_fst hw x
   have h_ac : ρ'.fst ≪ ρ.fst := h_fst ▸ withDensity_absolutelyContinuous _ _
   have : IsFiniteMeasure ρ' := Measure.isFiniteMeasure_withDensity_fst hw hw_int
-  -- `preCDF ρ q` is also a density of `ρ'.IicSnd q` with respect to `ρ'.fst`.
-  have h_pre (q : ℚ) : ρ'.fst.withDensity (preCDF ρ q) = ρ'.IicSnd q := by
-    rw [h_fst, h_Iic, ← withDensity_mul _ hw measurable_preCDF, mul_comm,
-      withDensity_mul _ measurable_preCDF hw, withDensity_preCDF]
+  choose d hd using fun q : ℚ ↦ Measure.exists_isRNDeriv (ρ.IicSnd q) ρ.fst
+  have he (q : ℚ) := (hd q).withDensity_eq_of_ac (ρ.IicSnd_ac_fst q)
+  have h_pre (q : ℚ) : ρ'.fst.withDensity (d q) = ρ'.IicSnd q := by
+    rw [h_fst, h_Iic, ← withDensity_mul _ hw (hd q).measurable, mul_comm,
+      withDensity_mul _ (hd q).measurable hw, he]
+  have hmono : ∀ᵐ a ∂ρ.fst, Monotone fun q ↦ d q a := by
+    simp_rw [Monotone, ae_all_iff]
+    refine fun q r hqr ↦ ae_le_of_forall_setLIntegral_le_of_sigmaFinite (hd q).measurable
+      fun s hs _ ↦ ?_
+    rw [← withDensity_apply _ hs, ← withDensity_apply _ hs, he, he]
+    exact Measure.IicSnd_mono ρ (mod_cast hqr) s
+  have hle : ∀ᵐ a ∂ρ.fst, ∀ q, d q a ≤ 1 := by
+    rw [ae_all_iff]
+    exact fun q ↦ (hd q).le_one_of_le (ρ.IicSnd_le_fst q)
   have h_setLIntegral (q : ℚ) {s : Set α} (hs : MeasurableSet s) :
-      ∫⁻ c in s, preCDF ρ q c ∂ρ'.fst = ρ'.IicSnd q s := by
+      ∫⁻ c in s, d q c ∂ρ'.fst = ρ'.IicSnd q s := by
     rw [← withDensity_apply _ hs, h_pre]
-  have h_int (q : ℚ) : Integrable (fun c ↦ (preCDF ρ q c).toReal) ρ'.fst := by
-    refine integrable_toReal_of_lintegral_ne_top measurable_preCDF.aemeasurable ?_
+  have h_int (q : ℚ) : Integrable (fun c ↦ (d q c).toReal) ρ'.fst := by
+    refine integrable_toReal_of_lintegral_ne_top (hd q).measurable.aemeasurable ?_
     rw [← setLIntegral_univ, h_setLIntegral q MeasurableSet.univ]
     exact measure_ne_top _ _
   have h_setIntegral (q : ℚ) {s : Set α} (hs : MeasurableSet s) :
       integral (ρ'.fst.restrict s) _ (h_int q).restrict.bochnerIntegralExists =
         (ρ'.IicSnd q).real s := by
-    rw [integral_toReal measurable_preCDF.aemeasurable
+    rw [integral_toReal (hd q).measurable.aemeasurable
       (by rw [h_setLIntegral q hs]; exact measure_ne_top _ _), h_setLIntegral q hs, measureReal_def]
   have h_integral (q : ℚ) :
       integral ρ'.fst _ (h_int q).bochnerIntegralExists = (ρ'.IicSnd q).real univ := by
     rw [← setIntegral_univ (h_int q).bochnerIntegralExists, h_setIntegral q MeasurableSet.univ]
-  have h_aux : IsRatCondKernelCDFAux (fun (p : Unit × α) r ↦ (preCDF ρ r p.2).toReal)
+  have h_aux : IsRatCondKernelCDFAux (fun (p : Unit × α) r ↦ (d r p.2).toReal)
       (Kernel.const Unit ρ') (Kernel.const Unit ρ'.fst) :=
-    { measurable := measurable_preCDF'.comp measurable_snd
+    { measurable := Measurable.of_eval fun q ↦
+        (hd q).measurable.ennreal_toReal.comp measurable_snd
       mono' := fun _ _ _ hqr ↦ by
         simp only [Kernel.const_apply]
-        filter_upwards [h_ac.ae_le (monotone_preCDF ρ), h_ac.ae_le (preCDF_le_one ρ)]
+        filter_upwards [h_ac.ae_le hmono, h_ac.ae_le hle]
           with c h₁ h₂
         exact ENNReal.toReal_mono ((h₂ _).trans_lt ENNReal.one_lt_top).ne (h₁ hqr)
       nonneg' := fun _ q ↦ by simp
       le_one' := fun _ q ↦ by
         simp only [Kernel.const_apply]
-        filter_upwards [h_ac.ae_le (preCDF_le_one ρ)] with c hc
+        filter_upwards [h_ac.ae_le hle] with c hc
         refine ENNReal.toReal_le_of_le_ofReal zero_le_one ?_
         simp [hc q]
       tendsto_integral_of_antitone := fun _ seq _ hseq ↦ by

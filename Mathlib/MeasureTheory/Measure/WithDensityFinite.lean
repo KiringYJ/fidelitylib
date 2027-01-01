@@ -14,7 +14,8 @@ public import Mathlib.Probability.ConditionalProbability
 If `μ` is an s-finite measure, then there exists a finite measure `μ.toFinite`
 such that a set is `μ`-null iff it is `μ.toFinite`-null.
 In particular, `MeasureTheory.ae μ.toFinite = MeasureTheory.ae μ` and `μ.toFinite = 0` iff `μ = 0`.
-As a corollary, `μ` can be represented as `μ.toFinite.withDensity (μ.rnDeriv μ.toFinite)`.
+For any measurable version `d` of the derivative of `μ` with respect to `μ.toFinite`,
+we have `μ = μ.toFinite.withDensity d`.
 
 Our definition of `MeasureTheory.Measure.toFinite` ensures some extra properties:
 
@@ -52,8 +53,8 @@ noncomputable def Measure.toFiniteAux (μ : Measure α) [SFinite μ] : Measure �
   if IsFiniteMeasure μ then μ else (exists_isFiniteMeasure_absolutelyContinuous μ).choose
 
 /-- A finite measure obtained from an s-finite measure `μ`, such that
-`μ = μ.toFinite.withDensity (μ.rnDeriv μ.toFinite)`
-(see `MeasureTheory.Measure.withDensity_rnDeriv_eq` along with
+`μ = μ.toFinite.withDensity d` for every `d` satisfying `μ.IsRNDeriv μ.toFinite d`
+(see `MeasureTheory.Measure.IsRNDeriv.withDensity_eq_of_ac` along with
 `MeasureTheory.absolutelyContinuous_toFinite`). If `μ` is non-zero, then `μ.toFinite` is a
 probability measure. -/
 noncomputable def Measure.toFinite (μ : Measure α) [SFinite μ] : Measure α :=

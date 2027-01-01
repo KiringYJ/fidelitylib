@@ -7,42 +7,25 @@ module
 
 public import Mathlib.MeasureTheory.Measure.Decomposition.Lebesgue
 public import Mathlib.MeasureTheory.Measure.Complex
+public import Mathlib.Order.Filter.Germ.Representative
 public import Mathlib.MeasureTheory.VectorMeasure.Decomposition.Jordan
 public import Mathlib.MeasureTheory.VectorMeasure.WithDensity
 
 /-!
 # Lebesgue decomposition
 
-This file proves the Lebesgue decomposition theorem for signed measures. The Lebesgue decomposition
-theorem states that, given two σ-finite measures `μ` and `ν`, there exists a σ-finite measure `ξ`
-and a measurable function `f` such that `μ = ξ + fν` and `ξ` is mutually singular with respect
-to `ν`.
+A signed measure admits a decomposition when both its Jordan parts admit one. The singular
+component is unique as a signed measure. The integrable density is unique almost everywhere.
+`SignedMeasure.IsRNDeriv` specifies the representatives of `SignedMeasure.rnDeriv`; the latter
+is the germ of the density. For a complex measure the corresponding statements hold coordinatewise.
+The proofs require no σ-finiteness of the reference measure when a decomposition is given.
 
-## Main definitions
-
-* `MeasureTheory.SignedMeasure.HaveLebesgueDecomposition` : A signed measure `s` is said to have
-  Lebesgue decomposition with respect to a measure `μ` if both the positive part and negative part
-  of `s` have Lebesgue decomposition with respect to `μ`.
-* `MeasureTheory.SignedMeasure.singularPart` : The singular part between a signed measure `s`
-  and a measure `μ` is simply the singular part of the positive part of `s` with respect to `μ`
-  minus the singular part of the negative part of `s` with respect to `μ`.
-* `MeasureTheory.SignedMeasure.rnDeriv` : The Radon-Nikodym derivative of a signed
-  measure `s` with respect to a measure `μ` is the Radon-Nikodym derivative of the positive part of
-  `s` with respect to `μ` minus the Radon-Nikodym derivative of the negative part of `s` with
-  respect to `μ`.
-
-## Main results
-
-* `MeasureTheory.SignedMeasure.singularPart_add_withDensity_rnDeriv_eq` :
-  the Lebesgue decomposition theorem between a signed measure and a σ-finite positive measure.
-
-## Tags
-
-Lebesgue decomposition theorem
+For each finite positive component, a nonnegative density with finite integral is finite almost
+everywhere. We first obtain a measurable representative with finite values everywhere and only
+then pass to a real density. No pointwise representative is part of the public choice.
 -/
 
 @[expose] public section
-
 
 noncomputable section
 
@@ -113,21 +96,22 @@ instance haveLebesgueDecomposition_smul_real (s : SignedMeasure α) (μ : Measur
           rw [toJordanDecomposition_smul_real, JordanDecomposition.real_smul_negPart_neg _ _ hr]
           infer_instance }
 
-/-- Given a signed measure `s` and a measure `μ`, `s.singularPart μ` is the signed measure
-such that `s.singularPart μ + μ.withDensityᵥ (s.rnDeriv μ) = s` and
-`s.singularPart μ` is mutually singular with respect to `μ`. -/
-def singularPart (s : SignedMeasure α) (μ : Measure α) : SignedMeasure α :=
+/-- The singular part is the difference of the singular parts of the Jordan components. -/
+def singularPart (s : SignedMeasure α) (μ : Measure α)
+    [s.HaveLebesgueDecomposition μ] : SignedMeasure α :=
   (s.toJordanDecomposition.posPart.singularPart μ).toSignedMeasure -
     (s.toJordanDecomposition.negPart.singularPart μ).toSignedMeasure
 
 section
 
-theorem singularPart_mutuallySingular (s : SignedMeasure α) (μ : Measure α) :
+theorem singularPart_mutuallySingular (s : SignedMeasure α) (μ : Measure α)
+    [s.HaveLebesgueDecomposition μ] :
     s.toJordanDecomposition.posPart.singularPart μ ⟂ₘ
       s.toJordanDecomposition.negPart.singularPart μ :=
   (s.toJordanDecomposition.mutuallySingular.singularPart μ).mono le_rfl (singularPart_le _ _)
 
-theorem singularPart_totalVariation (s : SignedMeasure α) (μ : Measure α) :
+theorem singularPart_totalVariation (s : SignedMeasure α) (μ : Measure α)
+    [s.HaveLebesgueDecomposition μ] :
     (s.singularPart μ).totalVariation =
       s.toJordanDecomposition.posPart.singularPart μ +
         s.toJordanDecomposition.negPart.singularPart μ := by
@@ -139,7 +123,8 @@ theorem singularPart_totalVariation (s : SignedMeasure α) (μ : Measure α) :
     rw [toSignedMeasure_toJordanDecomposition, singularPart, JordanDecomposition.toSignedMeasure]
   rw [totalVariation, this]
 
-nonrec theorem mutuallySingular_singularPart (s : SignedMeasure α) (μ : Measure α) :
+nonrec theorem mutuallySingular_singularPart (s : SignedMeasure α) (μ : Measure α)
+    [s.HaveLebesgueDecomposition μ] :
     singularPart s μ ⟂ᵥ μ.toENNRealVectorMeasure := by
   rw [mutuallySingular_ennreal_iff, singularPart_totalVariation,
     VectorMeasure.ennrealToMeasure_toENNRealVectorMeasure]
@@ -147,71 +132,8 @@ nonrec theorem mutuallySingular_singularPart (s : SignedMeasure α) (μ : Measur
 
 end
 
-/-- The Radon-Nikodym derivative between a signed measure and a positive measure.
-
-`rnDeriv s μ` satisfies `μ.withDensityᵥ (s.rnDeriv μ) = s`
-if and only if `s` is absolutely continuous with respect to `μ` and this fact is known as
-`MeasureTheory.SignedMeasure.absolutelyContinuous_iff_withDensity_rnDeriv_eq`
-and can be found in `Mathlib/MeasureTheory/Measure/Decomposition/RadonNikodym.lean`. -/
-def rnDeriv (s : SignedMeasure α) (μ : Measure α) : α → ℝ := fun x =>
-  (s.toJordanDecomposition.posPart.rnDeriv μ x).toReal -
-    (s.toJordanDecomposition.negPart.rnDeriv μ x).toReal
-
--- The generated equation theorem is the form of `rnDeriv s μ x = ...`.
-theorem rnDeriv_def (s : SignedMeasure α) (μ : Measure α) : rnDeriv s μ = fun x =>
-    (s.toJordanDecomposition.posPart.rnDeriv μ x).toReal -
-      (s.toJordanDecomposition.negPart.rnDeriv μ x).toReal :=
-  rfl
 
 variable {s t : SignedMeasure α}
-
-@[fun_prop]
-theorem measurable_rnDeriv (s : SignedMeasure α) (μ : Measure α) : Measurable (rnDeriv s μ) := by
-  rw [rnDeriv_def]
-  fun_prop
-
-theorem integrable_rnDeriv (s : SignedMeasure α) (μ : Measure α) : Integrable (rnDeriv s μ) μ := by
-  refine Integrable.sub ?_ ?_ <;>
-    · constructor
-      · apply Measurable.aestronglyMeasurable
-        fun_prop
-      exact hasFiniteIntegral_toReal_of_lintegral_ne_top (lintegral_rnDeriv_lt_top _ μ).ne
-
-variable (s μ)
-
-/-- **The Lebesgue Decomposition theorem between a signed measure and a measure**:
-Given a signed measure `s` and a σ-finite measure `μ`, there exist a signed measure `t` and a
-measurable and integrable function `f`, such that `t` is mutually singular with respect to `μ`
-and `s = t + μ.withDensityᵥ f`. In this case `t = s.singularPart μ` and
-`f = s.rnDeriv μ`. -/
-theorem singularPart_add_withDensity_rnDeriv_eq [s.HaveLebesgueDecomposition μ] :
-    s.singularPart μ +
-      μ.withDensityᵥ (s.rnDeriv μ) (s.integrable_rnDeriv μ).hasBochnerDensity = s := by
-  conv_rhs =>
-    rw [← toSignedMeasure_toJordanDecomposition s, JordanDecomposition.toSignedMeasure]
-  have hpos : AEMeasurable (s.toJordanDecomposition.posPart.rnDeriv μ) μ :=
-    (Measure.measurable_rnDeriv _ _).aemeasurable
-  have hneg : AEMeasurable (s.toJordanDecomposition.negPart.rnDeriv μ) μ :=
-    (Measure.measurable_rnDeriv _ _).aemeasurable
-  have hpos' := (lintegral_rnDeriv_lt_top s.toJordanDecomposition.posPart μ).ne
-  have hneg' := (lintegral_rnDeriv_lt_top s.toJordanDecomposition.negPart μ).ne
-  rw [singularPart, show μ.withDensityᵥ (s.rnDeriv μ) (s.integrable_rnDeriv μ).hasBochnerDensity =
-      μ.withDensityᵥ _ (integrable_toReal_of_lintegral_ne_top hpos hpos').hasBochnerDensity -
-        μ.withDensityᵥ _ (integrable_toReal_of_lintegral_ne_top hneg hneg').hasBochnerDensity from
-      withDensityᵥ_sub' (integrable_toReal_of_lintegral_ne_top hpos hpos').hasBochnerDensity
-        (integrable_toReal_of_lintegral_ne_top hneg hneg').hasBochnerDensity,
-    withDensityᵥ_toReal hpos hpos', withDensityᵥ_toReal hneg hneg', sub_eq_add_neg, sub_eq_add_neg,
-    add_comm (s.toJordanDecomposition.posPart.singularPart μ).toSignedMeasure, ← add_assoc,
-    add_assoc (-(s.toJordanDecomposition.negPart.singularPart μ).toSignedMeasure),
-    ← toSignedMeasure_add, add_comm, ← add_assoc, ← neg_add, ← toSignedMeasure_add, add_comm,
-    ← sub_eq_add_neg]
-  · convert! rfl
-    -- `convert rfl` much faster than `congr`
-    · exact s.toJordanDecomposition.posPart.haveLebesgueDecomposition_add μ
-    · rw [add_comm]
-      exact s.toJordanDecomposition.negPart.haveLebesgueDecomposition_add μ
-
-variable {s μ}
 
 theorem jordanDecomposition_add_withDensity_mutuallySingular {f : α → ℝ} (hf : Measurable f)
     (htμ : t ⟂ᵥ μ.toENNRealVectorMeasure) :
@@ -268,7 +190,8 @@ theorem haveLebesgueDecomposition_mk (μ : Measure α) {f : α → ℝ} (hf : Me
         refine ⟨hf.neg.ennreal_ofReal, htμ.2, ?_⟩
         rw [toJordanDecomposition_eq_of_eq_add_withDensity hf hfi htμ' hadd] }
 
-private theorem eq_singularPart' (t : SignedMeasure α) {f : α → ℝ} (hf : Measurable f)
+private theorem eq_singularPart' [s.HaveLebesgueDecomposition μ] (t : SignedMeasure α)
+    {f : α → ℝ} (hf : Measurable f)
     (hfi : Integrable f μ) (htμ : t ⟂ᵥ μ.toENNRealVectorMeasure)
     (hadd : s = t + μ.withDensityᵥ f hfi.hasBochnerDensity) :
     t = s.singularPart μ := by
@@ -290,125 +213,213 @@ private theorem eq_singularPart' (t : SignedMeasure α) {f : α → ℝ} (hf : M
 we have
 `t = singularPart s μ`, i.e. `t` is the singular part of the Lebesgue decomposition between
 `s` and `μ`. -/
-theorem eq_singularPart (t : SignedMeasure α) (f : α → ℝ) (hfi : Integrable f μ)
+theorem eq_singularPart [s.HaveLebesgueDecomposition μ] (t : SignedMeasure α)
+    (f : α → ℝ) (hfi : Integrable f μ)
     (htμ : t ⟂ᵥ μ.toENNRealVectorMeasure) (hadd : s = t + μ.withDensityᵥ f hfi.hasBochnerDensity) :
     t = s.singularPart μ :=
   eq_singularPart' t hfi.1.measurable_mk (hfi.congr hfi.1.ae_eq_mk) htμ <|
     hadd.trans (congrArg (t + ·) (WithDensityᵥEq.congr_ae hfi.hasBochnerDensity hfi.1.ae_eq_mk))
+
+/-- A function represents the integrable density in a signed Lebesgue decomposition. -/
+structure IsRNDeriv (s : SignedMeasure α) (μ : Measure α) (f : α → ℝ) : Prop where
+  /-- The signed density is integrable on the entire space. -/
+  integrable : Integrable f μ
+  /-- The remainder after integration against this density is singular. -/
+  exists_singular : ∃ t : SignedMeasure α, t ⟂ᵥ μ.toENNRealVectorMeasure ∧
+    s = t + μ.withDensityᵥ f integrable.hasBochnerDensity
+
+private theorem exists_real_density (ν μ : Measure α) [IsFiniteMeasure ν]
+    [ν.HaveLebesgueDecomposition μ] :
+    ∃ f : α → ℝ, ∃ hi : Integrable f μ, Measurable f ∧
+      (ν.singularPart μ).toSignedMeasure + μ.withDensityᵥ f hi.hasBochnerDensity =
+        ν.toSignedMeasure := by
+  obtain ⟨f, hf⟩ := Measure.exists_isRNDeriv ν μ
+  obtain ⟨g, hg, hgfin, hfg⟩ := hf.measurable.aemeasurable.exists_ae_eq_range_subset
+    (t := Iio ∞) hf.ae_lt_top ⟨0, ENNReal.zero_lt_top⟩
+  have gfin : ∀ x, g x ≠ ∞ := fun x ↦ (show g x < ∞ from hgfin (mem_range_self x)).ne
+  lift g to α → ℝ≥0 using gfin
+  have hd := hf.congr hg hfg
+  have hgi := hd.lintegral_lt_top.ne
+  have := isFiniteMeasure_withDensity hgi
+  refine ⟨fun x ↦ (g x : ℝ≥0∞).toReal, integrable_toReal_of_lintegral_ne_top
+    hg.aemeasurable hgi, hg.ennreal_toReal, ?_⟩
+  rw [withDensityᵥ_toReal hg.aemeasurable hgi, ← toSignedMeasure_add]
+  apply toSignedMeasure_congr
+  exact hd.decomposition.symm
+
+theorem exists_measurable_isRNDeriv (s : SignedMeasure α) (μ : Measure α)
+    [s.HaveLebesgueDecomposition μ] : ∃ f : α → ℝ, Measurable f ∧ s.IsRNDeriv μ f := by
+  obtain ⟨f, hfi, hf, he⟩ := exists_real_density s.toJordanDecomposition.posPart μ
+  obtain ⟨g, hgi, hg, he'⟩ := exists_real_density s.toJordanDecomposition.negPart μ
+  refine ⟨fun x ↦ f x - g x, hf.sub hg, hfi.sub hgi,
+    s.singularPart μ, s.mutuallySingular_singularPart μ, ?_⟩
+  rw [withDensityᵥ_sub' hfi.hasBochnerDensity hgi.hasBochnerDensity, singularPart,
+    sub_add_sub_comm, he, he', ← JordanDecomposition.toSignedMeasure,
+    toSignedMeasure_toJordanDecomposition]
+
+variable {f g : α → ℝ}
+
+theorem IsRNDeriv.congr (hf : s.IsRNDeriv μ f) (h : f =ᵐ[μ] g) : s.IsRNDeriv μ g := by
+  obtain ⟨t, ht, he⟩ := hf.exists_singular
+  exact ⟨hf.integrable.congr h, t, ht,
+    he.trans (congrArg (t + ·) (WithDensityᵥEq.congr_ae hf.integrable.hasBochnerDensity h))⟩
+
+theorem IsRNDeriv.haveLebesgueDecomposition (hf : s.IsRNDeriv μ f) :
+    s.HaveLebesgueDecomposition μ := by
+  have hg := hf.congr hf.integrable.1.ae_eq_mk
+  obtain ⟨t, ht, he⟩ := hg.exists_singular
+  exact haveLebesgueDecomposition_mk μ hf.integrable.1.measurable_mk hg.integrable ht he
+
+theorem IsRNDeriv.decomposition [s.HaveLebesgueDecomposition μ] (hf : s.IsRNDeriv μ f) :
+    s.singularPart μ + μ.withDensityᵥ f hf.integrable.hasBochnerDensity = s := by
+  obtain ⟨t, ht, he⟩ := hf.exists_singular
+  rw [← eq_singularPart t f hf.integrable ht he]
+  exact he.symm
+
+theorem IsRNDeriv.ae_eq (hf : s.IsRNDeriv μ f) (hg : s.IsRNDeriv μ g) : f =ᵐ[μ] g := by
+  have := hf.haveLebesgueDecomposition
+  apply HasBochnerDensity.ae_eq_of_withDensityᵥ_eq hf.integrable.hasBochnerDensity
+    hg.integrable.hasBochnerDensity
+  rw [← add_right_inj (s.singularPart μ), hf.decomposition, hg.decomposition]
+
+/-- The signed density relation determines exactly one germ. -/
+theorem existsUnique_germ_isRNDeriv (s : SignedMeasure α) (μ : Measure α)
+    [s.HaveLebesgueDecomposition μ] :
+    ∃! φ : Filter.Germ (ae μ) ℝ, ∀ f : α → ℝ, f ∈ φ ↔ s.IsRNDeriv μ f := by
+  obtain ⟨g, _, hg⟩ := s.exists_measurable_isRNDeriv μ
+  refine ⟨g, fun f ↦ ?_, fun φ hφ ↦ Filter.Germ.eq_of_mem ((hφ g).2 hg) (Filter.Germ.coe_mem g)⟩
+  rw [Filter.Germ.mem_coe]
+  exact ⟨fun h ↦ hg.congr h.symm, fun hf ↦ hf.ae_eq hg⟩
+
+/-- The almost-everywhere class of the signed Radon–Nikodym density. -/
+def rnDeriv (s : SignedMeasure α) (μ : Measure α) [s.HaveLebesgueDecomposition μ] :
+    Filter.Germ (ae μ) ℝ :=
+  (existsUnique_germ_isRNDeriv s μ).exists.choose
+
+theorem mem_rnDeriv_iff [s.HaveLebesgueDecomposition μ] :
+    f ∈ s.rnDeriv μ ↔ s.IsRNDeriv μ f :=
+  (existsUnique_germ_isRNDeriv s μ).exists.choose_spec f
+
+theorem IsRNDeriv.mem_rnDeriv [s.HaveLebesgueDecomposition μ] (hf : s.IsRNDeriv μ f) :
+    f ∈ s.rnDeriv μ :=
+  mem_rnDeriv_iff.2 hf
+
+theorem IsRNDeriv.withDensityᵥ_eq (hf : s.IsRNDeriv μ f) (h : s ≪ᵥ μ.toENNRealVectorMeasure) :
+    μ.withDensityᵥ f hf.integrable.hasBochnerDensity = s := by
+  have := hf.haveLebesgueDecomposition
+  rw [absolutelyContinuous_ennreal_iff, VectorMeasure.ennrealToMeasure_toENNRealVectorMeasure,
+    totalVariation_absolutelyContinuous_iff] at h
+  have hs : s.singularPart μ = 0 := by
+    rw [singularPart, Measure.toSignedMeasure_congr (Measure.singularPart_eq_zero_of_ac h.1),
+      Measure.toSignedMeasure_congr (Measure.singularPart_eq_zero_of_ac h.2), sub_self]
+  simpa only [hs, zero_add] using hf.decomposition
+
+theorem IsRNDeriv.absolutelyContinuous_iff (hf : s.IsRNDeriv μ f) :
+    s ≪ᵥ μ.toENNRealVectorMeasure ↔ μ.withDensityᵥ f hf.integrable.hasBochnerDensity = s :=
+  ⟨hf.withDensityᵥ_eq, fun h ↦ h ▸ withDensityᵥ_absolutelyContinuous μ _⟩
+
+theorem IsRNDeriv.neg (hf : s.IsRNDeriv μ f) : (-s).IsRNDeriv μ (-f) := by
+  obtain ⟨a, ha, he⟩ := hf.exists_singular
+  refine ⟨hf.integrable.neg, -a, ha.neg_left, ?_⟩
+  rw [withDensityᵥ_neg hf.integrable.hasBochnerDensity, ← neg_add, ← he]
+
+theorem IsRNDeriv.smul (hf : s.IsRNDeriv μ f) (r : ℝ) : (r • s).IsRNDeriv μ (r • f) := by
+  obtain ⟨a, ha, he⟩ := hf.exists_singular
+  refine ⟨hf.integrable.smul r, r • a, ha.smul_left r, ?_⟩
+  rw [withDensityᵥ_smul hf.integrable.hasBochnerDensity, ← smul_add, ← he]
+
+theorem IsRNDeriv.add (hf : s.IsRNDeriv μ f) (hg : t.IsRNDeriv μ g) :
+    (s + t).IsRNDeriv μ (f + g) := by
+  obtain ⟨a, ha, he⟩ := hf.exists_singular
+  obtain ⟨b, hb, he'⟩ := hg.exists_singular
+  refine ⟨hf.integrable.add hg.integrable, a + b, ha.add_left hb, ?_⟩
+  rw [withDensityᵥ_add hf.integrable.hasBochnerDensity hg.integrable.hasBochnerDensity,
+    add_add_add_comm, ← he, ← he']
+
+theorem IsRNDeriv.sub (hf : s.IsRNDeriv μ f) (hg : t.IsRNDeriv μ g) :
+    (s - t).IsRNDeriv μ (f - g) := by
+  rw [sub_eq_add_neg, sub_eq_add_neg]
+  exact hf.add hg.neg
+
+instance haveLebesgueDecomposition_zero (μ : Measure α) :
+    (0 : SignedMeasure α).HaveLebesgueDecomposition μ := by
+  have h : IsRNDeriv (0 : SignedMeasure α) μ 0 :=
+    ⟨integrable_zero _ _ μ, 0, VectorMeasure.MutuallySingular.zero_left, by simp⟩
+  exact h.haveLebesgueDecomposition
+
+instance haveLebesgueDecomposition_add [s.HaveLebesgueDecomposition μ]
+    [t.HaveLebesgueDecomposition μ] : (s + t).HaveLebesgueDecomposition μ :=
+  ((s.exists_measurable_isRNDeriv μ).choose_spec.2.add
+    (t.exists_measurable_isRNDeriv μ).choose_spec.2).haveLebesgueDecomposition
+
+instance haveLebesgueDecomposition_sub [s.HaveLebesgueDecomposition μ]
+    [t.HaveLebesgueDecomposition μ] : (s - t).HaveLebesgueDecomposition μ := by
+  rw [sub_eq_add_neg]
+  infer_instance
 
 theorem singularPart_zero (μ : Measure α) : (0 : SignedMeasure α).singularPart μ = 0 := by
   refine (eq_singularPart 0 0 (integrable_zero _ _ μ) VectorMeasure.MutuallySingular.zero_left
     ?_).symm
   rw [zero_add, withDensityᵥ_zero]
 
-theorem singularPart_neg (s : SignedMeasure α) (μ : Measure α) :
-    (-s).singularPart μ = -s.singularPart μ := by
-  simp [singularPart, toJordanDecomposition_neg]
+variable (s t : SignedMeasure α) (μ : Measure α)
+  [s.HaveLebesgueDecomposition μ] [t.HaveLebesgueDecomposition μ]
 
-theorem singularPart_smul_nnreal (s : SignedMeasure α) (μ : Measure α) (r : ℝ≥0) :
-    (r • s).singularPart μ = r • s.singularPart μ := by
-  rw [singularPart, singularPart, smul_sub, ← toSignedMeasure_smul, ← toSignedMeasure_smul]
-  conv_lhs =>
-    congr
-    · congr
-      · rw [toJordanDecomposition_smul, JordanDecomposition.smul_posPart, singularPart_smul]
-    · congr
-      rw [toJordanDecomposition_smul, JordanDecomposition.smul_negPart, singularPart_smul]
+theorem singularPart_neg : (-s).singularPart μ = -s.singularPart μ := by
+  obtain ⟨f, _, hf⟩ := s.exists_measurable_isRNDeriv μ
+  refine (eq_singularPart _ (-f) hf.integrable.neg (s.mutuallySingular_singularPart μ).neg_left
+    ?_).symm
+  rw [withDensityᵥ_neg hf.integrable.hasBochnerDensity, ← neg_add, hf.decomposition]
 
-nonrec theorem singularPart_smul (s : SignedMeasure α) (μ : Measure α) (r : ℝ) :
-    (r • s).singularPart μ = r • s.singularPart μ := by
-  cases le_or_gt 0 r with
-  | inl hr =>
-    lift r to ℝ≥0 using hr
-    exact singularPart_smul_nnreal s μ r
-  | inr hr =>
-    rw [singularPart, singularPart]
-    conv_lhs =>
-      congr
-      · congr
-        · rw [toJordanDecomposition_smul_real,
-            JordanDecomposition.real_smul_posPart_neg _ _ hr, singularPart_smul]
-      · congr
-        · rw [toJordanDecomposition_smul_real,
-            JordanDecomposition.real_smul_negPart_neg _ _ hr, singularPart_smul]
-    rw [toSignedMeasure_smul, toSignedMeasure_smul, ← neg_sub, ← smul_sub, NNReal.smul_def,
-      ← neg_smul, Real.coe_toNNReal _ (le_of_lt (neg_pos.mpr hr)), neg_neg]
+theorem singularPart_smul (r : ℝ) : (r • s).singularPart μ = r • s.singularPart μ := by
+  obtain ⟨f, _, hf⟩ := s.exists_measurable_isRNDeriv μ
+  refine (eq_singularPart _ (r • f) (hf.integrable.smul r)
+    ((s.mutuallySingular_singularPart μ).smul_left r) ?_).symm
+  rw [withDensityᵥ_smul hf.integrable.hasBochnerDensity, ← smul_add, hf.decomposition]
 
-theorem singularPart_add (s t : SignedMeasure α) (μ : Measure α) [s.HaveLebesgueDecomposition μ]
-    [t.HaveLebesgueDecomposition μ] :
+theorem singularPart_smul_nnreal (r : ℝ≥0) : (r • s).singularPart μ = r • s.singularPart μ :=
+  singularPart_smul s μ (r : ℝ)
+
+theorem singularPart_add :
     (s + t).singularPart μ = s.singularPart μ + t.singularPart μ := by
-  refine
-    (eq_singularPart _ (s.rnDeriv μ + t.rnDeriv μ)
-        ((integrable_rnDeriv s μ).add (integrable_rnDeriv t μ))
-        ((mutuallySingular_singularPart s μ).add_left (mutuallySingular_singularPart t μ))
-        ?_).symm
-  rw [withDensityᵥ_add (integrable_rnDeriv s μ).hasBochnerDensity
-      (integrable_rnDeriv t μ).hasBochnerDensity, add_assoc,
-    add_comm (t.singularPart μ), add_assoc, add_comm _ (t.singularPart μ),
-    singularPart_add_withDensity_rnDeriv_eq, ← add_assoc,
-    singularPart_add_withDensity_rnDeriv_eq]
+  obtain ⟨f, _, hf⟩ := s.exists_measurable_isRNDeriv μ
+  obtain ⟨g, _, hg⟩ := t.exists_measurable_isRNDeriv μ
+  refine (eq_singularPart _ (f + g) (hf.integrable.add hg.integrable)
+    ((s.mutuallySingular_singularPart μ).add_left (t.mutuallySingular_singularPart μ)) ?_).symm
+  rw [withDensityᵥ_add hf.integrable.hasBochnerDensity hg.integrable.hasBochnerDensity,
+    add_add_add_comm, hf.decomposition, hg.decomposition]
 
-theorem singularPart_sub (s t : SignedMeasure α) (μ : Measure α) [s.HaveLebesgueDecomposition μ]
-    [t.HaveLebesgueDecomposition μ] :
+theorem singularPart_sub :
     (s - t).singularPart μ = s.singularPart μ - t.singularPart μ := by
-  rw [sub_eq_add_neg, sub_eq_add_neg, singularPart_add, singularPart_neg]
+  obtain ⟨f, _, hf⟩ := s.exists_measurable_isRNDeriv μ
+  obtain ⟨g, _, hg⟩ := t.exists_measurable_isRNDeriv μ
+  refine (eq_singularPart _ (f - g) (hf.integrable.sub hg.integrable) ?_ ?_).symm
+  · rw [sub_eq_add_neg]
+    exact (s.mutuallySingular_singularPart μ).add_left (t.mutuallySingular_singularPart μ).neg_left
+  rw [withDensityᵥ_sub hf.integrable.hasBochnerDensity hg.integrable.hasBochnerDensity,
+    sub_add_sub_comm, hf.decomposition, hg.decomposition]
 
-/-- Given a measure `μ`, signed measures `s` and `t`, and an integrable function `f` such that
-`t` is mutually singular with respect to `μ` and `s = t + μ.withDensityᵥ f hfi.hasBochnerDensity`,
-we have
-`f = rnDeriv s μ`, i.e. `f` is the Radon-Nikodym derivative of `s` and `μ`. -/
-theorem eq_rnDeriv (t : SignedMeasure α) (f : α → ℝ) (hfi : Integrable f μ)
-    (htμ : t ⟂ᵥ μ.toENNRealVectorMeasure) (hadd : s = t + μ.withDensityᵥ f hfi.hasBochnerDensity) :
-    f =ᵐ[μ] s.rnDeriv μ := by
-  have hfi' : Integrable (hfi.1.mk f) μ := hfi.congr hfi.1.ae_eq_mk
-  have hadd' : s = t + μ.withDensityᵥ (hfi.1.mk f) hfi'.hasBochnerDensity :=
-    hadd.trans (congrArg (t + ·) (WithDensityᵥEq.congr_ae hfi.hasBochnerDensity hfi.1.ae_eq_mk))
-  have := haveLebesgueDecomposition_mk μ hfi.1.measurable_mk hfi' htμ hadd'
-  refine (HasBochnerDensity.ae_eq_of_withDensityᵥ_eq
-      (integrable_rnDeriv _ _).hasBochnerDensity hfi.hasBochnerDensity ?_).symm
-  rw [← add_right_inj t, ← hadd, eq_singularPart _ f hfi htμ hadd,
-    singularPart_add_withDensity_rnDeriv_eq]
+theorem rnDeriv_neg : (-s).rnDeriv μ = -s.rnDeriv μ := by
+  obtain ⟨f, _, hf⟩ := s.exists_measurable_isRNDeriv μ
+  rw [Filter.Germ.eq_coe_of_mem hf.mem_rnDeriv]
+  exact Filter.Germ.eq_coe_of_mem hf.neg.mem_rnDeriv
 
-theorem rnDeriv_neg (s : SignedMeasure α) (μ : Measure α) [s.HaveLebesgueDecomposition μ] :
-    (-s).rnDeriv μ =ᵐ[μ] -s.rnDeriv μ := by
-  refine
-    HasBochnerDensity.ae_eq_of_withDensityᵥ_eq
-      (integrable_rnDeriv _ _).hasBochnerDensity
-      (integrable_rnDeriv _ _).hasBochnerDensity.neg ?_
-  rw [withDensityᵥ_neg (integrable_rnDeriv s μ).hasBochnerDensity,
-    ← add_right_inj ((-s).singularPart μ),
-    singularPart_add_withDensity_rnDeriv_eq, singularPart_neg, ← neg_add,
-    singularPart_add_withDensity_rnDeriv_eq]
+theorem rnDeriv_smul (r : ℝ) : (r • s).rnDeriv μ = r • s.rnDeriv μ := by
+  obtain ⟨f, _, hf⟩ := s.exists_measurable_isRNDeriv μ
+  rw [Filter.Germ.eq_coe_of_mem hf.mem_rnDeriv]
+  exact Filter.Germ.eq_coe_of_mem (hf.smul r).mem_rnDeriv
 
-theorem rnDeriv_smul (s : SignedMeasure α) (μ : Measure α) [s.HaveLebesgueDecomposition μ] (r : ℝ) :
-    (r • s).rnDeriv μ =ᵐ[μ] r • s.rnDeriv μ := by
-  refine
-    HasBochnerDensity.ae_eq_of_withDensityᵥ_eq (integrable_rnDeriv _ _).hasBochnerDensity
-      ((integrable_rnDeriv _ _).hasBochnerDensity.smul r) ?_
-  rw [withDensityᵥ_smul (integrable_rnDeriv s μ).hasBochnerDensity r,
-    ← add_right_inj ((r • s).singularPart μ),
-    singularPart_add_withDensity_rnDeriv_eq, singularPart_smul, ← smul_add,
-    singularPart_add_withDensity_rnDeriv_eq]
+theorem rnDeriv_add : (s + t).rnDeriv μ = s.rnDeriv μ + t.rnDeriv μ := by
+  obtain ⟨f, _, hf⟩ := s.exists_measurable_isRNDeriv μ
+  obtain ⟨g, _, hg⟩ := t.exists_measurable_isRNDeriv μ
+  rw [Filter.Germ.eq_coe_of_mem hf.mem_rnDeriv, Filter.Germ.eq_coe_of_mem hg.mem_rnDeriv]
+  exact Filter.Germ.eq_coe_of_mem (hf.add hg).mem_rnDeriv
 
-theorem rnDeriv_add (s t : SignedMeasure α) (μ : Measure α) [s.HaveLebesgueDecomposition μ]
-    [t.HaveLebesgueDecomposition μ] [(s + t).HaveLebesgueDecomposition μ] :
-    (s + t).rnDeriv μ =ᵐ[μ] s.rnDeriv μ + t.rnDeriv μ := by
-  refine
-    HasBochnerDensity.ae_eq_of_withDensityᵥ_eq (integrable_rnDeriv _ _).hasBochnerDensity
-      ((integrable_rnDeriv _ _).hasBochnerDensity.add (integrable_rnDeriv _ _).hasBochnerDensity) ?_
-  rw [← add_right_inj ((s + t).singularPart μ), singularPart_add_withDensity_rnDeriv_eq,
-    withDensityᵥ_add (integrable_rnDeriv _ _).hasBochnerDensity
-      (integrable_rnDeriv _ _).hasBochnerDensity, singularPart_add,
-    add_assoc, add_comm (t.singularPart μ), add_assoc, add_comm _ (t.singularPart μ),
-    singularPart_add_withDensity_rnDeriv_eq, ← add_assoc,
-    singularPart_add_withDensity_rnDeriv_eq]
-
-theorem rnDeriv_sub (s t : SignedMeasure α) (μ : Measure α) [s.HaveLebesgueDecomposition μ]
-    [t.HaveLebesgueDecomposition μ] [hst : (s - t).HaveLebesgueDecomposition μ] :
-    (s - t).rnDeriv μ =ᵐ[μ] s.rnDeriv μ - t.rnDeriv μ := by
-  rw [sub_eq_add_neg] at hst
-  rw [sub_eq_add_neg, sub_eq_add_neg]
-  grw [rnDeriv_add, rnDeriv_neg]
+theorem rnDeriv_sub : (s - t).rnDeriv μ = s.rnDeriv μ - t.rnDeriv μ := by
+  obtain ⟨f, _, hf⟩ := s.exists_measurable_isRNDeriv μ
+  obtain ⟨g, _, hg⟩ := t.exists_measurable_isRNDeriv μ
+  rw [Filter.Germ.eq_coe_of_mem hf.mem_rnDeriv, Filter.Germ.eq_coe_of_mem hg.mem_rnDeriv]
+  exact Filter.Germ.eq_coe_of_mem (hf.sub hg).mem_rnDeriv
 
 end SignedMeasure
 
@@ -424,45 +435,106 @@ attribute [instance] HaveLebesgueDecomposition.rePart
 
 attribute [instance] HaveLebesgueDecomposition.imPart
 
-/-- The singular part between a complex measure `c` and a positive measure `μ` is the complex
-measure satisfying `c.singularPart μ + μ.withDensityᵥ (c.rnDeriv μ) _ = c`. This property is given
-by `MeasureTheory.ComplexMeasure.singularPart_add_withDensity_rnDeriv_eq`. -/
-def singularPart (c : ComplexMeasure α) (μ : Measure α) : ComplexMeasure α :=
+-- See note [lower instance priority].
+instance (priority := 100) haveLebesgueDecomposition_of_sigmaFinite (c : ComplexMeasure α)
+    (μ : Measure α) [SigmaFinite μ] : c.HaveLebesgueDecomposition μ :=
+  ⟨inferInstance, inferInstance⟩
+
+/-- Complex densities are determined by their two signed coordinate densities. -/
+structure IsRNDeriv (c : ComplexMeasure α) (μ : Measure α) (f : α → ℂ) : Prop where
+  /-- Density of the real part. -/
+  re : c.re.IsRNDeriv μ (fun x ↦ (f x).re)
+  /-- Density of the imaginary part. -/
+  im : c.im.IsRNDeriv μ (fun x ↦ (f x).im)
+
+variable {c : ComplexMeasure α} {f g : α → ℂ}
+
+theorem IsRNDeriv.integrable (hf : c.IsRNDeriv μ f) : Integrable f μ := by
+  rw [← memLp_one_iff_integrable, ← memLp_re_im_iff]
+  exact ⟨memLp_one_iff_integrable.2 hf.re.integrable, memLp_one_iff_integrable.2 hf.im.integrable⟩
+
+theorem IsRNDeriv.ae_eq (hf : c.IsRNDeriv μ f) (hg : c.IsRNDeriv μ g) : f =ᵐ[μ] g := by
+  filter_upwards [hf.re.ae_eq hg.re, hf.im.ae_eq hg.im] with x hr hi using Complex.ext hr hi
+
+theorem IsRNDeriv.congr (hf : c.IsRNDeriv μ f) (h : f =ᵐ[μ] g) : c.IsRNDeriv μ g :=
+  ⟨hf.re.congr (h.mono fun _ h' ↦ congrArg Complex.re h'),
+    hf.im.congr (h.mono fun _ h' ↦ congrArg Complex.im h')⟩
+
+theorem exists_measurable_isRNDeriv (c : ComplexMeasure α) (μ : Measure α)
+    [c.HaveLebesgueDecomposition μ] : ∃ f : α → ℂ, Measurable f ∧ c.IsRNDeriv μ f := by
+  obtain ⟨f, hf, hF⟩ := c.re.exists_measurable_isRNDeriv μ
+  obtain ⟨g, hg, hG⟩ := c.im.exists_measurable_isRNDeriv μ
+  refine ⟨fun x ↦ ⟨f x, g x⟩, ?_, hF, hG⟩
+  convert hf.complex_ofReal.add (hg.complex_ofReal.mul_const Complex.I) using 1
+  funext a
+  apply Complex.ext <;> simp
+
+/-- The complex density relation determines exactly one germ. -/
+theorem existsUnique_germ_isRNDeriv (c : ComplexMeasure α) (μ : Measure α)
+    [c.HaveLebesgueDecomposition μ] :
+    ∃! φ : Filter.Germ (ae μ) ℂ, ∀ f : α → ℂ, f ∈ φ ↔ c.IsRNDeriv μ f := by
+  obtain ⟨g, _, hg⟩ := c.exists_measurable_isRNDeriv μ
+  refine ⟨g, fun f ↦ ?_, fun φ hφ ↦ Filter.Germ.eq_of_mem ((hφ g).2 hg) (Filter.Germ.coe_mem g)⟩
+  rw [Filter.Germ.mem_coe]
+  exact ⟨fun h ↦ hg.congr h.symm, fun hf ↦ hf.ae_eq hg⟩
+
+/-- The almost-everywhere class of the complex Radon–Nikodym density. -/
+def rnDeriv (c : ComplexMeasure α) (μ : Measure α) [c.HaveLebesgueDecomposition μ] :
+    Filter.Germ (ae μ) ℂ :=
+  (existsUnique_germ_isRNDeriv c μ).exists.choose
+
+theorem mem_rnDeriv_iff [c.HaveLebesgueDecomposition μ] :
+    f ∈ c.rnDeriv μ ↔ c.IsRNDeriv μ f :=
+  (existsUnique_germ_isRNDeriv c μ).exists.choose_spec f
+
+theorem IsRNDeriv.mem_rnDeriv [c.HaveLebesgueDecomposition μ] (hf : c.IsRNDeriv μ f) :
+    f ∈ c.rnDeriv μ :=
+  mem_rnDeriv_iff.2 hf
+
+/-- The singular component is determined by the signed components. -/
+def singularPart (c : ComplexMeasure α) (μ : Measure α) [c.HaveLebesgueDecomposition μ] :
+    ComplexMeasure α :=
   (c.re.singularPart μ).toComplexMeasure (c.im.singularPart μ)
 
-/-- The Radon-Nikodym derivative between a complex measure and a positive measure. -/
-def rnDeriv (c : ComplexMeasure α) (μ : Measure α) : α → ℂ := fun x =>
-  ⟨c.re.rnDeriv μ x, c.im.rnDeriv μ x⟩
+theorem IsRNDeriv.haveLebesgueDecomposition (hf : c.IsRNDeriv μ f) :
+    c.HaveLebesgueDecomposition μ :=
+  ⟨hf.re.haveLebesgueDecomposition, hf.im.haveLebesgueDecomposition⟩
 
-variable {c : ComplexMeasure α}
-
-theorem integrable_rnDeriv (c : ComplexMeasure α) (μ : Measure α) : Integrable (c.rnDeriv μ) μ := by
-  rw [← memLp_one_iff_integrable, ← memLp_re_im_iff]
-  exact
-    ⟨memLp_one_iff_integrable.2 (SignedMeasure.integrable_rnDeriv _ _),
-      memLp_one_iff_integrable.2 (SignedMeasure.integrable_rnDeriv _ _)⟩
-
-theorem singularPart_add_withDensity_rnDeriv_eq [c.HaveLebesgueDecomposition μ] :
-    c.singularPart μ +
-      μ.withDensityᵥ (c.rnDeriv μ) (c.integrable_rnDeriv μ).hasBochnerDensity = c := by
+theorem IsRNDeriv.decomposition [c.HaveLebesgueDecomposition μ] (hf : c.IsRNDeriv μ f) :
+    c.singularPart μ + μ.withDensityᵥ f hf.integrable.hasBochnerDensity = c := by
   conv_rhs => rw [← c.toComplexMeasure_to_signedMeasure]
   ext i hi : 1
   rw [add_apply, SignedMeasure.toComplexMeasure_apply]
   apply Complex.ext
-  · rw [Complex.add_re, withDensityᵥ_apply (c.integrable_rnDeriv μ).hasBochnerDensity hi,
-      ← RCLike.re_eq_complex_re, ← integral_re (c.integrable_rnDeriv μ).integrableOn]
-    have hd := (SignedMeasure.integrable_rnDeriv c.re μ).hasBochnerDensity
-    change (c.re.singularPart μ) i + integral (μ.restrict i) (c.re.rnDeriv μ) (hd _ hi) = _
-    rw [← withDensityᵥ_apply hd hi, ← _root_.add_apply,
-      c.re.singularPart_add_withDensity_rnDeriv_eq μ]
+  · rw [Complex.add_re, withDensityᵥ_apply hf.integrable.hasBochnerDensity hi,
+      ← RCLike.re_eq_complex_re, ← integral_re hf.integrable.integrableOn]
+    have hd := hf.re.integrable.hasBochnerDensity
+    change (c.re.singularPart μ) i + integral (μ.restrict i) (fun a ↦ (f a).re) (hd _ hi) = _
+    rw [← withDensityᵥ_apply hd hi, ← _root_.add_apply, hf.re.decomposition]
     rfl
-  · rw [Complex.add_im, withDensityᵥ_apply (c.integrable_rnDeriv μ).hasBochnerDensity hi,
-      ← RCLike.im_eq_complex_im, ← integral_im (c.integrable_rnDeriv μ).integrableOn]
-    have hd := (SignedMeasure.integrable_rnDeriv c.im μ).hasBochnerDensity
-    change (c.im.singularPart μ) i + integral (μ.restrict i) (c.im.rnDeriv μ) (hd _ hi) = _
-    rw [← withDensityᵥ_apply hd hi, ← _root_.add_apply,
-      c.im.singularPart_add_withDensity_rnDeriv_eq μ]
+  · rw [Complex.add_im, withDensityᵥ_apply hf.integrable.hasBochnerDensity hi,
+      ← RCLike.im_eq_complex_im, ← integral_im hf.integrable.integrableOn]
+    have hd := hf.im.integrable.hasBochnerDensity
+    change (c.im.singularPart μ) i + integral (μ.restrict i) (fun a ↦ (f a).im) (hd _ hi) = _
+    rw [← withDensityᵥ_apply hd hi, ← _root_.add_apply, hf.im.decomposition]
     rfl
+
+theorem IsRNDeriv.withDensityᵥ_eq (hf : c.IsRNDeriv μ f) (h : c ≪ᵥ μ.toENNRealVectorMeasure) :
+    μ.withDensityᵥ f hf.integrable.hasBochnerDensity = c := by
+  have := hf.haveLebesgueDecomposition
+  obtain ⟨hr, hi⟩ := (absolutelyContinuous_ennreal_iff _ _).1 h
+  have hr0 := hf.re.decomposition
+  have hi0 := hf.im.decomposition
+  rw [hf.re.withDensityᵥ_eq hr, add_eq_right] at hr0
+  rw [hf.im.withDensityᵥ_eq hi, add_eq_right] at hi0
+  have h0 : c.singularPart μ = 0 := by
+    rw [singularPart, hr0, hi0]
+    rfl
+  simpa only [h0, zero_add] using hf.decomposition
+
+theorem IsRNDeriv.absolutelyContinuous_iff (hf : c.IsRNDeriv μ f) :
+    c ≪ᵥ μ.toENNRealVectorMeasure ↔ μ.withDensityᵥ f hf.integrable.hasBochnerDensity = c :=
+  ⟨hf.withDensityᵥ_eq, fun h ↦ h ▸ Measure.withDensityᵥ_absolutelyContinuous μ _⟩
 
 end ComplexMeasure
 

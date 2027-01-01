@@ -244,10 +244,11 @@ lemma HasLaw.variance_eq {μ : Measure ℝ} {X : Ω → ℝ} (hX : HasLaw X μ P
   obtain ⟨hX, rfl⟩ := hX
   exact (variance_map hX h).symm
 
-lemma HasPDF.hasLaw [h : HasPDF X P μ] :
-    HasLaw X (μ.withDensity (pdf X P μ (HasPDF.aemeasurable X P μ))) P where
-  aemeasurable := h.aemeasurable
-  map_eq := map_eq_withDensity_pdf X P μ
+/-- An explicit density identifies the law even when multiple inequivalent densities
+represent it. -/
+lemma _root_.MeasureTheory.IsPDF.hasLaw {f : 𝓧 → ℝ≥0∞} (h : IsPDF X P μ f) :
+    HasLaw X (μ.withDensity f) P :=
+  ⟨h.aemeasurable, h.map_eq⟩
 
 lemma HasLaw.ae_eq_of_smul_dirac {c : ℝ≥0∞} [MeasurableSingletonClass 𝓧] {x : 𝓧}
     (hX : HasLaw X (c • .dirac x) P) :

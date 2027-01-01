@@ -46,8 +46,7 @@ It follows that a set on which `ρ a / μ a` oscillates has measure `0`, and the
 limit is close to a constant `c`, one gets `ρ s ∼ c μ s`, using again a covering lemma as above.
 It follows that `ρ` is equal to `μ.withDensity (v.limRatio ρ x)`, where `v.limRatio ρ x` is the
 limit of `ρ a / μ a` at `x` (which is well defined almost everywhere). By uniqueness of the
-Radon-Nikodym derivative, one gets `v.limRatio ρ x = ρ.rnDeriv μ x` almost everywhere, completing
-the proof.
+Radon-Nikodym derivative, one gets `v.limRatio ρ x = d x` almost everywhere for any version `d`.
 
 There is a difficulty in this sketch: this argument works well when `v.limRatio ρ` is measurable,
 but there is no guarantee that this is the case, especially if one doesn't make further assumptions
@@ -680,12 +679,11 @@ towards the Radon-Nikodym derivative of `ρ` with respect to `μ`.
 This version assumes that `ρ` is absolutely continuous with respect to `μ`. The general version
 without this superfluous assumption is `VitaliFamily.ae_tendsto_rnDeriv`.
 -/
-theorem ae_tendsto_rnDeriv_of_absolutelyContinuous :
-    ∀ᵐ x ∂μ, Tendsto (fun a => ENNReal.divInf (ρ a) (μ a)) (v.filterAt x) (𝓝 (ρ.rnDeriv μ x)) := by
-  have A : (μ.withDensity (v.limRatioMeas hρ)).rnDeriv μ =ᵐ[μ] v.limRatioMeas hρ :=
-    rnDeriv_withDensity μ (v.limRatioMeas_measurable hρ)
-  rw [v.withDensity_limRatioMeas_eq hρ] at A
-  filter_upwards [v.ae_tendsto_limRatioMeas hρ, A] with _ _ h'x
+theorem ae_tendsto_rnDeriv_of_absolutelyContinuous {d : α → ℝ≥0∞} (hd : ρ.IsRNDeriv μ d) :
+    ∀ᵐ x ∂μ, Tendsto (fun a => ENNReal.divInf (ρ a) (μ a)) (v.filterAt x) (𝓝 (d x)) := by
+  have h := IsRNDeriv.of_withDensity μ (v.limRatioMeas_measurable hρ)
+  rw [v.withDensity_limRatioMeas_eq hρ] at h
+  filter_upwards [v.ae_tendsto_limRatioMeas hρ, hd.ae_eq h] with _ hx h'x
   rwa [h'x]
 
 end AbsolutelyContinuous
@@ -696,24 +694,21 @@ variable (ρ)
 measure `μ`, and another locally finite measure `ρ`, then for `μ`-almost every `x` the
 ratio `ρ a / μ a` converges, when `a` shrinks to `x` along the Vitali family, towards the
 Radon-Nikodym derivative of `ρ` with respect to `μ`. -/
-theorem ae_tendsto_rnDeriv :
-    ∀ᵐ x ∂μ, Tendsto (fun a => ENNReal.divInf (ρ a) (μ a)) (v.filterAt x) (𝓝 (ρ.rnDeriv μ x)) := by
-  let t := μ.withDensity (ρ.rnDeriv μ)
-  have eq_add : ρ = ρ.singularPart μ + t := haveLebesgueDecomposition_add _ _
+theorem ae_tendsto_rnDeriv {d : α → ℝ≥0∞} (hd : ρ.IsRNDeriv μ d) :
+    ∀ᵐ x ∂μ, Tendsto (fun a => ENNReal.divInf (ρ a) (μ a)) (v.filterAt x) (𝓝 (d x)) := by
+  have h : IsLocallyFiniteMeasure (ρ.acPart μ) := isLocallyFiniteMeasure_of_le (acPart_le ρ μ)
+  have hd' := IsRNDeriv.of_withDensity μ hd.measurable
+  rw [hd.withDensity_eq] at hd'
   have A : ∀ᵐ x ∂μ, Tendsto (fun a => ENNReal.divInf (ρ.singularPart μ a) (μ a))
       (v.filterAt x) (𝓝 0) :=
     v.ae_eventually_measure_zero_of_singular (mutuallySingular_singularPart ρ μ)
-  have B : ∀ᵐ x ∂μ, t.rnDeriv μ x = ρ.rnDeriv μ x :=
-    rnDeriv_withDensity μ (measurable_rnDeriv ρ μ)
-  have C : ∀ᵐ x ∂μ, Tendsto (fun a => ENNReal.divInf (t a) (μ a)) (v.filterAt x)
-      (𝓝 (t.rnDeriv μ x)) :=
-    v.ae_tendsto_rnDeriv_of_absolutelyContinuous (withDensity_absolutelyContinuous _ _)
-  filter_upwards [A, B, C] with _ Ax Bx Cx
-  convert! Ax.add Cx using 1
+  have B := v.ae_tendsto_rnDeriv_of_absolutelyContinuous (absolutelyContinuous_acPart ρ μ) hd'
+  filter_upwards [A, B] with _ Ax Bx
+  convert! Ax.add Bx using 1
   · ext1 a
-    conv_lhs => rw [eq_add]
+    conv_lhs => rw [← singularPart_add_acPart ρ μ]
     simp only [Pi.add_apply, coe_add, ENNReal.divInf, add_mul]
-  · simp only [Bx, zero_add]
+  · simp only [zero_add]
 
 /-! ### Lebesgue density points -/
 
@@ -727,9 +722,8 @@ theorem ae_tendsto_measure_inter_div_of_measurableSet {s : Set α} (hs : Measura
         (v.filterAt x) (𝓝 (s.indicator 1 x)) := by
   have : IsLocallyFiniteMeasure (μ.restrict s) :=
     isLocallyFiniteMeasure_of_le restrict_le_self
-  filter_upwards [ae_tendsto_rnDeriv v (μ.restrict s), rnDeriv_restrict_self μ hs]
-  intro x hx h'x
-  simpa only [h'x, restrict_apply' hs, inter_comm] using hx
+  filter_upwards [ae_tendsto_rnDeriv v (μ.restrict s) ((IsRNDeriv.self μ).restrict hs)] with x hx
+  simpa only [restrict_apply' hs, inter_comm] using hx
 
 /-- Given an arbitrary set `s`, then `μ (s ∩ a) / μ a` converges to `1` when `a` shrinks to a
 typical point of `s` along a Vitali family. This shows that almost every point of `s` is a
@@ -763,8 +757,7 @@ theorem ae_tendsto_lintegral_div' {f : α → ℝ≥0∞} (hf : Measurable f) (h
       (v.filterAt x) (𝓝 (f x)) := by
   let ρ := μ.withDensity f
   have : IsFiniteMeasure ρ := isFiniteMeasure_withDensity h'f
-  filter_upwards [ae_tendsto_rnDeriv v ρ, rnDeriv_withDensity μ hf] with x hx h'x
-  rw [← h'x]
+  filter_upwards [ae_tendsto_rnDeriv v ρ (IsRNDeriv.of_withDensity μ hf)] with x hx
   apply hx.congr' _
   filter_upwards [v.eventually_filterAt_measurableSet x] with a ha
   rw [← withDensity_apply f ha]

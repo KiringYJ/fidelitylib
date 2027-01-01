@@ -14,28 +14,31 @@ public import Mathlib.Probability.Independence.Basic
 /-!
 # Probability density function
 
-The density of a random variable `X` is the Radon–Nikodym derivative of its law with
-respect to the reference measure `μ`. Densities determine probabilities by integration
-over measurable sets and give formulas for expectations whenever the relevant
-integrals exist. `Mathlib.Probability.Distributions.Uniform` treats uniform laws.
+A measurable function `f` is a density of `X` under `P` relative to `μ` when the law of `X`
+equals `μ.withDensity f` (`MeasureTheory.IsPDF`). The class `MeasureTheory.HasPDF` says that
+such a version exists. In particular, absolute continuity is required even when the law has
+a Lebesgue decomposition. The reference measure is explicit.
 
-## Main definitions
+`MeasureTheory.pdf X P μ` is the germ of those versions along `ae μ`. It requires uniqueness
+of the Radon–Nikodym derivative of the law. A finite law or a semifinite reference measure
+suffices once a density exists. For the exact criterion on the positive support see
+`MeasureTheory.IsPDF.hasUniqueRNDeriv_iff`. The constants one and two represent the same law
+over an infinite point mass but give different germs.
 
-* `MeasureTheory.HasPDF X ℙ μ` requires an almost everywhere measurable random variable
-  whose law is absolutely continuous with respect to `μ` and has a Lebesgue decomposition.
-* `MeasureTheory.pdf X ℙ μ` is the Radon–Nikodym derivative of the law with respect to `μ`.
+## Integration and independence
 
-## Main results
+* `IsPDF.lintegral_mul` and `IsPDF.hasBochnerIntegral_smul_iff` change variables using any
+  measurable version. For real weights, `IsPDF.ae_lt_top` gives the needed finiteness under
+  a finite prior.
+* `IsPDF.integral_mul_eq_integral` identifies the first moment with the expectation.
+* `indepFun_iff_density_factorization` compares joint and marginal versions.
+* `IsPDF.mul_of_indepFun` and `IsPDF.add_of_indepFun` give densities by convolution.
 
-* `MeasureTheory.pdf.hasBochnerIntegral_pdf_smul_iff` identifies, for each target vector,
-  the integral of a function of `X` with its integral weighted by the probability density.
-* `MeasureTheory.pdf.integral_pdf_smul` evaluates the two integrals given existence of one.
-* `MeasureTheory.pdf.integral_mul_eq_integral` identifies the expectation of an integrable
-  real random variable with the first moment of its density.
+See `Mathlib.Probability.HasLaw` for `IsPDF.hasLaw` and `Mathlib.Probability.Distributions.Uniform`
+for normalized indicators.
 -/
 
 @[expose] public section
-
 
 open scoped MeasureTheory NNReal ENNReal
 
@@ -51,7 +54,7 @@ variable {Ω E : Type*} [SigmaAlgebra E]
 with respect to the measure `ℙ` on `Ω` and `μ` on `E`
 if the push-forward measure of `ℙ` along `X` is absolutely continuous with respect to `μ`
 and they have a Lebesgue decomposition (`HaveLebesgueDecomposition`). -/
-class HasPDF {m : SigmaAlgebra Ω} (X : Ω → E) (ℙ : Measure Ω) (μ : Measure E := by volume_tac) :
+class HasPDF {m : SigmaAlgebra Ω} (X : Ω → E) (ℙ : Measure Ω) (μ : Measure E) :
     Prop where
   protected aemeasurable' : AEMeasurable X ℙ
   protected haveLebesgueDecomposition' :
@@ -114,132 +117,9 @@ theorem hasPDF_of_map_eq_withDensity (hX : AEMeasurable X ℙ) (f : E → ℝ≥
 
 end HasPDF
 
-/-- If `X` is a random variable, then `pdf X ℙ μ`
-is the Radon–Nikodym derivative of the push-forward measure of `ℙ` along `X` with respect to `μ`. -/
-def pdf {_ : SigmaAlgebra Ω} (X : Ω → E) (ℙ : Measure Ω) (μ : Measure E := by volume_tac)
-    (hX : AEMeasurable X ℙ := by fun_prop_default) : E → ℝ≥0∞ :=
-  (map X ℙ hX).rnDeriv μ
-
-theorem pdf_def {_ : SigmaAlgebra Ω} {ℙ : Measure Ω} {μ : Measure E} {X : Ω → E}
-    (hX : AEMeasurable X ℙ := by fun_prop) :
-    pdf X ℙ μ hX = (map X ℙ hX).rnDeriv μ := rfl
-
-theorem pdf_of_not_haveLebesgueDecomposition {_ : SigmaAlgebra Ω} {ℙ : Measure Ω}
-    {μ : Measure E} {X : Ω → E} (hX : AEMeasurable X ℙ)
-    (h : ¬(map X ℙ hX).HaveLebesgueDecomposition μ) : pdf X ℙ μ hX = 0 :=
-  rnDeriv_of_not_haveLebesgueDecomposition h
-
-@[fun_prop]
-theorem measurable_pdf {m : SigmaAlgebra Ω} (X : Ω → E) (ℙ : Measure Ω)
-    (μ : Measure E := by volume_tac) (hX : AEMeasurable X ℙ := by fun_prop) :
-    Measurable (pdf X ℙ μ hX) := by
-  exact measurable_rnDeriv _ _
-
-theorem withDensity_pdf_le_map {_ : SigmaAlgebra Ω} (X : Ω → E) (ℙ : Measure Ω)
-    (μ : Measure E := by volume_tac) (hX : AEMeasurable X ℙ := by fun_prop) :
-    μ.withDensity (pdf X ℙ μ hX) ≤ map X ℙ hX :=
-  withDensity_rnDeriv_le _ _
-
-theorem setLIntegral_pdf_le_map {m : SigmaAlgebra Ω} (X : Ω → E) (ℙ : Measure Ω)
-    (μ : Measure E := by volume_tac) (s : Set E) (hX : AEMeasurable X ℙ := by fun_prop) :
-    ∫⁻ x in s, pdf X ℙ μ hX x ∂μ ≤ (map X ℙ hX) s := by
-  apply (withDensity_apply_le _ s).trans
-  exact withDensity_pdf_le_map X ℙ μ hX s
-
-theorem map_eq_withDensity_pdf {m : SigmaAlgebra Ω} (X : Ω → E) (ℙ : Measure Ω)
-    (μ : Measure E := by volume_tac) [hX : HasPDF X ℙ μ] :
-    map X ℙ (HasPDF.aemeasurable X ℙ μ) =
-      μ.withDensity (pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ)) := by
-  rw [pdf, withDensity_rnDeriv_eq _ _ hX.absolutelyContinuous]
-
-theorem map_eq_setLIntegral_pdf {m : SigmaAlgebra Ω} (X : Ω → E) (ℙ : Measure Ω)
-    (μ : Measure E := by volume_tac) [hX : HasPDF X ℙ μ] {s : Set E}
-    (hs : MeasurableSet s) : (map X ℙ (HasPDF.aemeasurable X ℙ μ)) s =
-      ∫⁻ x in s, pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) x ∂μ := by
-  rw [← withDensity_apply _ hs, map_eq_withDensity_pdf X ℙ μ]
-
 namespace pdf
 
 variable {m : SigmaAlgebra Ω} {ℙ : Measure Ω} {μ : Measure E}
-
-protected theorem congr {X Y : Ω → E} (hX : AEMeasurable X ℙ) (hXY : X =ᵐ[ℙ] Y) :
-    pdf X ℙ μ hX = pdf Y ℙ μ (hX.congr hXY) := by
-  rw [pdf, pdf, map_congr hXY hX]
-
-theorem lintegral_eq_measure_univ {X : Ω → E} [HasPDF X ℙ μ] :
-    ∫⁻ x, pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) x ∂μ = ℙ Set.univ := by
-  rw [← setLIntegral_univ, ← map_eq_setLIntegral_pdf X ℙ μ MeasurableSet.univ,
-    map_apply MeasurableSet.univ (HasPDF.aemeasurable X ℙ μ), Set.preimage_univ]
-
-theorem eq_of_map_eq_withDensity [IsFiniteMeasure ℙ] {X : Ω → E} [HasPDF X ℙ μ] (f : E → ℝ≥0∞)
-    (hmf : AEMeasurable f μ) :
-    map X ℙ (HasPDF.aemeasurable X ℙ μ) = μ.withDensity f ↔
-      pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) =ᵐ[μ] f := by
-  rw [map_eq_withDensity_pdf X ℙ μ]
-  apply withDensity_eq_iff
-    (measurable_pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ)).aemeasurable hmf
-  rw [lintegral_eq_measure_univ]
-  exact measure_ne_top _ _
-
-theorem eq_of_map_eq_withDensity' [SigmaFinite μ] {X : Ω → E} [HasPDF X ℙ μ] (f : E → ℝ≥0∞)
-    (hmf : AEMeasurable f μ) :
-    map X ℙ (HasPDF.aemeasurable X ℙ μ) = μ.withDensity f ↔
-      pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) =ᵐ[μ] f :=
-  map_eq_withDensity_pdf X ℙ μ ▸
-    withDensity_eq_iff_of_sigmaFinite
-      (measurable_pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ)).aemeasurable hmf
-
-nonrec theorem ae_lt_top [IsFiniteMeasure ℙ] {μ : Measure E} {X : Ω → E}
-    (hX : AEMeasurable X ℙ) : ∀ᵐ x ∂μ, pdf X ℙ μ hX x < ∞ :=
-  rnDeriv_lt_top (map X ℙ hX) μ
-
-nonrec theorem ofReal_toReal_ae_eq [IsFiniteMeasure ℙ] {X : Ω → E}
-    (hX : AEMeasurable X ℙ) :
-    (fun x => ENNReal.ofReal (pdf X ℙ μ hX x).toReal) =ᵐ[μ] pdf X ℙ μ hX :=
-  ofReal_toReal_ae_eq (ae_lt_top hX)
-
-section IntegralPDFMul
-
-/-- **The Law of the Unconscious Statistician** for nonnegative random variables. -/
-theorem lintegral_pdf_mul {X : Ω → E} [HasPDF X ℙ μ] {f : E → ℝ≥0∞}
-    (hf : AEMeasurable f μ) :
-    ∫⁻ x, pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) x * f x ∂μ = ∫⁻ x, f (X x) ∂ℙ := by
-  rw [pdf,
-    ← lintegral_map' (HasPDF.aemeasurable X ℙ μ) (hf.mono_ac HasPDF.absolutelyContinuous),
-    lintegral_rnDeriv_mul HasPDF.absolutelyContinuous hf]
-
-variable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
-
-theorem integrable_pdf_smul_iff [IsFiniteMeasure ℙ] {X : Ω → E} [HasPDF X ℙ μ] {f : E → F}
-    (hf : AEStronglyMeasurable f μ) :
-    Integrable (fun x => (pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) x).toReal • f x) μ ↔
-      Integrable (fun x => f (X x)) ℙ := by
-  rw [← Function.comp_def,
-    ← integrable_map_measure (HasPDF.aemeasurable X ℙ μ)
-      (hf.mono_ac HasPDF.absolutelyContinuous),
-    map_eq_withDensity_pdf X ℙ μ, pdf, integrable_rnDeriv_smul_iff HasPDF.absolutelyContinuous]
-  rw [withDensity_rnDeriv_eq _ _ HasPDF.absolutelyContinuous]
-
-/-- **The law of the unconscious statistician**. A function of `X` and its density-weighted
-integrand have the same target-valued integrals, including in incomplete spaces. -/
-theorem hasBochnerIntegral_pdf_smul_iff [IsFiniteMeasure ℙ] {X : Ω → E} [HasPDF X ℙ μ]
-    {f : E → F} (hf : AEStronglyMeasurable f μ) {v : F} :
-    HasBochnerIntegral (fun x ↦ (pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) x).toReal • f x) v μ ↔
-      HasBochnerIntegral (f ∘ X) v ℙ := by
-  rw [← hasBochnerIntegral_withDensity_toReal_iff
-      (measurable_pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ)).aemeasurable
-      (ae_lt_top (HasPDF.aemeasurable X ℙ μ)), ← map_eq_withDensity_pdf X ℙ μ]
-  exact hasBochnerIntegral_map_iff (HasPDF.aemeasurable X ℙ μ)
-    (hf.mono_ac HasPDF.absolutelyContinuous)
-
-theorem integral_pdf_smul [IsFiniteMeasure ℙ] {X : Ω → E} [HasPDF X ℙ μ] {f : E → F}
-    (hf : AEStronglyMeasurable f μ) (hi : BochnerIntegralExists (f ∘ X) ℙ) :
-    integral μ (fun x ↦ (pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) x).toReal • f x)
-        ((hasBochnerIntegral_pdf_smul_iff hf).mpr hi.choose_spec).bochnerIntegralExists =
-      integral ℙ (f ∘ X) hi :=
-  ((hasBochnerIntegral_pdf_smul_iff hf).mpr (hasBochnerIntegral_integral hi)).integral_eq
-
-end IntegralPDFMul
 
 section
 
@@ -273,94 +153,247 @@ section Real
 variable {X : Ω → ℝ}
 
 nonrec theorem _root_.Real.hasPDF_iff [SFinite ℙ] :
-    HasPDF X ℙ ↔ ∃ hX : AEMeasurable X ℙ, map X ℙ hX ≪ volume := by
+    HasPDF X ℙ volume ↔ ∃ hX : AEMeasurable X ℙ, map X ℙ hX ≪ volume := by
   rw [hasPDF_iff]
   simp only [and_iff_right (inferInstance : HaveLebesgueDecomposition _ _)]
 
 /-- A real-valued random variable `X` `HasPDF X ℙ λ` (where `λ` is the Lebesgue measure) if and
 only if the push-forward measure of `ℙ` along `X` is absolutely continuous with respect to `λ`. -/
 nonrec theorem _root_.Real.hasPDF_iff_of_aemeasurable [SFinite ℙ] (hX : AEMeasurable X ℙ) :
-    HasPDF X ℙ ↔ map X ℙ hX ≪ volume := by
+    HasPDF X ℙ volume ↔ map X ℙ hX ≪ volume := by
   rw [MeasureTheory.hasPDF_iff_of_aemeasurable hX,
     and_iff_right (inferInstance : HaveLebesgueDecomposition _ _)]
 
-variable [IsFiniteMeasure ℙ]
+end Real
 
-theorem hasBochnerIntegral_mul_pdf_iff [HasPDF X ℙ] {v : ℝ} :
-    HasBochnerIntegral (fun x ↦ x * (pdf X ℙ volume (HasPDF.aemeasurable X ℙ volume) x).toReal)
-      v volume ↔ HasBochnerIntegral X v ℙ := by
+end pdf
+
+section Versions
+
+variable [SigmaAlgebra Ω] {X Y : Ω → E} {P : Measure Ω} {μ : Measure E} {f g : E → ℝ≥0∞}
+
+/-- A measurable density of the entire law of an a.e. measurable random variable. -/
+structure IsPDF (X : Ω → E) (P : Measure Ω) (μ : Measure E) (f : E → ℝ≥0∞) : Prop where
+  aemeasurable : AEMeasurable X P
+  measurable : Measurable f
+  map_eq : P.map X aemeasurable = μ.withDensity f
+
+theorem IsPDF.hasPDF (h : IsPDF X P μ f) : HasPDF X P μ :=
+  hasPDF_of_map_eq_withDensity h.aemeasurable f h.measurable.aemeasurable h.map_eq
+
+theorem IsPDF.absolutelyContinuous (h : IsPDF X P μ f) : P.map X h.aemeasurable ≪ μ :=
+  h.map_eq.symm ▸ withDensity_absolutelyContinuous μ f
+
+theorem IsPDF.congr (h : IsPDF X P μ f) (hXY : X =ᵐ[P] Y) : IsPDF Y P μ f :=
+  ⟨h.aemeasurable.congr hXY, h.measurable, (P.map_congr hXY h.aemeasurable).symm.trans h.map_eq⟩
+
+theorem IsPDF.congr_density (h : IsPDF X P μ f) (hg : Measurable g) (he : f =ᵐ[μ] g) :
+    IsPDF X P μ g :=
+  ⟨h.aemeasurable, hg, h.map_eq.trans (withDensity_congr_ae he)⟩
+
+theorem IsPDF.isRNDeriv (hf : IsPDF X P μ f) : (P.map X hf.aemeasurable).IsRNDeriv μ f :=
+  ⟨hf.measurable, 0, by simp, by rw [zero_add, hf.map_eq]⟩
+
+/-- Absolute continuity makes the density of the absolutely continuous part a density of
+the whole law. -/
+theorem isPDF_iff_isRNDeriv [h : HasPDF X P μ] :
+    IsPDF X P μ f ↔ (P.map X h.aemeasurable).IsRNDeriv μ f :=
+  ⟨fun hf ↦ hf.isRNDeriv, fun hf ↦
+    ⟨h.aemeasurable, hf.measurable, (hf.withDensity_eq_of_ac h.absolutelyContinuous).symm⟩⟩
+
+theorem hasPDF_iff_exists_isPDF : HasPDF X P μ ↔ ∃ f, IsPDF X P μ f := by
+  refine ⟨fun h ↦ ?_, fun ⟨_, h⟩ ↦ h.hasPDF⟩
+  obtain ⟨f, hf⟩ := exists_isRNDeriv (P.map X h.aemeasurable) μ
+  exact ⟨f, isPDF_iff_isRNDeriv.mpr hf⟩
+
+theorem IsPDF.map_eq_setLIntegral (h : IsPDF X P μ f) {s : Set E} (hs : MeasurableSet s) :
+    P.map X h.aemeasurable s = ∫⁻ x in s, f x ∂μ := by
+  rw [h.map_eq, withDensity_apply _ hs]
+
+theorem IsPDF.setLIntegral_le_map (h : IsPDF X P μ f) (s : Set E) :
+    ∫⁻ x in s, f x ∂μ ≤ P.map X h.aemeasurable s := by
+  rw [h.map_eq]
+  exact withDensity_apply_le _ s
+
+theorem IsPDF.lintegral_eq_measure_univ (h : IsPDF X P μ f) :
+    ∫⁻ x, f x ∂μ = P Set.univ := by
+  rw [← setLIntegral_univ, ← h.map_eq_setLIntegral MeasurableSet.univ,
+    map_apply MeasurableSet.univ h.aemeasurable, Set.preimage_univ]
+
+/-- A density gives a unique class exactly when the reference measure is semifinite
+on its positive support. -/
+theorem IsPDF.hasUniqueRNDeriv_iff (hf : IsPDF X P μ f) :
+    (P.map X hf.aemeasurable).HasUniqueRNDeriv μ ↔ Semifinite (μ.restrict {x | 0 < f x}) :=
+  hf.isRNDeriv.hasUniqueRNDeriv_iff
+
+/-- The probability density as an almost-everywhere class relative to `μ`. Use `IsPDF`
+for a specified measurable version, including when uniqueness fails. -/
+def pdf (X : Ω → E) (P : Measure Ω) (μ : Measure E) [h : HasPDF X P μ]
+    [(P.map X h.aemeasurable).HasUniqueRNDeriv μ] : (ae μ).Germ ℝ≥0∞ :=
+  (P.map X h.aemeasurable).rnDeriv μ
+
+section Germ
+
+variable [h : HasPDF X P μ] [(P.map X h.aemeasurable).HasUniqueRNDeriv μ]
+
+theorem IsPDF.mem_pdf (hf : IsPDF X P μ f) : f ∈ pdf X P μ := hf.isRNDeriv.mem_rnDeriv
+
+theorem IsPDF.mem_pdf_iff (hf : IsPDF X P μ f) :
+    g ∈ pdf X P μ ↔ g =ᵐ[μ] f := Filter.Germ.mem_iff_eventuallyEq hf.mem_pdf
+
+/-- Among a.e. measurable functions, germ membership is equivalent to recovery of the law. -/
+theorem mem_pdf_iff_map_eq_withDensity (hg : AEMeasurable g μ) :
+    g ∈ pdf X P μ ↔ P.map X h.aemeasurable = μ.withDensity g := by
+  rw [pdf, mem_rnDeriv_iff_of_aemeasurable hg, acPart_eq_self.2 h.absolutelyContinuous, eq_comm]
+
+theorem mem_pdf_iff_isPDF (hg : Measurable g) :
+    g ∈ pdf X P μ ↔ IsPDF X P μ g :=
+  (mem_rnDeriv_iff hg).trans isPDF_iff_isRNDeriv.symm
+
+theorem pdf.congr [hy : HasPDF Y P μ] [(P.map Y hy.aemeasurable).HasUniqueRNDeriv μ]
+    (hXY : X =ᵐ[P] Y) : pdf X P μ = pdf Y P μ := by
+  obtain ⟨f, hf⟩ := hasPDF_iff_exists_isPDF.mp h
+  exact Filter.Germ.eq_of_mem hf.mem_pdf (hf.congr hXY).mem_pdf
+
+end Germ
+
+theorem IsPDF.ae_lt_top [IsFiniteMeasure P] (hf : IsPDF X P μ f) : ∀ᵐ x ∂μ, f x < ∞ :=
+  hf.isRNDeriv.ae_lt_top
+
+theorem IsPDF.ofReal_toReal_ae_eq [IsFiniteMeasure P] (hf : IsPDF X P μ f) :
+    (fun x ↦ ENNReal.ofReal (f x).toReal) =ᵐ[μ] f :=
+  MeasureTheory.ofReal_toReal_ae_eq hf.ae_lt_top
+
+/-- The law of the unconscious statistician for nonnegative functions. -/
+theorem IsPDF.lintegral_mul (hf : IsPDF X P μ f) (hg : AEMeasurable g μ) :
+    ∫⁻ x, f x * g x ∂μ = ∫⁻ ω, g (X ω) ∂P := by
+  rw [← lintegral_map' hf.aemeasurable (hg.mono_ac hf.absolutelyContinuous), hf.map_eq,
+    lintegral_withDensity_eq_lintegral_mul₀ hf.measurable.aemeasurable hg]
+  rfl
+
+section Bochner
+
+variable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F] {φ : E → F}
+
+theorem IsPDF.integrable_smul_iff (hf : IsPDF X P μ f) (hφ : AEStronglyMeasurable φ μ)
+    (ht : ∀ᵐ x ∂μ, f x < ∞) :
+    Integrable (fun x ↦ (f x).toReal • φ x) μ ↔ Integrable (φ ∘ X) P := by
+  rw [← integrable_map_measure hf.aemeasurable (hφ.mono_ac hf.absolutelyContinuous),
+    hf.map_eq, integrable_withDensity_iff_integrable_smul' hf.measurable ht]
+
+/-- The weighted integral has the same value as the original integral, including in an
+incomplete target space. Finiteness of the density is needed for conversion to real scalars. -/
+theorem IsPDF.hasBochnerIntegral_smul_iff (hf : IsPDF X P μ f) (hφ : AEStronglyMeasurable φ μ)
+    (ht : ∀ᵐ x ∂μ, f x < ∞) {v : F} :
+    HasBochnerIntegral (fun x ↦ (f x).toReal • φ x) v μ ↔ HasBochnerIntegral (φ ∘ X) v P := by
+  rw [← hasBochnerIntegral_withDensity_toReal_iff hf.measurable.aemeasurable ht, ← hf.map_eq]
+  exact hasBochnerIntegral_map_iff hf.aemeasurable (hφ.mono_ac hf.absolutelyContinuous)
+
+theorem IsPDF.integral_smul (hf : IsPDF X P μ f) (hφ : AEStronglyMeasurable φ μ)
+    (ht : ∀ᵐ x ∂μ, f x < ∞) (hi : BochnerIntegralExists (φ ∘ X) P) :
+    integral μ (fun x ↦ (f x).toReal • φ x)
+        ((hf.hasBochnerIntegral_smul_iff hφ ht).mpr hi.choose_spec).bochnerIntegralExists =
+      integral P (φ ∘ X) hi :=
+  ((hf.hasBochnerIntegral_smul_iff hφ ht).mpr (hasBochnerIntegral_integral hi)).integral_eq
+
+end Bochner
+
+section Real
+
+variable {Z : Ω → ℝ} {p : ℝ → ℝ≥0∞}
+
+theorem IsPDF.hasBochnerIntegral_mul_iff (hp : IsPDF Z P volume p)
+    (ht : ∀ᵐ x ∂volume, p x < ∞) {v : ℝ} :
+    HasBochnerIntegral (fun x ↦ x * (p x).toReal) v volume ↔ HasBochnerIntegral Z v P := by
   simpa only [id, smul_eq_mul, Function.comp_def, mul_comm] using
-    (hasBochnerIntegral_pdf_smul_iff (X := X) (μ := volume) (v := v)
-      measurable_id.aestronglyMeasurable)
+    hp.hasBochnerIntegral_smul_iff (v := v) measurable_id.aestronglyMeasurable ht
 
-/-- An integrable real random variable has expectation given by the first moment of its PDF. -/
-theorem integral_mul_eq_integral [HasPDF X ℙ] (hX : Integrable X ℙ) :
-    integral volume (fun x ↦ x * (pdf X ℙ volume (HasPDF.aemeasurable X ℙ volume) x).toReal)
-        (hasBochnerIntegral_mul_pdf_iff.mpr hX.hasBochnerIntegral).bochnerIntegralExists =
-      integral ℙ X hX.bochnerIntegralExists :=
-  (hasBochnerIntegral_mul_pdf_iff.mpr
-    (hasBochnerIntegral_integral hX.bochnerIntegralExists)).integral_eq
+theorem IsPDF.integral_mul_eq_integral (hp : IsPDF Z P volume p)
+    (ht : ∀ᵐ x ∂volume, p x < ∞) (hi : Integrable Z P) :
+    integral volume (fun x ↦ x * (p x).toReal)
+        ((hp.hasBochnerIntegral_mul_iff ht).mpr hi.hasBochnerIntegral).bochnerIntegralExists =
+      integral P Z hi.bochnerIntegralExists :=
+  ((hp.hasBochnerIntegral_mul_iff ht).mpr
+    (hasBochnerIntegral_integral hi.bochnerIntegralExists)).integral_eq
 
-theorem hasFiniteIntegral_mul {f : ℝ → ℝ} {g : ℝ → ℝ≥0∞} (hX : AEMeasurable X ℙ)
-    (hg : pdf X ℙ volume hX =ᵐ[volume] g)
-    (hgi : ∫⁻ x, ‖f x‖ₑ * g x ≠ ∞) :
-    HasFiniteIntegral fun x => f x * (pdf X ℙ volume hX x).toReal := by
+theorem IsPDF.hasFiniteIntegral_mul [IsFiniteMeasure P] (hp : IsPDF Z P volume p)
+    {φ : ℝ → ℝ} (hi : ∫⁻ x, ‖φ x‖ₑ * p x ≠ ∞) :
+    HasFiniteIntegral fun x ↦ φ x * (p x).toReal := by
   rw [hasFiniteIntegral_iff_enorm]
-  have : (fun x => ‖f x‖ₑ * g x) =ᵐ[volume]
-      fun x => ‖f x * (pdf X ℙ volume hX x).toReal‖ₑ := by
-    refine ae_eq_trans
-      ((ae_eq_refl _).fun_mul (ae_eq_trans hg.symm (ofReal_toReal_ae_eq hX).symm)) ?_
-    simp_rw [← smul_eq_mul, enorm_smul, smul_eq_mul]
-    refine .fun_mul (ae_eq_refl _) ?_
-    simp only [Real.enorm_eq_ofReal ENNReal.toReal_nonneg, ae_eq_refl]
-  rwa [lt_top_iff_ne_top, ← lintegral_congr_ae this]
+  have h : (fun x ↦ ‖φ x‖ₑ * p x) =ᵐ[volume] fun x ↦ ‖φ x * (p x).toReal‖ₑ := by
+    filter_upwards [hp.ofReal_toReal_ae_eq] with x hx
+    rw [enorm_mul, Real.enorm_eq_ofReal ENNReal.toReal_nonneg, hx]
+  rwa [lt_top_iff_ne_top, ← lintegral_congr_ae h]
 
 end Real
 
 section TwoVariables
 
-variable {F : Type*} [SigmaAlgebra F] {ν : Measure F} {X : Ω → E} {Y : Ω → F}
+variable {F : Type*} [SigmaAlgebra F] {ν : Measure F} {Z : Ω → F}
+  {p : E × F → ℝ≥0∞} {q : F → ℝ≥0∞}
 
-/-- Random variables are independent iff their joint density is a product of marginal densities. -/
-theorem indepFun_iff_pdf_prod_eq_pdf_mul_pdf
-    [IsFiniteMeasure ℙ] [SigmaFinite μ] [SigmaFinite ν] [HasPDF (fun ω ↦ (X ω, Y ω)) ℙ (μ.prod ν)] :
-    IndepFun X Y ℙ ↔
-      pdf (fun ω ↦ (X ω, Y ω)) ℙ (μ.prod ν)
-          (HasPDF.aemeasurable (fun ω ↦ (X ω, Y ω)) ℙ (μ.prod ν)) =ᵐ[μ.prod ν]
-        fun z ↦ pdf X ℙ μ (HasPDF.aemeasurable (fun ω ↦ (X ω, Y ω)) ℙ (μ.prod ν)).fst
-          z.1 * pdf Y ℙ ν
-            (HasPDF.aemeasurable (fun ω ↦ (X ω, Y ω)) ℙ (μ.prod ν)).snd z.2 := by
-  have : HasPDF X ℙ μ := quasiMeasurePreserving_hasPDF'
-    (μ := μ.prod ν (hasUniqueProduct_of_sigmaFinite μ ν)) (ν := μ) (g := Prod.fst)
-    (fun ω ↦ (X ω, Y ω))
-    (by rw [Measure.prod_eq_productBySections μ ν (h := hasUniqueProduct_of_sigmaFinite μ ν)]
-        exact quasiMeasurePreserving_fst)
-  have : HasPDF Y ℙ ν := quasiMeasurePreserving_hasPDF'
-    (μ := μ.prod ν (hasUniqueProduct_of_sigmaFinite μ ν)) (ν := ν) (g := Prod.snd)
-    (fun ω ↦ (X ω, Y ω))
-    (by rw [Measure.prod_eq_productBySections μ ν (h := hasUniqueProduct_of_sigmaFinite μ ν)]
-        exact quasiMeasurePreserving_snd)
-  have h₀ : (ℙ.map X (HasPDF.aemeasurable X ℙ μ)).prod
-      (ℙ.map Y (HasPDF.aemeasurable Y ℙ ν)) =
-      (μ.prod ν).withDensity fun z ↦
-        pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) z.1 *
-          pdf Y ℙ ν (HasPDF.aemeasurable Y ℙ ν) z.2 := by
-    rw [Measure.prod_eq_productBySections (ℙ.map X (HasPDF.aemeasurable X ℙ μ))
-      (ℙ.map Y (HasPDF.aemeasurable Y ℙ ν)), Measure.prod_eq_productBySections μ ν]
+/-- Independence is equivalent to factorization for any choice of measurable versions. -/
+theorem indepFun_iff_density_factorization [IsFiniteMeasure P] [SigmaFinite μ] [SigmaFinite ν]
+    (hp : IsPDF (fun ω ↦ (X ω, Z ω)) P (μ.prod ν) p) (hf : IsPDF X P μ f)
+    (hq : IsPDF Z P ν q) :
+    IndepFun X Z P ↔ p =ᵐ[μ.prod ν] fun z ↦ f z.1 * q z.2 := by
+  have hprod : (P.map X hf.aemeasurable).prod (P.map Z hq.aemeasurable) =
+      (μ.prod ν).withDensity (fun z ↦ f z.1 * q z.2) := by
+    rw [Measure.prod_eq_productBySections (P.map X hf.aemeasurable)
+      (P.map Z hq.aemeasurable), Measure.prod_eq_productBySections μ ν]
     exact productBySections_eq fun s t hs ht ↦ by
       rw [withDensity_apply _ (hs.prod ht), ← productBySections_restrict,
-        lintegral_productBySections_mul
-        (measurable_pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ)).aemeasurable
-        (measurable_pdf Y ℙ ν (HasPDF.aemeasurable Y ℙ ν)).aemeasurable,
-      map_eq_setLIntegral_pdf X ℙ μ hs, map_eq_setLIntegral_pdf Y ℙ ν ht]
-  rw [indepFun_iff_map_prod_eq_prod_map_map (HasPDF.aemeasurable X ℙ μ) (HasPDF.aemeasurable Y ℙ ν),
-    ← eq_of_map_eq_withDensity, h₀]
-  exact (((measurable_pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ)).comp measurable_fst).mul
-    ((measurable_pdf Y ℙ ν (HasPDF.aemeasurable Y ℙ ν)).comp measurable_snd)).aemeasurable
+        lintegral_productBySections_mul hf.measurable.aemeasurable hq.measurable.aemeasurable,
+        hf.map_eq_setLIntegral hs, hq.map_eq_setLIntegral ht]
+  rw [indepFun_iff_map_prod_eq_prod_map_map hf.aemeasurable hq.aemeasurable, hprod, hp.map_eq]
+  exact withDensity_eq_iff_of_sigmaFinite hp.measurable.aemeasurable
+    (((hf.measurable.comp measurable_fst).mul (hq.measurable.comp measurable_snd)).aemeasurable)
+
+/-- A joint density yields marginal versions to which the factorization test applies. -/
+theorem exists_marginal_versions [IsFiniteMeasure P] [SigmaFinite μ] [SigmaFinite ν]
+    (hp : IsPDF (fun ω ↦ (X ω, Z ω)) P (μ.prod ν) p) :
+    ∃ f q, IsPDF X P μ f ∧ IsPDF Z P ν q ∧
+      (IndepFun X Z P ↔ p =ᵐ[μ.prod ν] fun z ↦ f z.1 * q z.2) := by
+  have := hp.hasPDF
+  have hX : HasPDF X P μ := MeasureTheory.pdf.quasiMeasurePreserving_hasPDF'
+    (μ := μ.prod ν (hasUniqueProduct_of_sigmaFinite μ ν)) (ν := μ) (g := Prod.fst)
+    (fun ω ↦ (X ω, Z ω))
+    (by rw [Measure.prod_eq_productBySections μ ν (h := hasUniqueProduct_of_sigmaFinite μ ν)]
+        exact quasiMeasurePreserving_fst)
+  have hZ : HasPDF Z P ν := MeasureTheory.pdf.quasiMeasurePreserving_hasPDF'
+    (μ := μ.prod ν (hasUniqueProduct_of_sigmaFinite μ ν)) (ν := ν) (g := Prod.snd)
+    (fun ω ↦ (X ω, Z ω))
+    (by rw [Measure.prod_eq_productBySections μ ν (h := hasUniqueProduct_of_sigmaFinite μ ν)]
+        exact quasiMeasurePreserving_snd)
+  obtain ⟨f, hf⟩ := hasPDF_iff_exists_isPDF.mp hX
+  obtain ⟨q, hq⟩ := hasPDF_iff_exists_isPDF.mp hZ
+  exact ⟨f, q, hf, hq, indepFun_iff_density_factorization hp hf hq⟩
 
 end TwoVariables
 
-end pdf
+section Group
+
+variable {G : Type*} [Group G] [SigmaAlgebra G] [MeasurableMul₂ G] [MeasurableInv G]
+  {ν : Measure G} [IsMulLeftInvariant ν] [SFinite ν] {U V : Ω → G} {p q : G → ℝ≥0∞}
+
+@[to_additive]
+theorem IsPDF.mul_of_indepFun' (hp : IsPDF U P ν p) (hq : IsPDF V P ν q)
+    (σU : SigmaFinite (P.map U hp.aemeasurable)) (σV : SigmaFinite (P.map V hq.aemeasurable))
+    (hUV : IndepFun U V P) : IsPDF (U * V) P ν (p ⋆ₘₗ[ν] q) := by
+  refine ⟨hp.aemeasurable.mul hq.aemeasurable,
+    measurable_mlconvolution ν hp.measurable hq.measurable, ?_⟩
+  rw [hUV.map_mul_eq_map_mconv_map₀' hp.aemeasurable hq.aemeasurable σU σV]
+  simpa only [← hp.map_eq, ← hq.map_eq] using
+    mconv_withDensity_eq_mlconvolution (μ := ν) hp.measurable hq.measurable
+
+@[to_additive]
+theorem IsPDF.mul_of_indepFun [IsFiniteMeasure P] (hp : IsPDF U P ν p) (hq : IsPDF V P ν q)
+    (hUV : IndepFun U V P) : IsPDF (U * V) P ν (p ⋆ₘₗ[ν] q) :=
+  hp.mul_of_indepFun' hq inferInstance inferInstance hUV
+
+end Group
+
+end Versions
 
 end MeasureTheory
 
@@ -387,25 +420,6 @@ theorem IndepFun.mul_hasPDF' [SFinite μ] [HasPDF X ℙ μ] [HasPDF Y ℙ μ]
 theorem IndepFun.mul_hasPDF [SFinite μ] [HasPDF X ℙ μ] [HasPDF Y ℙ μ] [IsFiniteMeasure ℙ]
   (hXY : IndepFun X Y ℙ) : HasPDF (X * Y) ℙ μ := by
   apply hXY.mul_hasPDF' <;> apply IsFiniteMeasure.toSigmaFinite
-
-@[to_additive]
-theorem IndepFun.pdf_mul_eq_mlconvolution_pdf' [SigmaFinite μ] [HasPDF X ℙ μ] [HasPDF Y ℙ μ]
-    (σX : SigmaFinite (ℙ.map X (HasPDF.aemeasurable X ℙ μ)))
-    (σY : SigmaFinite (ℙ.map Y (HasPDF.aemeasurable Y ℙ μ))) (hXY : IndepFun X Y ℙ) :
-    pdf (X * Y) ℙ μ ((HasPDF.aemeasurable X ℙ μ).mul (HasPDF.aemeasurable Y ℙ μ)) =ᵐ[μ]
-      pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) ⋆ₘₗ[μ]
-        pdf Y ℙ μ (HasPDF.aemeasurable Y ℙ μ) := by
-  rw [pdf, hXY.map_mul_eq_map_mconv_map₀' (HasPDF.aemeasurable' μ) (HasPDF.aemeasurable' μ) σX σY]
-  apply rnDeriv_mconv' <;> exact HasPDF.absolutelyContinuous
-
-@[to_additive]
-theorem IndepFun.pdf_mul_eq_mlconvolution_pdf [SFinite μ] [HasPDF X ℙ μ] [HasPDF Y ℙ μ]
-    [IsFiniteMeasure ℙ] (hXY : IndepFun X Y ℙ) :
-    pdf (X * Y) ℙ μ ((HasPDF.aemeasurable X ℙ μ).mul (HasPDF.aemeasurable Y ℙ μ)) =ᵐ[μ]
-      pdf X ℙ μ (HasPDF.aemeasurable X ℙ μ) ⋆ₘₗ[μ]
-        pdf Y ℙ μ (HasPDF.aemeasurable Y ℙ μ) := by
-  rw [pdf, hXY.map_mul_eq_map_mconv_map₀ (HasPDF.aemeasurable' μ) (HasPDF.aemeasurable' μ)]
-  apply rnDeriv_mconv <;> exact HasPDF.absolutelyContinuous
 
 end ProbabilityTheory
 

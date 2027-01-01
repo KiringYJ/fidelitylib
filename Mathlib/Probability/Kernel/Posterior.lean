@@ -52,7 +52,7 @@ kernel and every prior in a countably generated space.
 
 * `posterior_eq_withDensity`: If `κ ω ≪ κ ∘ₘ μ` for `μ`-almost every `ω`, then for every
   representative `η` of `κ†μ` and `κ ∘ₘ μ`-almost every `x`,
-  `η x = μ.withDensity (fun ω ↦ κ.rnDeriv (Kernel.const _ (κ ∘ₘ μ)) ω x)`.
+  `η x = μ.withDensity (fun ω ↦ f ω x)` for each jointly measurable likelihood version `f`.
   The condition is true for countable `Ω`, and whenever `κ ω ≪ ν` for an s-finite `ν` and
   `μ`-almost every `ω`: see `Measure.absolutelyContinuous_comp_of_countable` and
   `Measure.absolutelyContinuous_comp_of_absolutelyContinuous`.
@@ -572,101 +572,96 @@ lemma absolutelyContinuous_posterior_iff [SigmaAlgebra.CountableOrCountablyGener
 
 section RadonNikodym
 
-variable [SigmaAlgebra.CountableOrCountablyGenerated Ω 𝓧]
-  [SigmaAlgebra.CountableOrCountablyGenerated 𝓧 Ω] [IsFiniteMeasure μ] [IsFiniteKernel κ]
+variable [SigmaAlgebra.CountableOrCountablyGenerated 𝓧 Ω] [IsFiniteMeasure μ] [IsFiniteKernel κ]
 
-omit [SigmaAlgebra.CountableOrCountablyGenerated Ω 𝓧] in
-/-- The kernel derivative depends only on the two rows at the given parameter. For a
-countably generated target, every partition ratio defining the density is rowwise. -/
-private lemma rnDeriv_eq_of_apply_eq {η η' : Kernel 𝓧 Ω} {x : 𝓧} (h : η x = η' x)
-    (ν : Kernel 𝓧 Ω) (ω : Ω) :
-    η.rnDeriv ν x ω = η'.rnDeriv ν x ω := by
-  have haux : Kernel.rnDerivAux η (η + ν) x ω = Kernel.rnDerivAux η' (η' + ν) x ω := by
-    rw [Kernel.rnDerivAux, Kernel.rnDerivAux]
-    split_ifs
-    · simp only [add_apply, h]
-    · simp only [Kernel.density, Kernel.densityProcess, Kernel.map_apply _ _
-        (measurable_id'.prodMk (measurable_const (a := ()))), add_apply, h]
-  rw [Kernel.rnDeriv_def, Kernel.rnDeriv_def]
-  exact congrArg (fun r ↦ ENNReal.extendedDiv (ENNReal.ofReal r) (ENNReal.ofReal (1 - r))
-    (Kernel.rnDeriv_ratio_domain r)) haux
+variable {f : Ω → 𝓧 → ℝ≥0∞} {g : 𝓧 → Ω → ℝ≥0∞}
 
-lemma rnDeriv_posterior_ae_prod (hη : η ∈ κ†μ)
+/-- Jointly measurable forward and reverse densities agree on the product almost everywhere.
+The reverse density need only represent the posterior rows almost everywhere. -/
+lemma rnDeriv_posterior_ae_prod
+    (hf : κ.IsRNDeriv (Kernel.const Ω (κ ∘ₘ μ)) f)
+    (hg : Measurable (Function.uncurry g))
+    (hr : ∀ᵐ x ∂(κ ∘ₘ μ), (η x).IsRNDeriv μ (g x)) (hη : η ∈ κ†μ)
     (h_ac : ∀ᵐ ω ∂μ, κ ω ≪ κ ∘ₘ μ) :
     ∀ᵐ p ∂(μ.prod (Measure.bind μ κ κ.aemeasurable)),
-      η.rnDeriv (Kernel.const _ μ) p.2 p.1 = κ.rnDeriv (Kernel.const _ (κ ∘ₘ μ)) p.1 p.2 := by
+      g p.2 p.1 = f p.1 p.2 := by
   have := hasCompProd_of_mem_posterior hη
-  obtain ⟨η₀, _, hη₀⟩ := exists_isMarkovKernel_mem_posterior (κ := κ) (μ := μ)
+  have hgm : Measurable (fun p : Ω × 𝓧 ↦ g p.2 p.1) := hg.comp measurable_swap
+  have hfm : Measurable (fun p : Ω × 𝓧 ↦ f p.1 p.2) := hf.measurable
   rw [Measure.prod_eq_productBySections μ (Measure.bind μ κ κ.aemeasurable)]
   -- We prove the a.e. equality by showing that integrals on the π-system of rectangles are equal.
   -- First, the integral of the left-hand side on `s ×ˢ t` is `(μ ⊗ₘ κ) (s ×ˢ t)`, which we prove
   -- by showing that it's equal to `((κ ∘ₘ μ) ⊗ η) (t ×ˢ s)` and using the main property of the
   -- posterior.
   have h1 {s : Set Ω} {t : Set 𝓧} (hs : MeasurableSet s) (ht : MeasurableSet t) :
-      ∫⁻ x in s ×ˢ t, η.rnDeriv (Kernel.const _ μ) x.2 x.1
+      ∫⁻ x in s ×ˢ t, g x.2 x.1
         ∂μ.productBySections (Measure.bind μ κ κ.aemeasurable)
         = (μ ⊗ₘ κ) (s ×ˢ t) := by
-    rw [setLIntegral_productBySections_symm _ (by fun_prop), ← swap_compProd_posterior hη,
+    rw [setLIntegral_productBySections_symm _ hgm.aemeasurable, ← swap_compProd_posterior hη,
       Measure.swap_comp, Measure.map_apply (hs.prod ht) measurable_swap.aemeasurable,
       Set.preimage_swap_prod, Measure.compProd_apply_prod ht hs]
     refine lintegral_congr_ae <| ae_restrict_of_ae ?_
-    filter_upwards [absolutelyContinuous_posterior h_ac hη₀,
-      Kernel.AEClass.eventuallyEq_of_mem hη hη₀] with x h_ac' hx
-    simp_rw [rnDeriv_eq_of_apply_eq hx, hx]
-    exact Kernel.setLIntegral_rnDeriv (η := Kernel.const 𝓧 μ) h_ac' hs
+    filter_upwards [absolutelyContinuous_posterior h_ac hη, hr] with x hx hd
+    exact hd.setLIntegral_eq_of_measurable hx hs
   have h2 {s : Set Ω} {t : Set 𝓧} (hs : MeasurableSet s) (ht : MeasurableSet t) :
   -- Second, the integral of the right-hand side on `s ×ˢ t` is `(μ ⊗ₘ κ) (s ×ˢ t)`.
-      ∫⁻ x in s ×ˢ t, κ.rnDeriv (Kernel.const _ (κ ∘ₘ μ)) x.1 x.2
+      ∫⁻ x in s ×ˢ t, f x.1 x.2
         ∂μ.productBySections (Measure.bind μ κ κ.aemeasurable)
         = (μ ⊗ₘ κ) (s ×ˢ t) := by
-    rw [setLIntegral_productBySections _ (by fun_prop), Measure.compProd_apply_prod hs ht]
+    rw [setLIntegral_productBySections _ hfm.aemeasurable, Measure.compProd_apply_prod hs ht]
     refine lintegral_congr_ae <| ae_restrict_of_ae ?_
     filter_upwards [h_ac] with ω h_ac
-    change ∫⁻ x in t, κ.rnDeriv (Kernel.const Ω (κ ∘ₘ μ)) ω x ∂(Kernel.const Ω (κ ∘ₘ μ) ω) = _
-    rw [Kernel.setLIntegral_rnDeriv h_ac ht]
+    change ∫⁻ x in t, f ω x ∂(Kernel.const Ω (κ ∘ₘ μ) ω) = _
+    exact (hf.row ω).setLIntegral_eq_of_measurable h_ac ht
   -- We extend from the π-system to the σ-algebra.
-  refine ae_eq_of_setLIntegral_prod_eq (by fun_prop) (by fun_prop) ?_ ?_
+  refine ae_eq_of_setLIntegral_prod_eq hgm.aemeasurable hfm.aemeasurable ?_ ?_
   · refine ne_of_lt ?_
-    calc ∫⁻ x, η.rnDeriv (Kernel.const _ μ) x.2 x.1
+    calc ∫⁻ x, g x.2 x.1
         ∂μ.productBySections (Measure.bind μ κ κ.aemeasurable)
     _ = (μ ⊗ₘ κ) Set.univ := by rw [← setLIntegral_univ, ← Set.univ_prod_univ, h1 .univ .univ]
     _ < ⊤ := measure_lt_top _ _
   · intro s hs t ht
     rw [h1 hs ht, h2 hs ht]
 
-lemma rnDeriv_posterior (hη : η ∈ κ†μ) (h_ac : ∀ᵐ ω ∂μ, κ ω ≪ κ ∘ₘ μ) :
+lemma rnDeriv_posterior
+    (hf : κ.IsRNDeriv (Kernel.const Ω (κ ∘ₘ μ)) f)
+    (hg : Measurable (Function.uncurry g))
+    (hr : ∀ᵐ x ∂(κ ∘ₘ μ), (η x).IsRNDeriv μ (g x)) (hη : η ∈ κ†μ)
+    (h_ac : ∀ᵐ ω ∂μ, κ ω ≪ κ ∘ₘ μ) :
     ∀ᵐ ω ∂μ, ∀ᵐ x ∂(κ ∘ₘ μ),
-      η.rnDeriv (Kernel.const _ μ) x ω = κ.rnDeriv (Kernel.const _ (κ ∘ₘ μ)) ω x := by
-  have h := rnDeriv_posterior_ae_prod hη h_ac
+      g x ω = f ω x := by
+  have h := rnDeriv_posterior_ae_prod hf hg hr hη h_ac
   rw [Measure.prod_eq_productBySections μ (Measure.bind μ κ κ.aemeasurable)] at h
   convert! Measure.ae_ae_of_ae_prod h -- much faster than `exact`
 
-lemma rnDeriv_posterior_symm (hη : η ∈ κ†μ)
+lemma rnDeriv_posterior_symm
+    (hf : κ.IsRNDeriv (Kernel.const Ω (κ ∘ₘ μ)) f)
+    (hg : Measurable (Function.uncurry g))
+    (hr : ∀ᵐ x ∂(κ ∘ₘ μ), (η x).IsRNDeriv μ (g x)) (hη : η ∈ κ†μ)
     (h_ac : ∀ᵐ ω ∂μ, κ ω ≪ κ ∘ₘ μ) :
     ∀ᵐ x ∂(κ ∘ₘ μ), ∀ᵐ ω ∂μ,
-      η.rnDeriv (Kernel.const _ μ) x ω = κ.rnDeriv (Kernel.const _ (κ ∘ₘ μ)) ω x := by
+      g x ω = f ω x := by
   rw [Measure.ae_ae_comm]
-  · exact rnDeriv_posterior hη h_ac
-  · measurability
+  · exact rnDeriv_posterior hf hg hr hη h_ac
+  · exact measurableSet_eq_fun hg (hf.measurable.comp measurable_swap)
 
 /-- If `κ ω ≪ κ ∘ₘ μ` for `μ`-almost every `ω`, then for every representative `η` of `κ†μ`
 and `κ ∘ₘ μ`-almost every `x`,
-`η x = μ.withDensity (fun ω ↦ κ.rnDeriv (Kernel.const _ (κ ∘ₘ μ)) ω x)`.
+`η x = μ.withDensity (fun ω ↦ f ω x)`.
 This is a form of **Bayes' theorem**.
 The condition is true for example for countable `Ω`. -/
-lemma posterior_eq_withDensity (hη : η ∈ κ†μ)
+lemma posterior_eq_withDensity (hf : κ.IsRNDeriv (Kernel.const Ω (κ ∘ₘ μ)) f)
+    (hη : η ∈ κ†μ)
     (h_ac : ∀ᵐ ω ∂μ, κ ω ≪ κ ∘ₘ μ) :
-    ∀ᵐ x ∂(κ ∘ₘ μ), η x = μ.withDensity (fun ω ↦ κ.rnDeriv (Kernel.const _ (κ ∘ₘ μ)) ω x) := by
+    ∀ᵐ x ∂(κ ∘ₘ μ), η x = μ.withDensity (fun ω ↦ f ω x) := by
   obtain ⟨η₀, _, hη₀⟩ := exists_isMarkovKernel_mem_posterior (κ := κ) (μ := μ)
-  filter_upwards [rnDeriv_posterior_symm hη₀ h_ac, absolutelyContinuous_posterior h_ac hη₀,
-    Kernel.AEClass.eventuallyEq_of_mem hη hη₀] with x h h_ac' hx
-  rw [hx]
-  ext s hs
-  rw [← Measure.setLIntegral_rnDeriv h_ac', withDensity_apply _ hs]
-  refine setLIntegral_congr_fun_ae hs ?_
-  filter_upwards [h, Kernel.rnDeriv_eq_rnDeriv_measure (κ := η₀) (η := Kernel.const 𝓧 μ) (a := x)]
-    with ω h h_eq hωs
-  rw [← h, h_eq, Kernel.const_apply]
+  obtain ⟨g, hg⟩ := Kernel.exists_isRNDeriv η₀ (Kernel.const 𝓧 μ)
+  have hr : ∀ᵐ x ∂(κ ∘ₘ μ), (η₀ x).IsRNDeriv μ (g x) := ae_of_all _ hg.row
+  filter_upwards [rnDeriv_posterior_symm hf hg.measurable hr hη₀ h_ac,
+    absolutelyContinuous_posterior h_ac hη₀, Kernel.AEClass.eventuallyEq_of_mem hη hη₀]
+    with x h hac hx
+  rw [hx, ← withDensity_congr_ae h]
+  exact ((hg.row x).withDensity_eq_of_ac hac).symm
 
 end RadonNikodym
 
@@ -712,35 +707,44 @@ lemma posterior_eq_withDensity_of_countable {Ω : Type*} [Countable Ω] [SigmaAl
     (κ : Kernel Ω 𝓧) [IsFiniteKernel κ]
     (μ : Measure Ω) [IsFiniteMeasure μ]
     [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel]
-    {η : Kernel 𝓧 Ω} (hη : η ∈ κ†μ) :
-    ∀ᵐ x ∂(κ ∘ₘ μ), η x = μ.withDensity (fun ω ↦ (κ ω).rnDeriv (κ ∘ₘ μ) x) := by
-  have h_rnDeriv ω := Kernel.rnDeriv_eq_rnDeriv_measure (κ := κ) (η := Kernel.const Ω (κ ∘ₘ μ))
-    (a := ω)
-  simp only [Filter.EventuallyEq, Kernel.const_apply] at h_rnDeriv
-  rw [← ae_all_iff] at h_rnDeriv
-  filter_upwards [posterior_eq_withDensity hη Measure.absolutelyContinuous_comp_of_countable,
-    h_rnDeriv] with x hx hx_all
-  simp_rw [hx, hx_all]
+    {η : Kernel 𝓧 Ω} (hη : η ∈ κ†μ) {f : Ω → 𝓧 → ℝ≥0∞}
+    (hf : ∀ ω, (κ ω).IsRNDeriv (κ ∘ₘ μ) (f ω)) :
+    ∀ᵐ x ∂(κ ∘ₘ μ), η x = μ.withDensity (fun ω ↦ f ω x) := by
+  obtain ⟨g, hg⟩ := Kernel.exists_isRNDeriv κ (Kernel.const Ω (κ ∘ₘ μ))
+  have he : ∀ᵐ x ∂(κ ∘ₘ μ), ∀ ω, g ω x = f ω x := by
+    refine ae_all_iff.2 fun ω ↦ ?_
+    exact (hf ω).ae_eq (hg.row ω) |>.symm
+  filter_upwards [posterior_eq_withDensity hg hη Measure.absolutelyContinuous_comp_of_countable,
+    he] with x hx hall
+  simp_rw [hx, hall]
 
 section Bool
 
 lemma posterior_boolKernel_apply_false (μ ν : Measure 𝓧) [IsFiniteMeasure μ] [IsFiniteMeasure ν]
     (π : Measure Bool) [IsFiniteMeasure π] {η : Kernel 𝓧 Bool}
-    (hη : η ∈ (Kernel.boolKernel μ ν)†π) :
-    ∀ᵐ x ∂Kernel.boolKernel μ ν ∘ₘ π, η x {false}
-      = π {false} * μ.rnDeriv (Kernel.boolKernel μ ν ∘ₘ π) x := by
-  filter_upwards [posterior_eq_withDensity_of_countable (Kernel.boolKernel μ ν) π hη] with x hx
+    (hη : η ∈ (Kernel.boolKernel μ ν)†π) {d : 𝓧 → ℝ≥0∞}
+    (hd : μ.IsRNDeriv (Kernel.boolKernel μ ν ∘ₘ π) d) :
+    ∀ᵐ x ∂Kernel.boolKernel μ ν ∘ₘ π, η x {false} = π {false} * d x := by
+  let κ := Kernel.boolKernel μ ν
+  obtain ⟨g, hg⟩ := Kernel.exists_isRNDeriv κ (Kernel.const Bool (κ ∘ₘ π))
+  have hr : μ.IsRNDeriv (κ ∘ₘ π) (g false) := by simpa [κ] using hg.row false
+  filter_upwards [posterior_eq_withDensity hg hη Measure.absolutelyContinuous_comp_of_countable,
+    hr.ae_eq hd] with x hx he
   rw [hx]
-  simp
+  simp [he]
 
 lemma posterior_boolKernel_apply_true (μ ν : Measure 𝓧) [IsFiniteMeasure μ] [IsFiniteMeasure ν]
     (π : Measure Bool) [IsFiniteMeasure π] {η : Kernel 𝓧 Bool}
-    (hη : η ∈ (Kernel.boolKernel μ ν)†π) :
-    ∀ᵐ x ∂Kernel.boolKernel μ ν ∘ₘ π, η x {true}
-      = π {true} * ν.rnDeriv (Kernel.boolKernel μ ν ∘ₘ π) x := by
-  filter_upwards [posterior_eq_withDensity_of_countable (Kernel.boolKernel μ ν) π hη] with x hx
+    (hη : η ∈ (Kernel.boolKernel μ ν)†π) {d : 𝓧 → ℝ≥0∞}
+    (hd : ν.IsRNDeriv (Kernel.boolKernel μ ν ∘ₘ π) d) :
+    ∀ᵐ x ∂Kernel.boolKernel μ ν ∘ₘ π, η x {true} = π {true} * d x := by
+  let κ := Kernel.boolKernel μ ν
+  obtain ⟨g, hg⟩ := Kernel.exists_isRNDeriv κ (Kernel.const Bool (κ ∘ₘ π))
+  have hr : ν.IsRNDeriv (κ ∘ₘ π) (g true) := by simpa [κ] using hg.row true
+  filter_upwards [posterior_eq_withDensity hg hη Measure.absolutelyContinuous_comp_of_countable,
+    hr.ae_eq hd] with x hx he
   rw [hx]
-  simp
+  simp [he]
 
 end Bool
 

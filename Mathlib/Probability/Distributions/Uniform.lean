@@ -63,8 +63,19 @@ variable {_ : SigmaAlgebra Ω} {P : Measure Ω}
 /-- A random variable `X` has uniform distribution on `s` if `μ` can be conditioned on `s`, that is,
 `s` is null-measurable and has positive finite measure, and the push-forward measure of `X` is
 `(μ s)⁻¹ • μ.restrict s`. -/
-def IsUniform (X : Ω → E) (s : Set E) (P : Measure Ω) (μ : Measure E := by volume_tac) : Prop :=
+def IsUniform (X : Ω → E) (s : Set E) (P : Measure Ω) (μ : Measure E) : Prop :=
   ∃ hs : IsConditionable μ s, HasLaw X μ[|s] P
+
+/-- The normalized indicator of a set of positive finite measure. For a null-measurable
+support this is an a.e. representative. On a measurable support it is a measurable density
+(`MeasureTheory.pdf.IsUniform.isPDF`). -/
+def uniformPDF (s : Set E) (μ : Measure E) (_hs : IsConditionable μ s) : E → ℝ≥0∞ :=
+  s.indicator ((μ s)⁻¹ • (1 : E → ℝ≥0∞))
+
+open scoped Classical in
+lemma uniformPDF_ite {s : Set E} {x : E} (hs : IsConditionable μ s) :
+    uniformPDF s μ hs x = if x ∈ s then (μ s)⁻¹ else 0 := by
+  norm_num [uniformPDF, Set.indicator]
 
 namespace IsUniform
 
@@ -122,53 +133,44 @@ protected theorem toMeasurable {X : Ω → E} {s : Set E} (hu : IsUniform X s P 
     IsUniform X (toMeasurable μ s) P μ :=
   (toMeasurable_iff hu.isConditionable.nullMeasurableSet).mpr hu
 
-theorem hasPDF {X : Ω → E} {s : Set E} (hu : IsUniform X s P μ) : HasPDF X P μ := by
-  let t := toMeasurable μ s
-  apply hasPDF_of_map_eq_withDensity hu.aemeasurable (t.indicator ((μ t)⁻¹ • 1)) <|
-    (measurable_one.aemeasurable.const_smul (μ t)⁻¹).indicator (measurableSet_toMeasurable μ s)
-  rw [hu.map_eq, withDensity_indicator (measurableSet_toMeasurable μ s),
-    withDensity_smul _ measurable_one, withDensity_one,
-    restrict_toMeasurable hu.isConditionable.measure_ne_top, measure_toMeasurable,
+/-- On a measurable support the normalized indicator is a measurable density. -/
+theorem isPDF {X : Ω → E} {s : Set E} (hu : IsUniform X s P μ) (hs : MeasurableSet s) :
+    IsPDF X P μ (uniformPDF s μ hu.isConditionable) := by
+  unfold uniformPDF
+  refine ⟨hu.aemeasurable, (measurable_one.const_smul (μ s)⁻¹).indicator hs, ?_⟩
+  rw [hu.map_eq, withDensity_indicator hs, withDensity_smul _ measurable_one, withDensity_one,
     ProbabilityTheory.cond]
 
-theorem pdf_eq {X : Ω → E} {s : Set E} (hms : MeasurableSet s)
-    (hu : IsUniform X s P μ) : pdf X P μ =ᵐ[μ] s.indicator ((μ s)⁻¹ • (1 : E → ℝ≥0∞)) := by
-  have : HasPDF X P μ := hasPDF hu
-  have : IsProbabilityMeasure P := isProbabilityMeasure hu
-  apply (eq_of_map_eq_withDensity _ _).mp
-  · rw [hu.map_eq, withDensity_indicator hms, withDensity_smul _ measurable_one, withDensity_one,
-      ProbabilityTheory.cond]
-  · exact (measurable_one.aemeasurable.const_smul (μ s)⁻¹).indicator hms
+theorem hasPDF {X : Ω → E} {s : Set E} (hu : IsUniform X s P μ) : HasPDF X P μ :=
+  (hu.toMeasurable.isPDF (measurableSet_toMeasurable μ s)).hasPDF
 
-theorem pdf_toReal_ae_eq {X : Ω → E} {s : Set E} (hms : MeasurableSet s)
-    (hX : IsUniform X s P μ) :
-    (fun x => ((pdf X P μ) x).toReal) =ᵐ[μ] fun x =>
-      (s.indicator ((μ s)⁻¹ • (1 : E → ℝ≥0∞)) x).toReal :=
-  Filter.EventuallyEq.fun_comp (pdf_eq hms hX) ENNReal.toReal
+/-- The normalized indicator represents the density class even for a null-measurable support. -/
+theorem pdf_eq {X : Ω → E} {s : Set E} (hu : IsUniform X s P μ) :
+    let _ := hu.isProbabilityMeasure
+    let _ := hu.hasPDF
+    pdf X P μ = (uniformPDF s μ hu.isConditionable : (ae μ).Germ ℝ≥0∞) := by
+  have := hu.isProbabilityMeasure
+  have := hu.hasPDF
+  refine Filter.Germ.eq_of_mem (hu.toMeasurable.isPDF (measurableSet_toMeasurable μ s)).mem_pdf
+    (Filter.Germ.mem_coe.mpr ?_)
+  unfold uniformPDF
+  rw [measure_toMeasurable]
+  exact indicator_ae_eq_of_ae_eq_set hu.isConditionable.nullMeasurableSet.toMeasurable_ae_eq
+
+theorem pdf_toReal_ae_eq {X : Ω → E} {s : Set E} {f : E → ℝ≥0∞}
+    (hu : IsUniform X s P μ) (hf : IsPDF X P μ f) :
+    (fun x ↦ (f x).toReal) =ᵐ[μ] fun x ↦ (uniformPDF s μ hu.isConditionable x).toReal := by
+  have := hu.isProbabilityMeasure
+  have := hu.hasPDF
+  have h := hf.mem_pdf
+  rw [hu.pdf_eq] at h
+  exact Filter.EventuallyEq.fun_comp (Filter.Germ.mem_coe.mp h) ENNReal.toReal
 
 variable {X : Ω → ℝ} {s : Set ℝ}
 
-theorem mul_pdf_integrable (hcs : IsCompact s) (huX : IsUniform X s P) :
-    Integrable fun x : ℝ => x * ((pdf X P volume) x).toReal := by
-  have : IsProbabilityMeasure P := isProbabilityMeasure huX
-  constructor
-  · exact aestronglyMeasurable_id.mul
-      (measurable_pdf X P).aemeasurable.ennreal_toReal.aestronglyMeasurable
-  refine hasFiniteIntegral_mul huX.aemeasurable (pdf_eq hcs.measurableSet huX) ?_
-  set ind := (volume s)⁻¹ • (1 : ℝ → ℝ≥0∞)
-  have : ∀ x, ‖x‖ₑ * s.indicator ind x = s.indicator (fun x => ‖x‖ₑ * ind x) x := fun x =>
-    (s.indicator_mul_right (fun x => ↑‖x‖₊) ind).symm
-  simp only [ind, this, lintegral_indicator hcs.measurableSet, mul_one, smul_eq_mul,
-    Pi.one_apply, Pi.smul_apply]
-  rw [lintegral_mul_const _ measurable_enorm]
-  exact ENNReal.mul_ne_top
-    (setLIntegral_lt_top_of_isCompact huX.isConditionable.measure_ne_top hcs
-      continuous_nnnorm).ne
-    (ENNReal.inv_lt_top.2 (pos_iff_ne_zero.mpr huX.isConditionable.measure_ne_zero)).ne
-
 /-- Integrability under a real uniform law is equivalent to a finite first absolute moment
 over the support. Finiteness of the support's measure by itself is insufficient. -/
-theorem integrable_iff (huX : IsUniform X s P) :
+theorem integrable_iff (huX : IsUniform X s P volume) :
     Integrable X P ↔ IntegrableOn (id : ℝ → ℝ) s volume := by
   change Integrable (id ∘ X) P ↔ _
   rw [← integrable_map_measure huX.aemeasurable aestronglyMeasurable_id, huX.map_eq,
@@ -178,7 +180,7 @@ theorem integrable_iff (huX : IsUniform X s P) :
   · exact ENNReal.inv_ne_top.mpr huX.isConditionable.measure_ne_zero
 
 /-- The uniform mean is the first moment of the support divided by its mass. -/
-theorem integral_eq (huX : IsUniform X s P) (hi : IntegrableOn (id : ℝ → ℝ) s volume) :
+theorem integral_eq (huX : IsUniform X s P volume) (hi : IntegrableOn (id : ℝ → ℝ) s volume) :
     integral P X ((huX.integrable_iff).mpr hi).bochnerIntegralExists =
       (volume s)⁻¹.toReal * integral (volume.restrict s) id hi.bochnerIntegralExists := by
   apply (integral_eq_iff_hasBochnerIntegral _).mpr
@@ -186,29 +188,21 @@ theorem integral_eq (huX : IsUniform X s P) (hi : IntegrableOn (id : ℝ → ℝ
     ((hasBochnerIntegral_integral hi.bochnerIntegralExists).smul_measure
       (ENNReal.inv_ne_top.mpr huX.isConditionable.measure_ne_zero))
 
-end IsUniform
+/-- For compact support the first moment integrand is integrable for every density version. -/
+theorem mul_pdf_integrable {p : ℝ → ℝ≥0∞} (hcs : IsCompact s)
+    (hu : IsUniform X s P volume) (hp : IsPDF X P volume p) :
+    Integrable (fun x ↦ x * (p x).toReal) volume := by
+  have := hu.isProbabilityMeasure
+  have hi : Integrable (id ∘ X) P :=
+    hu.integrable_iff.mpr (continuous_id.continuousOn.integrableOn_compact hcs)
+  simpa only [id, smul_eq_mul, mul_comm] using
+    (hp.integrable_smul_iff aestronglyMeasurable_id hp.ae_lt_top).mpr hi
 
-variable {X : Ω → E}
+end IsUniform
 
 lemma IsUniform.cond {s : Set E} (hs : IsConditionable μ s) :
     IsUniform (id : E → E) s μ[|s] μ :=
   ⟨hs, .id⟩
-
-/-- The density of the uniform measure on a set with respect to itself. This allows us to abstract
-away the choice of random variable and probability space. -/
-def uniformPDF (s : Set E) (x : E) (μ : Measure E := by volume_tac) : ℝ≥0∞ :=
-  s.indicator ((μ s)⁻¹ • (1 : E → ℝ≥0∞)) x
-
-/-- Check that indeed any uniform random variable has the uniformPDF. -/
-lemma uniformPDF_eq_pdf {s : Set E} (hs : MeasurableSet s) (hu : pdf.IsUniform X s P μ) :
-    (fun x ↦ uniformPDF s x μ) =ᵐ[μ] pdf X P μ :=
-  (hu.pdf_eq hs).symm.trans (ae_eq_refl _)
-
-open scoped Classical in
-/-- Alternative way of writing the uniformPDF. -/
-lemma uniformPDF_ite {s : Set E} {x : E} :
-    uniformPDF s x μ = if x ∈ s then (μ s)⁻¹ else 0 := by
-  norm_num [uniformPDF, Set.indicator]
 
 end pdf
 

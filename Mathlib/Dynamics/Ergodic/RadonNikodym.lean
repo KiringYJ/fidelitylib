@@ -28,6 +28,7 @@ We should either weaken them, or describe an example showing that it's impossibl
 public section
 
 open MeasureTheory Measure Set
+open scoped ENNReal
 
 variable {X : Type*} {m : SigmaAlgebra X} {μ ν : Measure X} [IsFiniteMeasure μ]
 
@@ -44,43 +45,37 @@ protected theorem singularPart [SigmaFinite ν] {f : X → X}
     rw [← mem_ae_iff, ← Filter.eventuallyEqSet_univ,
       ae_eq_univ_iff_measure_eq (MeasurableSet.nullMeasurableSet (hfμ.measurable hsm))]
     calc
-      μ.singularPart ν (f ⁻¹' s) = (ν.withDensity (μ.rnDeriv ν) + μ.singularPart ν) (f ⁻¹' s) := by
+      μ.singularPart ν (f ⁻¹' s) = (μ.acPart ν + μ.singularPart ν) (f ⁻¹' s) := by
         rw [← hfν.measure_preimage hsm.nullMeasurableSet] at hνs
-        rw [add_apply, withDensity_absolutelyContinuous _ _ hνs, zero_add]
-      _ = (ν.withDensity (μ.rnDeriv ν) + μ.singularPart ν) s := by
-        rw [rnDeriv_add_singularPart, hfμ.measure_preimage hsm.nullMeasurableSet]
+        rw [add_apply, absolutelyContinuous_acPart μ ν hνs, zero_add]
+      _ = (μ.acPart ν + μ.singularPart ν) s := by
+        rw [acPart_add_singularPart, hfμ.measure_preimage hsm.nullMeasurableSet]
       _ = μ.singularPart ν s := by
-        rw [add_apply, withDensity_absolutelyContinuous _ _ hνs, zero_add]
+        rw [add_apply, absolutelyContinuous_acPart μ ν hνs, zero_add]
       _ = μ.singularPart ν univ := by
         rw [← measure_add_measure_compl hsm, hμs, add_zero]
   · exact singularPart_eq_restrict hμs hνs
 
 /-- The absolutely continuous part of a finite invariant measure of a self-map
 with respect to a σ-finite invariant measure is an invariant measure. -/
-protected theorem withDensity_rnDeriv [SigmaFinite ν] {f : X → X}
+protected theorem acPart [SigmaFinite ν] {f : X → X}
     (hfμ : MeasurePreserving f μ μ) (hfν : MeasurePreserving f ν ν) :
-    MeasurePreserving f (ν.withDensity (μ.rnDeriv ν)) (ν.withDensity (μ.rnDeriv ν)) := by
+    MeasurePreserving f (μ.acPart ν) (μ.acPart ν) := by
   use hfμ.measurable
   ext s hs
   rw [← ENNReal.add_left_inj (measure_ne_top (μ.singularPart ν) s),
     map_apply hs hfμ.measurable.aemeasurable,
-    ← add_apply, rnDeriv_add_singularPart,
+    ← add_apply, acPart_add_singularPart,
     ← (hfμ.singularPart hfν).measure_preimage hs.nullMeasurableSet, ← add_apply,
-    rnDeriv_add_singularPart, hfμ.measure_preimage hs.nullMeasurableSet]
+    acPart_add_singularPart, hfμ.measure_preimage hs.nullMeasurableSet]
 
-/-- The Radon-Nikodym derivative of a finite invariant measure of a self-map `f`
-with respect to another finite invariant measure of `f` is a.e. invariant under `f`. -/
-theorem rnDeriv_comp_aeEq [IsFiniteMeasure ν] {f : X → X}
-    (hfμ : MeasurePreserving f μ μ) (hfν : MeasurePreserving f ν ν) :
-    μ.rnDeriv ν ∘ f =ᵐ[ν] μ.rnDeriv ν := by
-  wlog hμν : μ ≪ ν generalizing μ
-  · specialize this (hfμ.withDensity_rnDeriv hfν) (withDensity_absolutelyContinuous _ _)
-    refine .trans (.trans ?_ this) (rnDeriv_withDensity ν (measurable_rnDeriv μ ν))
-    apply hfν.quasiMeasurePreserving.ae_eq_comp
-    exact (rnDeriv_withDensity ν (measurable_rnDeriv μ ν)).symm
+private theorem rnDeriv_comp_aeEq_of_ac [IsFiniteMeasure ν] {f : X → X}
+    (hfμ : MeasurePreserving f μ μ) (hfν : MeasurePreserving f ν ν)
+    {d : X → ℝ≥0∞} (hd : μ.IsRNDeriv ν d) (hμν : μ ≪ ν) :
+    d ∘ f =ᵐ[ν] d := by
   refine .of_forall_eventually_lt_iff fun c ↦ ?_
-  set s := {a | μ.rnDeriv ν a < c}
-  have hsm : MeasurableSet s := measurable_rnDeriv _ _ measurableSet_Iio
+  set s := {a | d a < c}
+  have hsm : MeasurableSet s := hd.measurable measurableSet_Iio
   have hμ_sdiff : μ (f ⁻¹' s \ s) = μ (s \ f ⁻¹' s) :=
     measure_sdiff_symm (MeasurableSet.nullMeasurableSet (hfμ.measurable hsm)) hsm.nullMeasurableSet
       (hfμ.measure_preimage hsm.nullMeasurableSet) (by finiteness)
@@ -92,16 +87,26 @@ theorem rnDeriv_comp_aeEq [IsFiniteMeasure ν] {f : X → X}
   contrapose! hμ_sdiff with h₀
   apply ne_of_gt
   calc
-    μ (s \ f ⁻¹' s) = ∫⁻ a in s \ f ⁻¹' s, μ.rnDeriv ν a ∂ν := (setLIntegral_rnDeriv hμν _).symm
+    μ (s \ f ⁻¹' s) = ∫⁻ a in s \ f ⁻¹' s, d a ∂ν := (hd.setLIntegral_eq hμν _).symm
     _ < ∫⁻ _ in s \ f ⁻¹' s, c ∂ν := by
       apply setLIntegral_strict_mono (hsm.diff (hfμ.measurable hsm)) (hν_sdiff ▸ h₀)
         measurable_const
-      · rw [setLIntegral_rnDeriv hμν]
+      · rw [hd.setLIntegral_eq hμν]
         finiteness
       · exact .of_forall fun x hx ↦ hx.1
     _ = ∫⁻ _ in f ⁻¹' s \ s, c ∂ν := by simp [hν_sdiff]
-    _ ≤ ∫⁻ a in f ⁻¹' s \ s, μ.rnDeriv ν a ∂ν :=
-      setLIntegral_mono (by fun_prop) (fun x hx ↦ not_lt.mp hx.2)
-    _ = μ (f ⁻¹' s \ s) := setLIntegral_rnDeriv hμν _
+    _ ≤ ∫⁻ a in f ⁻¹' s \ s, d a ∂ν :=
+      setLIntegral_mono hd.measurable (fun x hx ↦ not_lt.mp hx.2)
+    _ = μ (f ⁻¹' s \ s) := hd.setLIntegral_eq hμν _
+
+/-- Every measurable version of the Radon-Nikodym derivative of one finite invariant
+measure with respect to another is almost everywhere invariant. -/
+theorem rnDeriv_comp_aeEq [IsFiniteMeasure ν] {f : X → X}
+    (hfμ : MeasurePreserving f μ μ) (hfν : MeasurePreserving f ν ν)
+    {d : X → ℝ≥0∞} (hd : μ.IsRNDeriv ν d) :
+    d ∘ f =ᵐ[ν] d := by
+  have h := IsRNDeriv.of_withDensity ν hd.measurable
+  rw [hd.withDensity_eq] at h
+  exact rnDeriv_comp_aeEq_of_ac (hfμ.acPart hfν) hfν h (absolutelyContinuous_acPart μ ν)
 
 end MeasureTheory.MeasurePreserving

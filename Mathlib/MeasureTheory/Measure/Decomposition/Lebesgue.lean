@@ -8,42 +8,27 @@ module
 public import Mathlib.MeasureTheory.Measure.Decomposition.Hahn
 public import Mathlib.MeasureTheory.Function.AEEqOfLIntegral
 public import Mathlib.MeasureTheory.Measure.Sub
+public import Mathlib.MeasureTheory.Measure.Semifinite
+public import Mathlib.Order.Filter.Germ.Representative
 
 /-!
 # Lebesgue decomposition
 
-This file proves the Lebesgue decomposition theorem. The Lebesgue decomposition theorem states that,
-given two σ-finite measures `μ` and `ν`, there exists a σ-finite measure `ξ` and a measurable
-function `f` such that `μ = ξ + fν` and `ξ` is mutually singular with respect to `ν`.
+`Measure.HaveLebesgueDecomposition μ ν` asserts existence of a decomposition of `μ` into a
+singular measure and a measure with a measurable density relative to `ν`. The two measures
+`μ.singularPart ν` and `μ.acPart ν` are unique. The theorem
+`Measure.haveLebesgueDecomposition_of_sigmaFinite` supplies existence for s-finite `μ` and
+σ-finite `ν`.
 
-The Lebesgue decomposition provides the Radon-Nikodym theorem readily.
+`μ.IsRNDeriv ν f` describes a measurable density of the absolutely continuous part.
+`Measure.HasUniqueRNDeriv μ ν` additionally requires that these versions agree almost
+everywhere. Exactly on this domain, `μ.rnDeriv ν` is their germ along `ae ν`.
+Use `Measure.exists_isRNDeriv` for an explicit version in a proof and
+`Measure.mem_rnDeriv_iff` to relate measurable representatives to the germ.
 
-## Main definitions
-
-* `MeasureTheory.Measure.HaveLebesgueDecomposition` : A pair of measures `μ` and `ν` is said
-  to `HaveLebesgueDecomposition` if there exist a measure `ξ` and a measurable function `f`,
-  such that `ξ` is mutually singular with respect to `ν` and `μ = ξ + ν.withDensity f`
-* `MeasureTheory.Measure.singularPart` : If a pair of measures `HaveLebesgueDecomposition`,
-  then `singularPart` chooses the measure from `HaveLebesgueDecomposition`, otherwise it
-  returns the zero measure.
-* `MeasureTheory.Measure.rnDeriv`: If a pair of measures
-  `HaveLebesgueDecomposition`, then `rnDeriv` chooses the measurable function from
-  `HaveLebesgueDecomposition`, otherwise it returns the zero function.
-
-## Main results
-
-* `MeasureTheory.Measure.haveLebesgueDecomposition_of_sigmaFinite` :
-  the Lebesgue decomposition theorem.
-* `MeasureTheory.Measure.eq_singularPart` : Given measures `μ` and `ν`, if `s` is a measure
-  mutually singular to `ν` and `f` is a measurable function such that `μ = s + fν`, then
-  `s = μ.singularPart ν`.
-* `MeasureTheory.Measure.eq_rnDeriv` : Given measures `μ` and `ν`, if `s` is a
-  measure mutually singular to `ν` and `f` is a measurable function such that `μ = s + fν`,
-  then `f = μ.rnDeriv ν`.
-
-## Tags
-
-Lebesgue decomposition theorem
+For a version `f`, uniqueness is equivalent to semifiniteness of `ν` on its positive set.
+Semifiniteness of the weighted part also requires that `f` be finite almost everywhere.
+See `Mathlib.MeasureTheory.Measure.Decomposition.RadonNikodym` for change of measure.
 -/
 
 @[expose] public section
@@ -66,69 +51,134 @@ class HaveLebesgueDecomposition (μ ν : Measure α) : Prop where
   lebesgue_decomposition :
     ∃ p : Measure α × (α → ℝ≥0∞), Measurable p.2 ∧ p.1 ⟂ₘ ν ∧ μ = p.1 + ν.withDensity p.2
 
-open scoped Classical in
-/-- If a pair of measures `HaveLebesgueDecomposition`, then `singularPart` chooses the
-measure from `HaveLebesgueDecomposition`, otherwise it returns the zero measure. For sigma-finite
-measures, `μ = μ.singularPart ν + ν.withDensity (μ.rnDeriv ν)`. -/
-noncomputable irreducible_def singularPart (μ ν : Measure α) : Measure α :=
-  if h : HaveLebesgueDecomposition μ ν then (Classical.choose h.lebesgue_decomposition).1 else 0
+/-- A measurable density representing the absolutely continuous component in a
+Lebesgue decomposition of `μ` relative to `ν`. -/
+structure IsRNDeriv (μ ν : Measure α) (f : α → ℝ≥0∞) : Prop where
+  measurable : Measurable f
+  exists_singular : ∃ s : Measure α, s ⟂ₘ ν ∧ μ = s + ν.withDensity f
 
-open scoped Classical in
-/-- If a pair of measures `HaveLebesgueDecomposition`, then `rnDeriv` chooses the
-measurable function from `HaveLebesgueDecomposition`, otherwise it returns the zero function.
-For sigma-finite measures, `μ = μ.singularPart ν + ν.withDensity (μ.rnDeriv ν)`. -/
-noncomputable irreducible_def rnDeriv (μ ν : Measure α) : α → ℝ≥0∞ :=
-  if h : HaveLebesgueDecomposition μ ν then (Classical.choose h.lebesgue_decomposition).2 else 0
+variable {f g : α → ℝ≥0∞}
 
-section ByDefinition
+theorem exists_isRNDeriv (μ ν : Measure α) [h : HaveLebesgueDecomposition μ ν] :
+    ∃ f, μ.IsRNDeriv ν f := by
+  obtain ⟨⟨s, f⟩, hf, hs, he⟩ := h.lebesgue_decomposition
+  exact ⟨f, hf, s, hs, he⟩
 
-theorem haveLebesgueDecomposition_spec (μ ν : Measure α) [h : HaveLebesgueDecomposition μ ν] :
-    Measurable (μ.rnDeriv ν) ∧
-      μ.singularPart ν ⟂ₘ ν ∧ μ = μ.singularPart ν + ν.withDensity (μ.rnDeriv ν) := by
-  rw [singularPart, rnDeriv, dite_eq_left h, dite_eq_left h]
-  exact Classical.choose_spec h.lebesgue_decomposition
+theorem IsRNDeriv.haveLebesgueDecomposition (hf : μ.IsRNDeriv ν f) :
+    HaveLebesgueDecomposition μ ν := by
+  obtain ⟨s, hs, he⟩ := hf.exists_singular
+  exact ⟨⟨(s, f), hf.measurable, hs, he⟩⟩
 
-lemma rnDeriv_of_not_haveLebesgueDecomposition (h : ¬ HaveLebesgueDecomposition μ ν) :
-    μ.rnDeriv ν = 0 := by
-  rw [rnDeriv, dite_eq_right h]
+theorem IsRNDeriv.congr (hf : μ.IsRNDeriv ν f) (hg : Measurable g) (h : f =ᵐ[ν] g) :
+    μ.IsRNDeriv ν g := by
+  obtain ⟨s, hs, he⟩ := hf.exists_singular
+  exact ⟨hg, s, hs, by rw [← withDensity_congr_ae h, ← he]⟩
 
-lemma singularPart_of_not_haveLebesgueDecomposition (h : ¬ HaveLebesgueDecomposition μ ν) :
-    μ.singularPart ν = 0 := by
-  rw [singularPart, dite_eq_right h]
+/-- Two decompositions into singular and absolutely continuous measures have the same
+components. Restricting to a common separating set avoids cancellation of infinite masses. -/
+theorem eq_of_singular_add_absolutelyContinuous {s t a b : Measure α}
+    (hs : s ⟂ₘ ν) (ht : t ⟂ₘ ν) (ha : a ≪ ν) (hb : b ≪ ν) (he : s + a = t + b) :
+    s = t ∧ a = b := by
+  obtain ⟨S, hS, hst, hν⟩ := hs.add_left ht
+  rw [Measure.add_apply, add_eq_zero] at hst
+  have hs0 := restrict_eq_zero.mpr hst.1
+  have ht0 := restrict_eq_zero.mpr hst.2
+  have ha0 := restrict_eq_zero.mpr (ha hν)
+  have hb0 := restrict_eq_zero.mpr (hb hν)
+  have hac : a.restrict S = a := by simpa only [ha0, add_zero] using
+    (restrict_add_restrict_compl (μ := a) hS)
+  have hbc : b.restrict S = b := by simpa only [hb0, add_zero] using
+    (restrict_add_restrict_compl (μ := b) hS)
+  have hsc : s.restrict Sᶜ = s := by simpa only [hs0, zero_add] using
+    (restrict_add_restrict_compl (μ := s) hS)
+  have htc : t.restrict Sᶜ = t := by simpa only [ht0, zero_add] using
+    (restrict_add_restrict_compl (μ := t) hS)
+  constructor
+  · simpa only [restrict_add, ha0, hb0, hsc, htc, add_zero] using
+      congrArg (fun ρ : Measure α ↦ ρ.restrict Sᶜ) he
+  · simpa only [restrict_add, hs0, ht0, hac, hbc, zero_add] using
+      congrArg (fun ρ : Measure α ↦ ρ.restrict S) he
 
-@[fun_prop]
-theorem measurable_rnDeriv (μ ν : Measure α) : Measurable <| μ.rnDeriv ν := by
-  by_cases h : HaveLebesgueDecomposition μ ν
-  · exact (haveLebesgueDecomposition_spec μ ν).1
-  · rw [rnDeriv_of_not_haveLebesgueDecomposition h]
-    exact measurable_zero
+/-- The two component measures are unique even when no a.e.-unique density exists. -/
+theorem existsUnique_lebesgueDecomposition (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
+    ∃! p : Measure α × Measure α, p.1 ⟂ₘ ν ∧ p.2 ≪ ν ∧ μ = p.1 + p.2 := by
+  obtain ⟨f, hf⟩ := exists_isRNDeriv μ ν
+  obtain ⟨s, hs, he⟩ := hf.exists_singular
+  have ha := withDensity_absolutelyContinuous ν f
+  refine ⟨(s, ν.withDensity f), ⟨hs, ha, he⟩, ?_⟩
+  rintro ⟨t, b⟩ ⟨ht, hb, he'⟩
+  exact Prod.ext_iff.mpr (eq_of_singular_add_absolutelyContinuous ht hs hb ha (he'.symm.trans he))
 
-theorem mutuallySingular_singularPart (μ ν : Measure α) : μ.singularPart ν ⟂ₘ ν := by
-  by_cases h : HaveLebesgueDecomposition μ ν
-  · exact (haveLebesgueDecomposition_spec μ ν).2.1
-  · rw [singularPart_of_not_haveLebesgueDecomposition h]
-    exact MutuallySingular.zero_left
+/-- The component of `μ` singular to `ν` in their Lebesgue decomposition. -/
+noncomputable def singularPart (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] : Measure α :=
+  (existsUnique_lebesgueDecomposition μ ν).exists.choose.1
+
+/-- The component of `μ` absolutely continuous with respect to `ν` in their Lebesgue
+decomposition. Its density need not be a.e. unique. -/
+noncomputable def acPart (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] : Measure α :=
+  (existsUnique_lebesgueDecomposition μ ν).exists.choose.2
+
+theorem haveLebesgueDecomposition_spec (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
+    μ.singularPart ν ⟂ₘ ν ∧ μ.acPart ν ≪ ν ∧ μ = μ.singularPart ν + μ.acPart ν :=
+  (existsUnique_lebesgueDecomposition μ ν).exists.choose_spec
+
+theorem mutuallySingular_singularPart (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
+    μ.singularPart ν ⟂ₘ ν :=
+  (haveLebesgueDecomposition_spec μ ν).1
+
+theorem absolutelyContinuous_acPart (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
+    μ.acPart ν ≪ ν :=
+  (haveLebesgueDecomposition_spec μ ν).2.1
+
+theorem singularPart_add_acPart (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
+    μ.singularPart ν + μ.acPart ν = μ :=
+  (haveLebesgueDecomposition_spec μ ν).2.2.symm
+
+theorem acPart_le (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
+    μ.acPart ν ≤ μ :=
+  (Measure.le_add_left le_rfl).trans_eq (singularPart_add_acPart μ ν)
+
+theorem singularPart_le (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
+    μ.singularPart ν ≤ μ :=
+  (Measure.le_add_right le_rfl).trans_eq (singularPart_add_acPart μ ν)
+
+theorem eq_singularPart_and_acPart [HaveLebesgueDecomposition μ ν] {s a : Measure α}
+    (hs : s ⟂ₘ ν) (ha : a ≪ ν) (he : μ = s + a) :
+    s = μ.singularPart ν ∧ a = μ.acPart ν :=
+  eq_of_singular_add_absolutelyContinuous hs (mutuallySingular_singularPart μ ν) ha
+    (absolutelyContinuous_acPart μ ν) (he.symm.trans (singularPart_add_acPart μ ν).symm)
+
+theorem eq_singularPart [HaveLebesgueDecomposition μ ν] {s : Measure α}
+    (_hf : Measurable f) (hs : s ⟂ₘ ν) (he : μ = s + ν.withDensity f) :
+    s = μ.singularPart ν :=
+  (eq_singularPart_and_acPart hs (withDensity_absolutelyContinuous ν f) he).1
+
+theorem IsRNDeriv.withDensity_eq [HaveLebesgueDecomposition μ ν] (hf : μ.IsRNDeriv ν f) :
+    ν.withDensity f = μ.acPart ν := by
+  obtain ⟨s, hs, he⟩ := hf.exists_singular
+  exact (eq_singularPart_and_acPart hs (withDensity_absolutelyContinuous ν f) he).2
+
+theorem IsRNDeriv.of_withDensity_eq [HaveLebesgueDecomposition μ ν] (hf : Measurable f)
+    (he : ν.withDensity f = μ.acPart ν) : μ.IsRNDeriv ν f :=
+  ⟨hf, μ.singularPart ν, mutuallySingular_singularPart μ ν, by rw [he, singularPart_add_acPart]⟩
+
+theorem IsRNDeriv.withDensity_eq_of_isRNDeriv (hf : μ.IsRNDeriv ν f) (hg : μ.IsRNDeriv ν g) :
+    ν.withDensity f = ν.withDensity g := by
+  have := hf.haveLebesgueDecomposition
+  rw [hf.withDensity_eq, hg.withDensity_eq]
 
 theorem MutuallySingular.haveLebesgueDecomposition (h : μ ⟂ₘ ν) : HaveLebesgueDecomposition μ ν :=
   ⟨⟨(μ, 0), measurable_zero, h, by simp⟩⟩
 
+theorem IsRNDeriv.decomposition [HaveLebesgueDecomposition μ ν] (hf : μ.IsRNDeriv ν f) :
+    μ = μ.singularPart ν + ν.withDensity f := by
+  rw [hf.withDensity_eq, singularPart_add_acPart]
+
 theorem haveLebesgueDecomposition_add (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
-    μ = μ.singularPart ν + ν.withDensity (μ.rnDeriv ν) :=
-  (haveLebesgueDecomposition_spec μ ν).2.2
+    μ = μ.singularPart ν + μ.acPart ν := (singularPart_add_acPart μ ν).symm
 
-/-- For the versions of this lemma where `ν.withDensity (μ.rnDeriv ν)` or `μ.singularPart ν` are
-isolated, see `MeasureTheory.Measure.measure_sub_singularPart` and
-`MeasureTheory.Measure.measure_sub_rnDeriv`. -/
-lemma singularPart_add_rnDeriv (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
-    μ.singularPart ν + ν.withDensity (μ.rnDeriv ν) = μ := (haveLebesgueDecomposition_add μ ν).symm
-
-/-- For the versions of this lemma where `μ.singularPart ν` or `ν.withDensity (μ.rnDeriv ν)` are
-isolated, see `MeasureTheory.Measure.measure_sub_singularPart` and
-`MeasureTheory.Measure.measure_sub_rnDeriv`. -/
-lemma rnDeriv_add_singularPart (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
-    ν.withDensity (μ.rnDeriv ν) + μ.singularPart ν = μ := by rw [add_comm, singularPart_add_rnDeriv]
-
-end ByDefinition
+lemma acPart_add_singularPart (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
+    μ.acPart ν + μ.singularPart ν = μ := by rw [add_comm, singularPart_add_acPart]
 
 section HaveLebesgueDecomposition
 
@@ -142,10 +192,14 @@ instance instHaveLebesgueDecompositionSelf : HaveLebesgueDecomposition μ μ whe
   lebesgue_decomposition := ⟨⟨0, 1⟩, measurable_const, MutuallySingular.zero_left, by simp⟩
 
 instance HaveLebesgueDecomposition.sum_left {ι : Type*} [Countable ι] (μ : ι → Measure α)
-    [∀ i, HaveLebesgueDecomposition (μ i) ν] : HaveLebesgueDecomposition (.sum μ) ν :=
-  ⟨(.sum fun i ↦ (μ i).singularPart ν, ∑' i, rnDeriv (μ i) ν),
-    by dsimp only; fun_prop, by simp [mutuallySingular_singularPart], by
-      simp [withDensity_tsum, measurable_rnDeriv, Measure.sum_add_sum, singularPart_add_rnDeriv]⟩
+    [∀ i, HaveLebesgueDecomposition (μ i) ν] : HaveLebesgueDecomposition (.sum μ) ν := by
+  choose f hf using fun i ↦ exists_isRNDeriv (μ i) ν
+  have hfm (i : ι) : Measurable (f i) := (hf i).measurable
+  refine ⟨⟨(.sum fun i ↦ (μ i).singularPart ν, ∑' i, f i),
+    by dsimp only; fun_prop, by simp [mutuallySingular_singularPart], ?_⟩⟩
+  dsimp only
+  rw [withDensity_tsum hfm, Measure.sum_add_sum]
+  exact congrArg Measure.sum (funext fun i ↦ (hf i).decomposition)
 
 instance HaveLebesgueDecomposition.add_left {μ' : Measure α} [HaveLebesgueDecomposition μ ν]
     [HaveLebesgueDecomposition μ' ν] : HaveLebesgueDecomposition (μ + μ') ν := by
@@ -155,10 +209,11 @@ instance HaveLebesgueDecomposition.add_left {μ' : Measure α} [HaveLebesgueDeco
 instance haveLebesgueDecompositionSMul' (μ ν : Measure α) [HaveLebesgueDecomposition μ ν]
     (r : ℝ≥0∞) : (r • μ).HaveLebesgueDecomposition ν where
   lebesgue_decomposition := by
-    obtain ⟨hmeas, hsing, hadd⟩ := haveLebesgueDecomposition_spec μ ν
-    refine ⟨⟨r • μ.singularPart ν, r • μ.rnDeriv ν⟩, hmeas.const_smul _, hsing.smul _, ?_⟩
+    obtain ⟨f, hf⟩ := exists_isRNDeriv μ ν
+    obtain ⟨s, hsing, hadd⟩ := hf.exists_singular
+    refine ⟨⟨r • s, r • f⟩, hf.measurable.const_smul _, hsing.smul _, ?_⟩
     simp only
-    rw [withDensity_smul _ hmeas, ← smul_add, ← hadd]
+    rw [withDensity_smul _ hf.measurable, ← smul_add, ← hadd]
 
 instance haveLebesgueDecompositionSMul (μ ν : Measure α) [HaveLebesgueDecomposition μ ν]
     (r : ℝ≥0) : (r • μ).HaveLebesgueDecomposition ν := by
@@ -168,13 +223,14 @@ instance haveLebesgueDecompositionSMulRight (μ ν : Measure α) [HaveLebesgueDe
     (r : ℝ≥0) :
     μ.HaveLebesgueDecomposition (r • ν) where
   lebesgue_decomposition := by
-    obtain ⟨hmeas, hsing, hadd⟩ := haveLebesgueDecomposition_spec μ ν
+    obtain ⟨f, hf⟩ := exists_isRNDeriv μ ν
+    obtain ⟨s, hsing, hadd⟩ := hf.exists_singular
     by_cases hr : r = 0
     · exact ⟨⟨μ, 0⟩, measurable_const, by simp [hr], by simp⟩
-    refine ⟨⟨μ.singularPart ν, r⁻¹ • μ.rnDeriv ν⟩, hmeas.const_smul _,
+    refine ⟨⟨s, r⁻¹ • f⟩, hf.measurable.const_smul _,
       hsing.mono_ac AbsolutelyContinuous.rfl smul_absolutelyContinuous, ?_⟩
-    have : r⁻¹ • rnDeriv μ ν = ((r⁻¹ : ℝ≥0) : ℝ≥0∞) • rnDeriv μ ν := by simp [ENNReal.smul_def]
-    rw [this, withDensity_smul _ hmeas, ENNReal.smul_def r, withDensity_smul_measure,
+    have : r⁻¹ • f = ((r⁻¹ : ℝ≥0) : ℝ≥0∞) • f := by simp [ENNReal.smul_def]
+    rw [this, withDensity_smul _ hf.measurable, ENNReal.smul_def r, withDensity_smul_measure,
       ← smul_assoc, smul_eq_mul, ENNReal.coe_inv, ENNReal.inv_mul_cancel, one_smul]
     · exact hadd
     · simp [hr]
@@ -183,46 +239,44 @@ instance haveLebesgueDecompositionSMulRight (μ ν : Measure α) [HaveLebesgueDe
 theorem haveLebesgueDecomposition_withDensity (μ : Measure α) {f : α → ℝ≥0∞} (hf : Measurable f) :
     (μ.withDensity f).HaveLebesgueDecomposition μ := ⟨⟨⟨0, f⟩, hf, .zero_left, (zero_add _).symm⟩⟩
 
-instance haveLebesgueDecompositionRnDeriv (μ ν : Measure α) :
-    HaveLebesgueDecomposition (ν.withDensity (μ.rnDeriv ν)) ν :=
-  haveLebesgueDecomposition_withDensity ν (measurable_rnDeriv _ _)
+instance instHaveLebesgueDecompositionAcPart [HaveLebesgueDecomposition μ ν] :
+    HaveLebesgueDecomposition (μ.acPart ν) ν := by
+  obtain ⟨f, hf⟩ := exists_isRNDeriv μ ν
+  rw [← hf.withDensity_eq]
+  exact haveLebesgueDecomposition_withDensity ν hf.measurable
 
-instance instHaveLebesgueDecompositionSingularPart :
+instance instHaveLebesgueDecompositionSingularPart [HaveLebesgueDecomposition μ ν] :
     HaveLebesgueDecomposition (μ.singularPart ν) ν :=
-  ⟨⟨μ.singularPart ν, 0⟩, measurable_zero, mutuallySingular_singularPart μ ν, by simp⟩
+  (mutuallySingular_singularPart μ ν).haveLebesgueDecomposition
+
+theorem HaveLebesgueDecomposition.restrict_left (ν : Measure α)
+    [HaveLebesgueDecomposition μ ν] {s : Set α} (hs : MeasurableSet s) :
+    HaveLebesgueDecomposition (μ.restrict s) ν := by
+  obtain ⟨f, hf⟩ := exists_isRNDeriv μ ν
+  obtain ⟨ξ, hξ, he⟩ := hf.exists_singular
+  refine ⟨⟨(ξ.restrict s, s.indicator f), hf.measurable.indicator hs, hξ.restrict s, ?_⟩⟩
+  dsimp only
+  rw [withDensity_indicator hs, ← restrict_withDensity hs, ← Measure.restrict_add, ← he]
 
 end HaveLebesgueDecomposition
 
-theorem singularPart_le (μ ν : Measure α) : μ.singularPart ν ≤ μ := by
-  by_cases hl : HaveLebesgueDecomposition μ ν
-  · conv_rhs => rw [haveLebesgueDecomposition_add μ ν]
-    exact Measure.le_add_right le_rfl
-  · rw [singularPart, dite_eq_right hl]
-    exact Measure.zero_le μ
-
-theorem withDensity_rnDeriv_le (μ ν : Measure α) : ν.withDensity (μ.rnDeriv ν) ≤ μ := by
-  by_cases hl : HaveLebesgueDecomposition μ ν
-  · conv_rhs => rw [haveLebesgueDecomposition_add μ ν]
-    exact Measure.le_add_left le_rfl
-  · rw [rnDeriv, dite_eq_right hl, withDensity_zero]
-    exact Measure.zero_le μ
-
 lemma _root_.AEMeasurable.singularPart {β : Type*} {_ : SigmaAlgebra β} {f : α → β}
-    (hf : AEMeasurable f μ) (ν : Measure α) :
+    (hf : AEMeasurable f μ) (ν : Measure α) [HaveLebesgueDecomposition μ ν] :
     AEMeasurable f (μ.singularPart ν) :=
   AEMeasurable.mono_measure hf (Measure.singularPart_le _ _)
 
-lemma _root_.AEMeasurable.withDensity_rnDeriv {β : Type*} {_ : SigmaAlgebra β} {f : α → β}
-    (hf : AEMeasurable f μ) (ν : Measure α) :
-    AEMeasurable f (ν.withDensity (μ.rnDeriv ν)) :=
-  AEMeasurable.mono_measure hf (Measure.withDensity_rnDeriv_le _ _)
+lemma _root_.AEMeasurable.acPart {β : Type*} {_ : SigmaAlgebra β} {f : α → β}
+    (hf : AEMeasurable f μ) (ν : Measure α) [HaveLebesgueDecomposition μ ν] :
+    AEMeasurable f (μ.acPart ν) :=
+  AEMeasurable.mono_measure hf (Measure.acPart_le _ _)
 
-protected lemma MutuallySingular.singularPart (h : μ ⟂ₘ ν) (ν' : Measure α) :
+protected lemma MutuallySingular.singularPart (h : μ ⟂ₘ ν) (ν' : Measure α)
+    [HaveLebesgueDecomposition μ ν'] :
     μ.singularPart ν' ⟂ₘ ν :=
   h.mono (singularPart_le μ ν') le_rfl
 
-lemma absolutelyContinuous_withDensity_rnDeriv [HaveLebesgueDecomposition ν μ] (hμν : μ ≪ ν) :
-    μ ≪ μ.withDensity (ν.rnDeriv μ) := by
+lemma absolutelyContinuous_acPart_of_ac [HaveLebesgueDecomposition ν μ] (hμν : μ ≪ ν) :
+    μ ≪ ν.acPart μ := by
   rw [haveLebesgueDecomposition_add ν μ] at hμν
   refine AbsolutelyContinuous.mk (fun s _ hνs ↦ ?_)
   obtain ⟨t, _, ht1, ht2⟩ := mutuallySingular_singularPart ν μ
@@ -237,19 +291,19 @@ lemma absolutelyContinuous_withDensity_rnDeriv [HaveLebesgueDecomposition ν μ]
     · exact measure_mono_null Set.inter_subset_left hνs
   · exact measure_mono_null Set.inter_subset_right ht2
 
-lemma AbsolutelyContinuous.withDensity_rnDeriv {ξ : Measure α} [μ.HaveLebesgueDecomposition ν]
+lemma AbsolutelyContinuous.acPart {ξ : Measure α} [μ.HaveLebesgueDecomposition ν]
     (hξμ : ξ ≪ μ) (hξν : ξ ≪ ν) :
-    ξ ≪ ν.withDensity (μ.rnDeriv ν) := by
+    ξ ≪ μ.acPart ν := by
   conv_rhs at hξμ => rw [μ.haveLebesgueDecomposition_add ν, add_comm]
   refine absolutelyContinuous_of_add_of_mutuallySingular hξμ ?_
   exact MutuallySingular.mono_ac (mutuallySingular_singularPart μ ν).symm hξν .rfl
 
-lemma absolutelyContinuous_withDensity_rnDeriv_swap [ν.HaveLebesgueDecomposition μ] :
-    ν.withDensity (μ.rnDeriv ν) ≪ μ.withDensity (ν.rnDeriv μ) :=
-  (withDensity_absolutelyContinuous ν (μ.rnDeriv ν)).withDensity_rnDeriv
-    (absolutelyContinuous_of_le (withDensity_rnDeriv_le _ _))
+lemma absolutelyContinuous_acPart_swap [μ.HaveLebesgueDecomposition ν]
+    [ν.HaveLebesgueDecomposition μ] : μ.acPart ν ≪ ν.acPart μ :=
+  (absolutelyContinuous_acPart μ ν).acPart (absolutelyContinuous_of_le (acPart_le _ _))
 
-lemma singularPart_eq_zero_of_ac (h : μ ≪ ν) : μ.singularPart ν = 0 := by
+lemma singularPart_eq_zero_of_ac [HaveLebesgueDecomposition μ ν] (h : μ ≪ ν) :
+    μ.singularPart ν = 0 := by
   rw [← MutuallySingular.self_iff]
   exact MutuallySingular.mono_ac (mutuallySingular_singularPart _ _)
     AbsolutelyContinuous.rfl ((absolutelyContinuous_of_le (singularPart_le _ _)).trans h)
@@ -260,8 +314,8 @@ theorem singularPart_zero (ν : Measure α) : (0 : Measure α).singularPart ν =
 
 @[simp]
 lemma singularPart_zero_right (μ : Measure α) : μ.singularPart 0 = μ := by
-  conv_rhs => rw [haveLebesgueDecomposition_add μ 0]
-  simp
+  exact (eq_singularPart_and_acPart MutuallySingular.zero_right
+    (AbsolutelyContinuous.zero _) (add_zero μ).symm).1.symm
 
 lemma singularPart_eq_zero (μ ν : Measure α) [μ.HaveLebesgueDecomposition ν] :
     μ.singularPart ν = 0 ↔ μ ≪ ν := by
@@ -269,11 +323,11 @@ lemma singularPart_eq_zero (μ ν : Measure α) [μ.HaveLebesgueDecomposition ν
   refine ⟨fun h ↦ ?_, singularPart_eq_zero_of_ac⟩
   rw [h, zero_add] at h_dec
   rw [h_dec]
-  exact withDensity_absolutelyContinuous ν _
+  exact absolutelyContinuous_acPart μ ν
 
 @[simp]
-lemma withDensity_rnDeriv_eq_zero (μ ν : Measure α) [μ.HaveLebesgueDecomposition ν] :
-    ν.withDensity (μ.rnDeriv ν) = 0 ↔ μ ⟂ₘ ν := by
+lemma acPart_eq_zero (μ ν : Measure α) [μ.HaveLebesgueDecomposition ν] :
+    μ.acPart ν = 0 ↔ μ ⟂ₘ ν := by
   have h_dec := haveLebesgueDecomposition_add μ ν
   refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
   · rw [h, add_zero] at h_dec
@@ -282,59 +336,65 @@ lemma withDensity_rnDeriv_eq_zero (μ ν : Measure α) [μ.HaveLebesgueDecomposi
   · rw [← MutuallySingular.self_iff]
     rw [h_dec, MutuallySingular.add_left_iff] at h
     refine MutuallySingular.mono_ac h.2 AbsolutelyContinuous.rfl ?_
-    exact withDensity_absolutelyContinuous _ _
+    exact absolutelyContinuous_acPart μ ν
+
+lemma acPart_eq_self [HaveLebesgueDecomposition μ ν] : μ.acPart ν = μ ↔ μ ≪ ν := by
+  constructor
+  · intro h
+    rw [← h]
+    exact absolutelyContinuous_acPart _ _
+  · intro h
+    simpa only [singularPart_eq_zero_of_ac h, zero_add] using singularPart_add_acPart μ ν
+
+lemma IsRNDeriv.ae_eq_zero_iff (hf : μ.IsRNDeriv ν f) : f =ᵐ[ν] 0 ↔ μ ⟂ₘ ν := by
+  have := hf.haveLebesgueDecomposition
+  rw [← withDensity_eq_zero_iff hf.measurable.aemeasurable, hf.withDensity_eq, acPart_eq_zero]
+
+lemma IsRNDeriv.zero (ν : Measure α) : (0 : Measure α).IsRNDeriv ν 0 :=
+  ⟨measurable_zero, 0, .zero_left, by simp⟩
+
+lemma MutuallySingular.rnDeriv_ae_eq_zero (hμν : μ ⟂ₘ ν) (hf : μ.IsRNDeriv ν f) :
+    f =ᵐ[ν] 0 := hf.ae_eq_zero_iff.2 hμν
 
 @[simp]
-lemma rnDeriv_eq_zero (μ ν : Measure α) [μ.HaveLebesgueDecomposition ν] :
-    μ.rnDeriv ν =ᵐ[ν] 0 ↔ μ ⟂ₘ ν := by
-  rw [← withDensity_rnDeriv_eq_zero, withDensity_eq_zero_iff (measurable_rnDeriv _ _).aemeasurable]
-
-lemma rnDeriv_zero (ν : Measure α) : (0 : Measure α).rnDeriv ν =ᵐ[ν] 0 := by
-  rw [rnDeriv_eq_zero]
-  exact MutuallySingular.zero_left
-
-lemma MutuallySingular.rnDeriv_ae_eq_zero (hμν : μ ⟂ₘ ν) :
-    μ.rnDeriv ν =ᵐ[ν] 0 := by
-  by_cases h : μ.HaveLebesgueDecomposition ν
-  · rw [rnDeriv_eq_zero]
-    exact hμν
-  · rw [rnDeriv_of_not_haveLebesgueDecomposition h]
-
-@[simp]
-theorem singularPart_withDensity (ν : Measure α) (f : α → ℝ≥0∞) :
+theorem singularPart_withDensity (ν : Measure α) (f : α → ℝ≥0∞)
+    [HaveLebesgueDecomposition (ν.withDensity f) ν] :
     (ν.withDensity f).singularPart ν = 0 :=
   singularPart_eq_zero_of_ac (withDensity_absolutelyContinuous _ _)
 
-lemma rnDeriv_singularPart (μ ν : Measure α) :
-    (μ.singularPart ν).rnDeriv ν =ᵐ[ν] 0 := by
-  rw [rnDeriv_eq_zero]
-  exact mutuallySingular_singularPart μ ν
+lemma IsRNDeriv.singularPart (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
+    (μ.singularPart ν).IsRNDeriv ν 0 :=
+  ⟨measurable_zero, _, mutuallySingular_singularPart μ ν, by simp⟩
 
 @[simp]
 lemma singularPart_self (μ : Measure α) : μ.singularPart μ = 0 :=
   singularPart_eq_zero_of_ac Measure.AbsolutelyContinuous.rfl
 
-lemma rnDeriv_self (μ : Measure α) [SigmaFinite μ] : μ.rnDeriv μ =ᵐ[μ] fun _ ↦ 1 := by
-  have h := rnDeriv_add_singularPart μ μ
-  rw [singularPart_self, add_zero] at h
-  have h_one : μ = μ.withDensity 1 := by simp
-  conv_rhs at h => rw [h_one]
-  rwa [withDensity_eq_iff_of_sigmaFinite (measurable_rnDeriv _ _).aemeasurable] at h
-  exact aemeasurable_const
+lemma IsRNDeriv.self (μ : Measure α) : μ.IsRNDeriv μ 1 :=
+  ⟨measurable_const, 0, .zero_left, by simp⟩
 
-lemma singularPart_eq_self : μ.singularPart ν = μ ↔ μ ⟂ₘ ν := by
+lemma IsRNDeriv.ae_eq_one_of_self [Semifinite μ] (hf : μ.IsRNDeriv μ f) : f =ᵐ[μ] 1 := by
+  refine ae_eq_of_forall_setLIntegral_eq_of_semifinite hf.measurable measurable_one
+    fun s hs _ ↦ ?_
+  rw [← withDensity_apply _ hs, ← withDensity_apply _ hs,
+    hf.withDensity_eq_of_isRNDeriv (IsRNDeriv.self μ)]
+
+lemma singularPart_eq_self [HaveLebesgueDecomposition μ ν] :
+    μ.singularPart ν = μ ↔ μ ⟂ₘ ν := by
   refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
   · rw [← h]
     exact mutuallySingular_singularPart _ _
-  · have := h.haveLebesgueDecomposition
-    conv_rhs => rw [← singularPart_add_rnDeriv μ ν]
-    rw [(withDensity_rnDeriv_eq_zero _ _).mpr h, add_zero]
+  · conv_rhs => rw [← singularPart_add_acPart μ ν]
+    rw [(acPart_eq_zero _ _).mpr h, add_zero]
 
 @[simp]
-lemma singularPart_singularPart (μ ν : Measure α) :
-    (μ.singularPart ν).singularPart ν = μ.singularPart ν := by
-  rw [Measure.singularPart_eq_self]
-  exact Measure.mutuallySingular_singularPart _ _
+lemma singularPart_singularPart (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] :
+    (μ.singularPart ν).singularPart ν = μ.singularPart ν :=
+  singularPart_eq_self.2 (mutuallySingular_singularPart _ _)
+
+section Finiteness
+
+variable [HaveLebesgueDecomposition μ ν]
 
 instance singularPart.instIsFiniteMeasure [IsFiniteMeasure μ] :
     IsFiniteMeasure (μ.singularPart ν) :=
@@ -347,151 +407,86 @@ instance singularPart.instIsLocallyFiniteMeasure [TopologicalSpace α] [IsLocall
     IsLocallyFiniteMeasure (μ.singularPart ν) :=
   isLocallyFiniteMeasure_of_le <| singularPart_le μ ν
 
-instance withDensity.instIsFiniteMeasure [IsFiniteMeasure μ] :
-    IsFiniteMeasure (ν.withDensity <| μ.rnDeriv ν) :=
-  isFiniteMeasure_of_le μ <| withDensity_rnDeriv_le μ ν
+instance acPart.instIsFiniteMeasure [IsFiniteMeasure μ] :
+    IsFiniteMeasure (μ.acPart ν) :=
+  isFiniteMeasure_of_le μ <| acPart_le μ ν
 
-instance withDensity.instSigmaFinite [SigmaFinite μ] :
-    SigmaFinite (ν.withDensity <| μ.rnDeriv ν) :=
-  sigmaFinite_of_le μ <| withDensity_rnDeriv_le μ ν
+instance acPart.instSigmaFinite [SigmaFinite μ] :
+    SigmaFinite (μ.acPart ν) :=
+  sigmaFinite_of_le μ <| acPart_le μ ν
 
-instance withDensity.instIsLocallyFiniteMeasure [TopologicalSpace α] [IsLocallyFiniteMeasure μ] :
-    IsLocallyFiniteMeasure (ν.withDensity <| μ.rnDeriv ν) :=
-  isLocallyFiniteMeasure_of_le <| withDensity_rnDeriv_le μ ν
+instance acPart.instIsLocallyFiniteMeasure [TopologicalSpace α] [IsLocallyFiniteMeasure μ] :
+    IsLocallyFiniteMeasure (μ.acPart ν) :=
+  isLocallyFiniteMeasure_of_le <| acPart_le μ ν
 
-section RNDerivFinite
+end Finiteness
 
-theorem lintegral_rnDeriv_lt_top_of_measure_ne_top (ν : Measure α) {s : Set α} (hs : μ s ≠ ∞) :
-    ∫⁻ x in s, μ.rnDeriv ν x ∂ν < ∞ := by
-  by_cases hl : HaveLebesgueDecomposition μ ν
-  · suffices (∫⁻ x in toMeasurable μ s, μ.rnDeriv ν x ∂ν) < ∞ from
-      lt_of_le_of_lt (lintegral_mono_set (subset_toMeasurable _ _)) this
-    rw [← withDensity_apply _ (measurableSet_toMeasurable _ _)]
-    calc
-      _ ≤ (singularPart μ ν) (toMeasurable μ s) + _ := le_add_self
-      _ = μ s := by rw [← Measure.add_apply, ← haveLebesgueDecomposition_add, measure_toMeasurable]
-      _ < ⊤ := hs.lt_top
-  · simp only [Measure.rnDeriv, dite_eq_right hl, Pi.zero_apply, lintegral_zero,
-      ENNReal.zero_lt_top]
-
-theorem lintegral_rnDeriv_lt_top (μ ν : Measure α) [IsFiniteMeasure μ] :
-    ∫⁻ x, μ.rnDeriv ν x ∂ν < ∞ := by
-  rw [← setLIntegral_univ]
-  exact lintegral_rnDeriv_lt_top_of_measure_ne_top _ (measure_lt_top _ _).ne
-
-/-- The Radon-Nikodym derivative of a sigma-finite measure `μ` with respect to another
-measure `ν` is `ν`-almost everywhere finite. -/
-theorem rnDeriv_lt_top (μ ν : Measure α) [SigmaFinite μ] : ∀ᵐ x ∂ν, μ.rnDeriv ν x < ∞ := by
-  suffices ∀ n, ∀ᵐ x ∂ν, x ∈ spanningSets μ n → μ.rnDeriv ν x < ∞ by
-    filter_upwards [ae_all_iff.2 this] with _ hx using hx _ (mem_spanningSetsIndex _ _)
-  intro n
-  rw [← ae_restrict_iff' (measurableSet_spanningSets _ _)]
-  apply ae_lt_top (measurable_rnDeriv _ _)
-  refine (lintegral_rnDeriv_lt_top_of_measure_ne_top _ ?_).ne
-  exact (measure_spanningSets_lt_top _ _).ne
-
-lemma rnDeriv_ne_top (μ ν : Measure α) [SigmaFinite μ] : ∀ᵐ x ∂ν, μ.rnDeriv ν x ≠ ∞ := by
-  filter_upwards [Measure.rnDeriv_lt_top μ ν] with x hx using hx.ne
-
-end RNDerivFinite
-
-/-- Given measures `μ` and `ν`, if `s` is a measure mutually singular to `ν` and `f` is a
-measurable function such that `μ = s + fν`, then `s = μ.singularPart μ`.
-
-This theorem provides the uniqueness of the `singularPart` in the Lebesgue decomposition theorem,
-while `MeasureTheory.Measure.eq_rnDeriv` provides the uniqueness of the
-`rnDeriv`. -/
-theorem eq_singularPart {s : Measure α} {f : α → ℝ≥0∞} (hf : Measurable f) (hs : s ⟂ₘ ν)
-    (hadd : μ = s + ν.withDensity f) : s = μ.singularPart ν := by
-  have : HaveLebesgueDecomposition μ ν := ⟨⟨⟨s, f⟩, hf, hs, hadd⟩⟩
-  obtain ⟨hmeas, hsing, hadd'⟩ := haveLebesgueDecomposition_spec μ ν
-  obtain ⟨⟨S, hS₁, hS₂, hS₃⟩, ⟨T, hT₁, hT₂, hT₃⟩⟩ := hs, hsing
-  rw [hadd'] at hadd
-  have hνinter : ν (S ∩ T)ᶜ = 0 := by
-    rw [compl_inter]
-    refine nonpos_iff_eq_zero.1 (le_trans (measure_union_le _ _) ?_)
-    rw [hT₃, hS₃, add_zero]
-  have heq : s.restrict (S ∩ T)ᶜ = (μ.singularPart ν).restrict (S ∩ T)ᶜ := by
-    ext1 A hA
-    have hf : ν.withDensity f (A ∩ (S ∩ T)ᶜ) = 0 := by
-      refine withDensity_absolutelyContinuous ν _ ?_
-      rw [← nonpos_iff_eq_zero]
-      exact hνinter ▸ measure_mono inter_subset_right
-    have hrn : ν.withDensity (μ.rnDeriv ν) (A ∩ (S ∩ T)ᶜ) = 0 := by
-      refine withDensity_absolutelyContinuous ν _ ?_
-      rw [← nonpos_iff_eq_zero]
-      exact hνinter ▸ measure_mono inter_subset_right
-    rw [restrict_apply hA, restrict_apply hA, ← add_zero (s (A ∩ (S ∩ T)ᶜ)), ← hf, ← add_apply, ←
-      hadd, add_apply, hrn, add_zero]
-  have heq' : ∀ A : Set α, MeasurableSet A → s A = s.restrict (S ∩ T)ᶜ A := by
-    intro A hA
-    have hsinter : s (A ∩ (S ∩ T)) = 0 := by
-      rw [← nonpos_iff_eq_zero]
-      exact hS₂ ▸ measure_mono (inter_subset_right.trans inter_subset_left)
-    rw [restrict_apply hA, ← sdiff_eq, AEDisjoint.measure_sdiff_left hsinter]
-  ext1 A hA
-  have hμinter : μ.singularPart ν (A ∩ (S ∩ T)) = 0 := by
-    rw [← nonpos_iff_eq_zero]
-    exact hT₂ ▸ measure_mono (inter_subset_right.trans inter_subset_right)
-  rw [heq' A hA, heq, restrict_apply hA, ← sdiff_eq, AEDisjoint.measure_sdiff_left hμinter]
-
-theorem singularPart_smul (μ ν : Measure α) (r : ℝ≥0) :
+theorem singularPart_smul (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] (r : ℝ≥0) :
     (r • μ).singularPart ν = r • μ.singularPart ν := by
-  by_cases hr : r = 0
-  · rw [hr, zero_smul, zero_smul, singularPart_zero]
-  by_cases hl : HaveLebesgueDecomposition μ ν
-  · refine (eq_singularPart ((measurable_rnDeriv μ ν).const_smul (r : ℝ≥0∞))
-          (MutuallySingular.smul r (mutuallySingular_singularPart _ _)) ?_).symm
-    rw [withDensity_smul _ (measurable_rnDeriv _ _), ← smul_add,
-      ← haveLebesgueDecomposition_add μ ν, ENNReal.smul_def]
-  · rw [singularPart, singularPart, dite_eq_right hl, dite_eq_right, smul_zero]
-    refine fun hl' ↦ hl ?_
-    rw [← inv_smul_smul₀ (ha := (show r ≠ 0 from hr).isUnit) μ]
-    infer_instance
+  refine (eq_singularPart_and_acPart ((mutuallySingular_singularPart μ ν).smul r)
+    ((absolutelyContinuous_acPart μ ν).smul_left r) ?_).1.symm
+  change r • μ = r • μ.singularPart ν + r • μ.acPart ν
+  rw [← smul_add, singularPart_add_acPart]
 
-theorem singularPart_smul_right (μ ν : Measure α) (r : ℝ≥0) (hr : r ≠ 0) :
-    μ.singularPart (r • ν) = μ.singularPart ν := by
-  by_cases hl : HaveLebesgueDecomposition μ ν
-  · refine (eq_singularPart ((measurable_rnDeriv μ ν).const_smul r⁻¹) ?_ ?_).symm
-    · exact (mutuallySingular_singularPart μ ν).mono_ac AbsolutelyContinuous.rfl
-        smul_absolutelyContinuous
-    · rw [ENNReal.smul_def r, withDensity_smul_measure, ← withDensity_smul]
-      swap; · exact (measurable_rnDeriv _ _).const_smul _
-      convert! haveLebesgueDecomposition_add μ ν
-      ext x
-      simp only [Pi.smul_apply]
-      rw [← ENNReal.smul_def, smul_inv_smul₀ (ha := hr.isUnit)]
-  · rw [singularPart, singularPart, dite_eq_right hl, dite_eq_right]
-    refine fun hl' ↦ hl ?_
-    rw [← inv_smul_smul₀ (ha := hr.isUnit) ν]
-    infer_instance
+theorem acPart_smul (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] (r : ℝ≥0) :
+    (r • μ).acPart ν = r • μ.acPart ν := by
+  refine (eq_singularPart_and_acPart ((mutuallySingular_singularPart μ ν).smul r)
+    ((absolutelyContinuous_acPart μ ν).smul_left r) ?_).2.symm
+  change r • μ = r • μ.singularPart ν + r • μ.acPart ν
+  rw [← smul_add, singularPart_add_acPart]
+
+theorem singularPart_smul_right (μ ν : Measure α) [HaveLebesgueDecomposition μ ν]
+    (r : ℝ≥0) (hr : r ≠ 0) : μ.singularPart (r • ν) = μ.singularPart ν := by
+  refine (eq_singularPart_and_acPart
+    ((mutuallySingular_singularPart μ ν).mono_ac .rfl ?_)
+    (a := μ.acPart ν) ?_ (haveLebesgueDecomposition_add μ ν)).1.symm
+  · rw [ENNReal.smul_def]
+    exact smul_absolutelyContinuous
+  · rw [ENNReal.smul_def]
+    exact (absolutelyContinuous_acPart μ ν).smul_right (by simp [hr])
 
 theorem singularPart_add (μ₁ μ₂ ν : Measure α) [HaveLebesgueDecomposition μ₁ ν]
     [HaveLebesgueDecomposition μ₂ ν] :
     (μ₁ + μ₂).singularPart ν = μ₁.singularPart ν + μ₂.singularPart ν := by
-  refine (eq_singularPart ((measurable_rnDeriv μ₁ ν).add (measurable_rnDeriv μ₂ ν))
-    ((mutuallySingular_singularPart _ _).add_left (mutuallySingular_singularPart _ _)) ?_).symm
-  rw [withDensity_add_left (measurable_rnDeriv μ₁ ν)]
-  conv_rhs => rw [add_assoc, add_comm (μ₂.singularPart ν), ← add_assoc, ← add_assoc]
-  rw [← haveLebesgueDecomposition_add μ₁ ν, add_assoc, add_comm (ν.withDensity (μ₂.rnDeriv ν)),
-    ← haveLebesgueDecomposition_add μ₂ ν]
+  refine (eq_singularPart_and_acPart
+    ((mutuallySingular_singularPart μ₁ ν).add_left (mutuallySingular_singularPart μ₂ ν))
+    ((absolutelyContinuous_acPart μ₁ ν).add_left (absolutelyContinuous_acPart μ₂ ν)) ?_).1.symm
+  rw [add_add_add_comm, singularPart_add_acPart, singularPart_add_acPart]
+
+theorem acPart_add (μ₁ μ₂ ν : Measure α) [HaveLebesgueDecomposition μ₁ ν]
+    [HaveLebesgueDecomposition μ₂ ν] :
+    (μ₁ + μ₂).acPart ν = μ₁.acPart ν + μ₂.acPart ν := by
+  refine (eq_singularPart_and_acPart
+    ((mutuallySingular_singularPart μ₁ ν).add_left (mutuallySingular_singularPart μ₂ ν))
+    ((absolutelyContinuous_acPart μ₁ ν).add_left (absolutelyContinuous_acPart μ₂ ν)) ?_).2.symm
+  rw [add_add_add_comm, singularPart_add_acPart, singularPart_add_acPart]
 
 lemma singularPart_restrict (μ ν : Measure α) [HaveLebesgueDecomposition μ ν]
     {s : Set α} (hs : MeasurableSet s) :
+    haveI := HaveLebesgueDecomposition.restrict_left (μ := μ) ν hs
     (μ.restrict s).singularPart ν = (μ.singularPart ν).restrict s := by
-  refine (Measure.eq_singularPart (f := s.indicator (μ.rnDeriv ν)) ?_ ?_ ?_).symm
-  · exact (μ.measurable_rnDeriv ν).indicator hs
-  · exact (Measure.mutuallySingular_singularPart μ ν).restrict s
-  · ext t
-    rw [withDensity_indicator hs, ← restrict_withDensity hs, ← Measure.restrict_add,
-      ← μ.haveLebesgueDecomposition_add ν]
+  have := HaveLebesgueDecomposition.restrict_left (μ := μ) ν hs
+  refine (eq_singularPart_and_acPart ((mutuallySingular_singularPart μ ν).restrict s)
+    (a := (μ.acPart ν).restrict s) ?_ ?_).1.symm
+  · exact (absolutelyContinuous_of_le restrict_le_self).trans (absolutelyContinuous_acPart μ ν)
+  · rw [← restrict_add, singularPart_add_acPart]
+
+lemma acPart_restrict (μ ν : Measure α) [HaveLebesgueDecomposition μ ν]
+    {s : Set α} (hs : MeasurableSet s) :
+    haveI := HaveLebesgueDecomposition.restrict_left (μ := μ) ν hs
+    (μ.restrict s).acPart ν = (μ.acPart ν).restrict s := by
+  have := HaveLebesgueDecomposition.restrict_left (μ := μ) ν hs
+  refine (eq_singularPart_and_acPart ((mutuallySingular_singularPart μ ν).restrict s)
+    (a := (μ.acPart ν).restrict s) ?_ ?_).2.symm
+  · exact (absolutelyContinuous_of_le restrict_le_self).trans (absolutelyContinuous_acPart μ ν)
+  · rw [← restrict_add, singularPart_add_acPart]
 
 /-- If a set `s` separates the absolutely continuous part of `μ` with respect to `ν`
 from the singular part, then the singular part equals the restriction of `μ` to `s`. -/
 theorem singularPart_eq_restrict' {s : Set α} [μ.HaveLebesgueDecomposition ν]
-    (hμs : μ.singularPart ν sᶜ = 0) (hνs : ν.withDensity (μ.rnDeriv ν) s = 0) :
+    (hμs : μ.singularPart ν sᶜ = 0) (hνs : μ.acPart ν s = 0) :
     μ.singularPart ν = μ.restrict s := by
-  conv_rhs => rw [← singularPart_add_rnDeriv μ ν]
+  conv_rhs => rw [← singularPart_add_acPart μ ν]
   rwa [restrict_add, restrict_eq_self_of_ae_mem, restrict_eq_zero.2 hνs, add_zero]
 
 /-- If a set `s` separates `ν` from the singular part of `μ` with respect to `ν`,
@@ -499,200 +494,18 @@ then the singular part equals the restriction of `μ` to `s`. -/
 theorem singularPart_eq_restrict {s : Set α} [μ.HaveLebesgueDecomposition ν]
     (hμs : μ.singularPart ν sᶜ = 0) (hνs : ν s = 0) :
     μ.singularPart ν = μ.restrict s :=
-  singularPart_eq_restrict' hμs <| withDensity_absolutelyContinuous _ _ hνs
+  singularPart_eq_restrict' hμs <| absolutelyContinuous_acPart μ ν hνs
 
 lemma measure_sub_singularPart (μ ν : Measure α) [HaveLebesgueDecomposition μ ν]
     [IsFiniteMeasure μ] :
-    μ - μ.singularPart ν = ν.withDensity (μ.rnDeriv ν) := by
-  nth_rw 1 [← rnDeriv_add_singularPart μ ν]
+    μ - μ.singularPart ν = μ.acPart ν := by
+  nth_rw 1 [← acPart_add_singularPart μ ν]
   exact Measure.add_sub_cancel
 
-lemma measure_sub_rnDeriv (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] [IsFiniteMeasure μ] :
-    μ - ν.withDensity (μ.rnDeriv ν) = μ.singularPart ν := by
-  nth_rw 1 [← singularPart_add_rnDeriv μ ν]
+lemma measure_sub_acPart (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] [IsFiniteMeasure μ] :
+    μ - μ.acPart ν = μ.singularPart ν := by
+  nth_rw 1 [← singularPart_add_acPart μ ν]
   exact Measure.add_sub_cancel
-
-/-- Given measures `μ` and `ν`, if `s` is a measure mutually singular to `ν` and `f` is a
-measurable function such that `μ = s + fν`, then `f = μ.rnDeriv ν`.
-
-This theorem provides the uniqueness of the `rnDeriv` in the Lebesgue decomposition
-theorem, while `MeasureTheory.Measure.eq_singularPart` provides the uniqueness of the
-`singularPart`. Here, the uniqueness is given in terms of the measures, while the uniqueness in
-terms of the functions is given in `eq_rnDeriv`. -/
-theorem eq_withDensity_rnDeriv {s : Measure α} {f : α → ℝ≥0∞} (hf : Measurable f) (hs : s ⟂ₘ ν)
-    (hadd : μ = s + ν.withDensity f) : ν.withDensity f = ν.withDensity (μ.rnDeriv ν) := by
-  have : HaveLebesgueDecomposition μ ν := ⟨⟨⟨s, f⟩, hf, hs, hadd⟩⟩
-  obtain ⟨hmeas, hsing, hadd'⟩ := haveLebesgueDecomposition_spec μ ν
-  obtain ⟨⟨S, hS₁, hS₂, hS₃⟩, ⟨T, hT₁, hT₂, hT₃⟩⟩ := hs, hsing
-  rw [hadd'] at hadd
-  have hνinter : ν (S ∩ T)ᶜ = 0 := by
-    rw [compl_inter]
-    refine nonpos_iff_eq_zero.1 (le_trans (measure_union_le _ _) ?_)
-    rw [hT₃, hS₃, add_zero]
-  have heq :
-    (ν.withDensity f).restrict (S ∩ T) = (ν.withDensity (μ.rnDeriv ν)).restrict (S ∩ T) := by
-    ext1 A hA
-    have hs : s (A ∩ (S ∩ T)) = 0 := by
-      rw [← nonpos_iff_eq_zero]
-      exact hS₂ ▸ measure_mono (inter_subset_right.trans inter_subset_left)
-    have hsing : μ.singularPart ν (A ∩ (S ∩ T)) = 0 := by
-      rw [← nonpos_iff_eq_zero]
-      exact hT₂ ▸ measure_mono (inter_subset_right.trans inter_subset_right)
-    rw [restrict_apply hA, restrict_apply hA, ← add_zero (ν.withDensity f (A ∩ (S ∩ T))), ← hs, ←
-      add_apply, add_comm, ← hadd, add_apply, hsing, zero_add]
-  have heq' :
-    ∀ A : Set α, MeasurableSet A → ν.withDensity f A = (ν.withDensity f).restrict (S ∩ T) A := by
-    intro A hA
-    have hνfinter : ν.withDensity f (A ∩ (S ∩ T)ᶜ) = 0 := by
-      rw [← nonpos_iff_eq_zero]
-      exact withDensity_absolutelyContinuous ν f hνinter ▸ measure_mono inter_subset_right
-    rw [restrict_apply hA, ← add_zero (ν.withDensity f (A ∩ (S ∩ T))), ← hνfinter, ← sdiff_eq,
-      measure_inter_add_sdiff _ (hS₁.inter hT₁)]
-  ext1 A hA
-  have hνrn : ν.withDensity (μ.rnDeriv ν) (A ∩ (S ∩ T)ᶜ) = 0 := by
-    rw [← nonpos_iff_eq_zero]
-    exact
-      withDensity_absolutelyContinuous ν (μ.rnDeriv ν) hνinter ▸
-        measure_mono inter_subset_right
-  rw [heq' A hA, heq, ← add_zero ((ν.withDensity (μ.rnDeriv ν)).restrict (S ∩ T) A), ← hνrn,
-    restrict_apply hA, ← sdiff_eq, measure_inter_add_sdiff _ (hS₁.inter hT₁)]
-
-theorem eq_withDensity_rnDeriv₀ {s : Measure α} {f : α → ℝ≥0∞}
-    (hf : AEMeasurable f ν) (hs : s ⟂ₘ ν) (hadd : μ = s + ν.withDensity f) :
-    ν.withDensity f = ν.withDensity (μ.rnDeriv ν) := by
-  rw [withDensity_congr_ae hf.ae_eq_mk] at hadd ⊢
-  exact eq_withDensity_rnDeriv hf.measurable_mk hs hadd
-
-theorem eq_rnDeriv₀ [SigmaFinite ν] {s : Measure α} {f : α → ℝ≥0∞}
-    (hf : AEMeasurable f ν) (hs : s ⟂ₘ ν) (hadd : μ = s + ν.withDensity f) :
-    f =ᵐ[ν] μ.rnDeriv ν :=
-  (withDensity_eq_iff_of_sigmaFinite hf (measurable_rnDeriv _ _).aemeasurable).mp
-    (eq_withDensity_rnDeriv₀ hf hs hadd)
-
-/-- Given measures `μ` and `ν`, if `s` is a measure mutually singular to `ν` and `f` is a
-measurable function such that `μ = s + fν`, then `f = μ.rnDeriv ν`.
-
-This theorem provides the uniqueness of the `rnDeriv` in the Lebesgue decomposition
-theorem, while `MeasureTheory.Measure.eq_singularPart` provides the uniqueness of the
-`singularPart`. Here, the uniqueness is given in terms of the functions, while the uniqueness in
-terms of the functions is given in `eq_withDensity_rnDeriv`. -/
-theorem eq_rnDeriv [SigmaFinite ν] {s : Measure α} {f : α → ℝ≥0∞} (hf : Measurable f) (hs : s ⟂ₘ ν)
-    (hadd : μ = s + ν.withDensity f) : f =ᵐ[ν] μ.rnDeriv ν :=
-  eq_rnDeriv₀ hf.aemeasurable hs hadd
-
-/-- The Radon-Nikodym derivative of `f ν` with respect to `ν` is `f`. -/
-theorem rnDeriv_withDensity₀ (ν : Measure α) [SigmaFinite ν] {f : α → ℝ≥0∞}
-    (hf : AEMeasurable f ν) :
-    (ν.withDensity f).rnDeriv ν =ᵐ[ν] f :=
-  have : ν.withDensity f = 0 + ν.withDensity f := by rw [zero_add]
-  (eq_rnDeriv₀ hf MutuallySingular.zero_left this).symm
-
-/-- The Radon-Nikodym derivative of `f ν` with respect to `ν` is `f`. -/
-theorem rnDeriv_withDensity (ν : Measure α) [SigmaFinite ν] {f : α → ℝ≥0∞} (hf : Measurable f) :
-    (ν.withDensity f).rnDeriv ν =ᵐ[ν] f :=
-  rnDeriv_withDensity₀ ν hf.aemeasurable
-
-lemma rnDeriv_restrict (μ ν : Measure α) [HaveLebesgueDecomposition μ ν] [SigmaFinite ν]
-    {s : Set α} (hs : MeasurableSet s) :
-    (μ.restrict s).rnDeriv ν =ᵐ[ν] s.indicator (μ.rnDeriv ν) := by
-  refine (eq_rnDeriv (s := (μ.restrict s).singularPart ν)
-    ((measurable_rnDeriv _ _).indicator hs) (mutuallySingular_singularPart _ _) ?_).symm
-  rw [singularPart_restrict _ _ hs, withDensity_indicator hs, ← restrict_withDensity hs,
-    ← Measure.restrict_add, ← μ.haveLebesgueDecomposition_add ν]
-
-/-- The Radon-Nikodym derivative of the restriction of a measure to a measurable set is the
-indicator function of this set. -/
-theorem rnDeriv_restrict_self (ν : Measure α) [SigmaFinite ν] {s : Set α} (hs : MeasurableSet s) :
-    (ν.restrict s).rnDeriv ν =ᵐ[ν] s.indicator 1 := by
-  rw [← withDensity_indicator_one hs]
-  exact rnDeriv_withDensity _ (measurable_one.indicator hs)
-
-/-- Radon-Nikodym derivative of the scalar multiple of a measure.
-See also `rnDeriv_smul_left'`, which requires sigma-finite `ν` and `μ`. -/
-theorem rnDeriv_smul_left (ν μ : Measure α) [IsFiniteMeasure ν]
-    [ν.HaveLebesgueDecomposition μ] (r : ℝ≥0) :
-    (r • ν).rnDeriv μ =ᵐ[μ] r • ν.rnDeriv μ := by
-  rw [← withDensity_eq_iff]
-  · simp_rw [ENNReal.smul_def]
-    rw [withDensity_smul _ (measurable_rnDeriv _ _)]
-    suffices (r • ν).singularPart μ + withDensity μ (rnDeriv (r • ν) μ)
-        = (r • ν).singularPart μ + r • withDensity μ (rnDeriv ν μ) by
-      rwa [Measure.add_right_inj] at this
-    rw [← (r • ν).haveLebesgueDecomposition_add μ, singularPart_smul, ← smul_add,
-      ← ν.haveLebesgueDecomposition_add μ]
-  · exact (measurable_rnDeriv _ _).aemeasurable
-  · exact (measurable_rnDeriv _ _).aemeasurable.const_smul _
-  · exact (lintegral_rnDeriv_lt_top (r • ν) μ).ne
-
-/-- Radon-Nikodym derivative of the scalar multiple of a measure.
-See also `rnDeriv_smul_left_of_ne_top'`, which requires sigma-finite `ν` and `μ`. -/
-theorem rnDeriv_smul_left_of_ne_top (ν μ : Measure α) [IsFiniteMeasure ν]
-    [ν.HaveLebesgueDecomposition μ] {r : ℝ≥0∞} (hr : r ≠ ∞) :
-    (r • ν).rnDeriv μ =ᵐ[μ] r • ν.rnDeriv μ := by
-  have h : (r.toNNReal • ν).rnDeriv μ =ᵐ[μ] r.toNNReal • ν.rnDeriv μ :=
-    rnDeriv_smul_left ν μ r.toNNReal
-  simpa [ENNReal.smul_def, ENNReal.coe_toNNReal hr] using h
-
-/-- Radon-Nikodym derivative with respect to the scalar multiple of a measure.
-See also `rnDeriv_smul_right'`, which requires sigma-finite `ν` and `μ`. -/
-theorem rnDeriv_smul_right (ν μ : Measure α) [IsFiniteMeasure ν]
-    [ν.HaveLebesgueDecomposition μ] {r : ℝ≥0} (hr : r ≠ 0) :
-    ν.rnDeriv (r • μ) =ᵐ[μ] r⁻¹ • ν.rnDeriv μ := by
-  refine (absolutelyContinuous_smul <| ENNReal.coe_ne_zero.2 hr).ae_le
-    (?_ : ν.rnDeriv (r • μ) =ᵐ[r • μ] r⁻¹ • ν.rnDeriv μ)
-  rw [← withDensity_eq_iff]
-  rotate_left
-  · exact (measurable_rnDeriv _ _).aemeasurable
-  · exact (measurable_rnDeriv _ _).aemeasurable.const_smul _
-  · exact (lintegral_rnDeriv_lt_top ν _).ne
-  · simp_rw [ENNReal.smul_def]
-    rw [withDensity_smul _ (measurable_rnDeriv _ _)]
-    suffices ν.singularPart (r • μ) + withDensity (r • μ) (rnDeriv ν (r • μ))
-        = ν.singularPart (r • μ) + r⁻¹ • withDensity (r • μ) (rnDeriv ν μ) by
-      rwa [add_right_inj] at this
-    rw [← ν.haveLebesgueDecomposition_add (r • μ), singularPart_smul_right _ _ _ hr,
-      ENNReal.smul_def r, withDensity_smul_measure, ← ENNReal.smul_def, ← smul_assoc,
-      smul_eq_mul, inv_mul_cancel₀, one_smul]
-    exact ν.haveLebesgueDecomposition_add μ
-
-/-- Radon-Nikodym derivative with respect to the scalar multiple of a measure.
-See also `rnDeriv_smul_right_of_ne_top'`, which requires sigma-finite `ν` and `μ`. -/
-theorem rnDeriv_smul_right_of_ne_top (ν μ : Measure α) [IsFiniteMeasure ν]
-    [ν.HaveLebesgueDecomposition μ] {r : ℝ≥0∞} (hr : r ≠ 0) (hr_ne_top : r ≠ ∞) :
-    ν.rnDeriv (r • μ) =ᵐ[μ] r⁻¹ • ν.rnDeriv μ := by
-  have hr₀ : r.toNNReal ≠ 0 := by simp [ENNReal.toNNReal_eq_zero_iff, hr, hr_ne_top]
-  have h : ν.rnDeriv (r.toNNReal • μ) =ᵐ[μ] r.toNNReal⁻¹ • ν.rnDeriv μ :=
-    rnDeriv_smul_right ν μ hr₀
-  have : (r.toNNReal)⁻¹ • rnDeriv ν μ = r⁻¹ • rnDeriv ν μ := by
-    ext x
-    simp only [Pi.smul_apply, ENNReal.smul_def, smul_eq_mul]
-    rw [ENNReal.coe_inv, ENNReal.coe_toNNReal hr_ne_top]
-  simp_rw [this, ENNReal.smul_def, ENNReal.coe_toNNReal hr_ne_top] at h
-  exact h
-
-theorem rnDeriv_smul_same (ν μ : Measure α) [IsFiniteMeasure ν]
-    [ν.HaveLebesgueDecomposition μ] {r : ℝ≥0} (hr : r ≠ 0) :
-    (r • ν).rnDeriv (r • μ) =ᵐ[μ] ν.rnDeriv μ := by
-  filter_upwards [rnDeriv_smul_left ν μ r, rnDeriv_smul_right (r • ν) μ hr] with x hx1 hx2
-  simp [hx1, hx2]
-
-/-- Radon-Nikodym derivative of a sum of two measures.
-See also `rnDeriv_add'`, which requires sigma-finite `ν₁`, `ν₂` and `μ`. -/
-lemma rnDeriv_add (ν₁ ν₂ μ : Measure α) [IsFiniteMeasure ν₁] [IsFiniteMeasure ν₂]
-    [ν₁.HaveLebesgueDecomposition μ] [ν₂.HaveLebesgueDecomposition μ]
-    [(ν₁ + ν₂).HaveLebesgueDecomposition μ] :
-    (ν₁ + ν₂).rnDeriv μ =ᵐ[μ] ν₁.rnDeriv μ + ν₂.rnDeriv μ := by
-  rw [← withDensity_eq_iff]
-  · suffices (ν₁ + ν₂).singularPart μ + μ.withDensity ((ν₁ + ν₂).rnDeriv μ)
-        = (ν₁ + ν₂).singularPart μ + μ.withDensity (ν₁.rnDeriv μ + ν₂.rnDeriv μ) by
-      rwa [add_right_inj] at this
-    rw [← (ν₁ + ν₂).haveLebesgueDecomposition_add μ, singularPart_add,
-      withDensity_add_left (measurable_rnDeriv _ _), add_assoc,
-      add_comm (ν₂.singularPart μ), add_assoc, add_comm _ (ν₂.singularPart μ),
-      ← ν₂.haveLebesgueDecomposition_add μ, ← add_assoc, ← ν₁.haveLebesgueDecomposition_add μ]
-  · exact (measurable_rnDeriv _ _).aemeasurable
-  · exact ((measurable_rnDeriv _ _).add (measurable_rnDeriv _ _)).aemeasurable
-  · exact (lintegral_rnDeriv_lt_top (ν₁ + ν₂) μ).ne
 
 /-- If two finite measures `μ` and `ν` are not mutually singular, there exists some `ε > 0` and
 a measurable set `E`, such that `ν(E) > 0` and `E` is positive with respect to `μ - εν`.
@@ -959,8 +772,9 @@ nonrec instance (priority := 100) haveLebesgueDecomposition_of_sigmaFinite
   -- Let `ξ n` and `f n` be the singular part and the Radon-Nikodym derivative
   -- of these restrictions.
   set ξ : ℕ → Measure α := fun n : ℕ ↦ singularPart (.restrict μ (s n)) (.restrict ν (s n))
-  set f : ℕ → α → ℝ≥0∞ := fun n ↦ (s n).indicator (rnDeriv (.restrict μ (s n)) (.restrict ν (s n)))
-  have hfm (n : ℕ) : Measurable (f n) := by measurability
+  choose g hg using fun n ↦ exists_isRNDeriv (μ.restrict (s n)) (ν.restrict (s n))
+  let f : ℕ → α → ℝ≥0∞ := fun n ↦ (s n).indicator (g n)
+  have hfm (n : ℕ) : Measurable (f n) := (hg n).measurable.indicator (hsm n)
   -- Each `ξ n` is supported on `s n` and is mutually singular with the restriction of `ν` to `s n`.
   -- Therefore, `ξ n` is mutually singular with `ν`, hence their sum is mutually singular with `ν`.
   have hξ : .sum ξ ⟂ₘ ν := by
@@ -975,89 +789,404 @@ nonrec instance (priority := 100) haveLebesgueDecomposition_of_sigmaFinite
     .sum ξ + ν.withDensity (∑' n, f n) = .sum fun n ↦ ξ n + ν.withDensity (f n) := by
       rw [withDensity_tsum hfm, Measure.sum_add_sum]
     _ = .sum fun n ↦ .restrict μ (s n) := by
-      simp_rw [ξ, f, withDensity_indicator (hsm _), singularPart_add_rnDeriv]
+      refine congrArg Measure.sum (funext fun n ↦ ?_)
+      rw [show f n = (s n).indicator (g n) from rfl, withDensity_indicator (hsm n)]
+      exact (hg n).decomposition.symm
     _ = μ := sum_restrict_disjointed_spanningSets ..
   exact ⟨⟨(.sum ξ, ∑' n, f n), by fun_prop, hξ, hadd.symm⟩⟩
 
-section rnDeriv
+end Measure
 
-/-- Radon-Nikodym derivative of the scalar multiple of a measure.
-See also `rnDeriv_smul_left`, which has no hypothesis on `μ` but requires finite `ν`. -/
-theorem rnDeriv_smul_left' (ν μ : Measure α) [SigmaFinite ν] [SigmaFinite μ] (r : ℝ≥0) :
-    (r • ν).rnDeriv μ =ᵐ[μ] r • ν.rnDeriv μ := by
-  rw [← withDensity_eq_iff_of_sigmaFinite]
-  · simp_rw [ENNReal.smul_def]
-    rw [withDensity_smul _ (measurable_rnDeriv _ _)]
-    suffices (r • ν).singularPart μ + withDensity μ (rnDeriv (r • ν) μ)
-        = (r • ν).singularPart μ + r • withDensity μ (rnDeriv ν μ) by
-      rwa [Measure.add_right_inj] at this
-    rw [← (r • ν).haveLebesgueDecomposition_add μ, singularPart_smul, ← smul_add,
-      ← ν.haveLebesgueDecomposition_add μ]
-  · exact (measurable_rnDeriv _ _).aemeasurable
-  · exact (measurable_rnDeriv _ _).aemeasurable.const_smul _
+end MeasureTheory
 
-/-- Radon-Nikodym derivative of the scalar multiple of a measure.
-See also `rnDeriv_smul_left_of_ne_top`, which has no hypothesis on `μ` but requires finite `ν`. -/
-theorem rnDeriv_smul_left_of_ne_top' (ν μ : Measure α) [SigmaFinite ν] [SigmaFinite μ]
-    {r : ℝ≥0∞} (hr : r ≠ ∞) :
-    (r • ν).rnDeriv μ =ᵐ[μ] r • ν.rnDeriv μ := by
-  have h : (r.toNNReal • ν).rnDeriv μ =ᵐ[μ] r.toNNReal • ν.rnDeriv μ :=
-    rnDeriv_smul_left' ν μ r.toNNReal
-  simpa [ENNReal.smul_def, ENNReal.coe_toNNReal hr] using h
+open Filter Set
+open scoped ENNReal
 
-/-- Radon-Nikodym derivative with respect to the scalar multiple of a measure.
-See also `rnDeriv_smul_right`, which has no hypothesis on `μ` but requires finite `ν`. -/
-theorem rnDeriv_smul_right' (ν μ : Measure α) [SigmaFinite ν] [SigmaFinite μ]
-    {r : ℝ≥0} (hr : r ≠ 0) :
-    ν.rnDeriv (r • μ) =ᵐ[μ] r⁻¹ • ν.rnDeriv μ := by
-  refine (absolutelyContinuous_smul <| ENNReal.coe_ne_zero.2 hr).ae_le
-    (?_ : ν.rnDeriv (r • μ) =ᵐ[r • μ] r⁻¹ • ν.rnDeriv μ)
-  rw [← withDensity_eq_iff_of_sigmaFinite]
-  · simp_rw [ENNReal.smul_def]
-    rw [withDensity_smul _ (measurable_rnDeriv _ _)]
-    suffices ν.singularPart (r • μ) + withDensity (r • μ) (rnDeriv ν (r • μ))
-        = ν.singularPart (r • μ) + r⁻¹ • withDensity (r • μ) (rnDeriv ν μ) by
-      rwa [add_right_inj] at this
-    rw [← ν.haveLebesgueDecomposition_add (r • μ), singularPart_smul_right _ _ _ hr,
-      ENNReal.smul_def r, withDensity_smul_measure, ← ENNReal.smul_def, ← smul_assoc,
-      smul_eq_mul, inv_mul_cancel₀, one_smul]
-    exact ν.haveLebesgueDecomposition_add μ
-  · exact (measurable_rnDeriv _ _).aemeasurable
-  · exact (measurable_rnDeriv _ _).aemeasurable.const_smul _
+namespace MeasureTheory
 
-/-- Radon-Nikodym derivative with respect to the scalar multiple of a measure.
-See also `rnDeriv_smul_right_of_ne_top`, which has no hypothesis on `μ` but requires finite `ν`. -/
-theorem rnDeriv_smul_right_of_ne_top' (ν μ : Measure α) [SigmaFinite ν] [SigmaFinite μ]
-    {r : ℝ≥0∞} (hr : r ≠ 0) (hr_ne_top : r ≠ ∞) :
-    ν.rnDeriv (r • μ) =ᵐ[μ] r⁻¹ • ν.rnDeriv μ := by
-  have hr₀ : r.toNNReal ≠ 0 := by simp [ENNReal.toNNReal_eq_zero_iff, hr, hr_ne_top]
-  have h : ν.rnDeriv (r.toNNReal • μ) =ᵐ[μ] r.toNNReal⁻¹ • ν.rnDeriv μ :=
-    rnDeriv_smul_right' ν μ hr₀
-  rwa [ENNReal.smul_def, ENNReal.coe_toNNReal hr_ne_top,
-    ← ENNReal.toNNReal_inv, ENNReal.smul_def, ENNReal.coe_toNNReal (ENNReal.inv_ne_top.mpr hr)] at h
+variable {α : Type*} [SigmaAlgebra α] {ν : Measure α} {f g : α → ℝ≥0∞}
 
-/-- Radon-Nikodym derivative of a sum of two measures.
-See also `rnDeriv_add`, which has no hypothesis on `μ` but requires finite `ν₁` and `ν₂`. -/
-lemma rnDeriv_add' (ν₁ ν₂ μ : Measure α) [SigmaFinite ν₁] [SigmaFinite ν₂] [SigmaFinite μ] :
-    (ν₁ + ν₂).rnDeriv μ =ᵐ[μ] ν₁.rnDeriv μ + ν₂.rnDeriv μ := by
-  rw [← withDensity_eq_iff_of_sigmaFinite]
-  · suffices (ν₁ + ν₂).singularPart μ + μ.withDensity ((ν₁ + ν₂).rnDeriv μ)
-        = (ν₁ + ν₂).singularPart μ + μ.withDensity (ν₁.rnDeriv μ + ν₂.rnDeriv μ) by
-      rwa [add_right_inj] at this
-    rw [← (ν₁ + ν₂).haveLebesgueDecomposition_add μ, singularPart_add,
-      withDensity_add_left (measurable_rnDeriv _ _), add_assoc,
-      add_comm (ν₂.singularPart μ), add_assoc, add_comm _ (ν₂.singularPart μ),
-      ← ν₂.haveLebesgueDecomposition_add μ, ← add_assoc, ← ν₁.haveLebesgueDecomposition_add μ]
-  · exact (measurable_rnDeriv _ _).aemeasurable
-  · exact ((measurable_rnDeriv _ _).add (measurable_rnDeriv _ _)).aemeasurable
+/-- A positive density on a zero-or-infinite measure preserves that measure, even when
+the density takes the value infinity. -/
+theorem withDensity_eq_self_of_zero_or_top (hf : Measurable f) (hp : ∀ᵐ x ∂ν, 0 < f x)
+    (hν : ∀ s, MeasurableSet s → ν s = 0 ∨ ν s = ∞) : ν.withDensity f = ν := by
+  ext s hs
+  have hz : ∀ t, MeasurableSet t → ν.restrict s t = 0 ∨ ν.restrict s t = ∞ := by
+    intro t ht
+    rw [Measure.restrict_apply ht]
+    exact hν _ (ht.inter hs)
+  rw [withDensity_apply _ hs, lintegral_eq_measure_support_of_zero_or_top hf.aemeasurable hz,
+    ← Measure.restrict_apply_univ (μ := ν) s]
+  apply measure_congr
+  filter_upwards [ae_restrict_of_ae hp] with x hx
+  exact propext (iff_of_true hx.ne' (mem_univ x))
 
-lemma rnDeriv_add_of_mutuallySingular (ν₁ ν₂ μ : Measure α)
-    [SigmaFinite ν₁] [SigmaFinite ν₂] [SigmaFinite μ] (h : ν₂ ⟂ₘ μ) :
-    (ν₁ + ν₂).rnDeriv μ =ᵐ[μ] ν₁.rnDeriv μ := by
-  filter_upwards [rnDeriv_add' ν₁ ν₂ μ, (rnDeriv_eq_zero ν₂ μ).mpr h] with x hx_add hx_zero
-  simp [hx_add, hx_zero]
+/-- A measurable density is unique almost everywhere precisely when the base measure
+is semifinite on its positive set. -/
+theorem unique_withDensity_iff_semifinite_restrict (ν : Measure α) (hf : Measurable f) :
+    (∀ g : α → ℝ≥0∞, Measurable g → ν.withDensity g = ν.withDensity f → g =ᵐ[ν] f) ↔
+      Semifinite (ν.restrict {x | 0 < f x}) := by
+  classical
+  let S := {x | 0 < f x}
+  have hS : MeasurableSet S := measurableSet_lt measurable_const hf
+  constructor
+  · intro hu
+    constructor
+    intro s hs hpos
+    by_contra htop
+    push Not at htop
+    let D := s ∩ S
+    have hD : MeasurableSet D := hs.inter hS
+    have hν : ∀ t, MeasurableSet t → ν.restrict D t = 0 ∨ ν.restrict D t = ∞ := by
+      intro t ht
+      rw [show D = s ∩ S from rfl, ← Measure.restrict_restrict hs, Measure.restrict_apply ht]
+      exact (eq_zero_or_pos _).imp_right fun h ↦
+        top_unique (htop _ inter_subset_right (ht.inter hs) h)
+    have hF : (ν.restrict D).withDensity f = ν.restrict D :=
+      withDensity_eq_self_of_zero_or_top hf
+        ((ae_restrict_mem hD).mono fun _ hx ↦ hx.2) hν
+    have hc (c : ℝ≥0∞) (hc : 0 < c) : ∀ᵐ x ∂ν, x ∈ D → c = f x := by
+      let G := D.piecewise (fun _ ↦ c) f
+      have hG : Measurable G := measurable_const.piecewise hD hf
+      have hposG : ∀ᵐ x ∂ν.restrict D, 0 < G x := by
+        filter_upwards [ae_restrict_mem hD] with x hx
+        simpa [G, hx] using hc
+      have hoff : G =ᵐ[ν.restrict Dᶜ] f := by
+        filter_upwards [ae_restrict_mem hD.compl] with x hx
+        exact piecewise_eq_of_notMem _ _ _ hx
+      have he : ν.withDensity G = ν.withDensity f := by
+        rw [← Measure.restrict_add_restrict_compl (μ := ν) hD, withDensity_add_measure,
+          withDensity_add_measure, withDensity_eq_self_of_zero_or_top hG hposG hν, hF,
+          withDensity_congr_ae hoff]
+      filter_upwards [hu G hG he] with x hx hxD
+      simpa [G, hxD] using hx
+    apply hpos.ne'
+    rw [Measure.restrict_apply hs]
+    apply measure_eq_zero_iff_ae_notMem.2
+    filter_upwards [hc 1 one_pos, hc 2 (by norm_num)] with x h1 h2 hx
+    exact (show (1 : ℝ≥0∞) ≠ 2 by norm_num) ((h1 hx).trans (h2 hx).symm)
+  · intro hν g hg he
+    have hs : g =ᵐ[ν.restrict S] f := by
+      refine ae_eq_of_forall_setLIntegral_eq_of_semifinite hg hf fun t ht _ ↦ ?_
+      rw [Measure.restrict_restrict ht, ← withDensity_apply _ (ht.inter hS),
+        ← withDensity_apply _ (ht.inter hS), he]
+    have hg' : ∀ᵐ x ∂ν, g x ≠ 0 → f x ≠ 0 := by
+      rw [← ae_withDensity_iff hg, he, ae_withDensity_iff hf]
+      exact Eventually.of_forall fun _ ↦ id
+    filter_upwards [(ae_restrict_iff' hS).1 hs, hg'] with x h h'
+    by_cases hx : f x = 0
+    · exact (not_ne_iff.mp (mt h' (not_not.mpr hx))).trans hx.symm
+    · exact h (pos_iff_ne_zero.mpr hx)
 
-end rnDeriv
+end MeasureTheory
+
+open Set Filter
+open scoped ENNReal
+namespace MeasureTheory
+
+variable {α : Type*} [SigmaAlgebra α] {μ : Measure α} {f : α → ℝ≥0∞}
+
+lemma Semifinite.withDensity_of_ne_top [Semifinite μ] (hf : Measurable f)
+    (hfin : ∀ᵐ x ∂μ, f x ≠ ∞) : Semifinite (μ.withDensity f) where
+  exists_subset_measure_lt_top s hs hp := by
+    have hpos := mt (withDensity_apply_eq_zero (μ := μ) (s := s) hf).2 hp.ne'
+    obtain ⟨t, hts, ht, htpos, htf⟩ := Semifinite.exists_subset_measure_lt_top
+      _ ((measurableSet_eq_fun hf measurable_const).compl.inter hs) (pos_of_ne_zero hpos)
+    have : IsFiniteMeasure (μ.restrict t) := isFiniteMeasure_restrict.2 htf.ne
+    have : SigmaFinite ((μ.withDensity f).restrict t) := by
+      rw [restrict_withDensity ht]
+      exact SigmaFinite.withDensity_of_ne_top (ae_restrict_of_ae hfin)
+    have hp' : 0 < (μ.withDensity f).restrict t t := by
+      rw [Measure.restrict_apply ht, inter_self, pos_iff_ne_zero, Ne, withDensity_apply_eq_zero hf,
+        inter_eq_self_of_subset_right (show t ⊆ {x | f x ≠ 0} from hts.trans inter_subset_left)]
+      exact htpos.ne'
+    obtain ⟨u, hu, hut, hup, huf⟩ := Measure.exists_subset_measure_lt_top ht hp'
+    rw [Measure.restrict_apply hu, inter_eq_self_of_subset_left hut] at hup huf
+    exact ⟨u, hut.trans (hts.trans inter_subset_right), hu, hup, huf⟩
+
+lemma Semifinite.ae_ne_top_of_withDensity (h : Semifinite (μ.withDensity f))
+    (hf : Measurable f) : ∀ᵐ x ∂μ, f x ≠ ∞ := by
+  rw [ae_iff]
+  simp only [ne_eq, not_not]
+  by_contra hne
+  have hp : 0 < μ.withDensity f {x | f x = ∞} := by
+    rw [pos_iff_ne_zero, Ne, withDensity_apply_eq_zero hf,
+      inter_eq_self_of_subset_right (show {x | f x = ∞} ⊆ {x | f x ≠ 0} from
+        fun x hx h0 ↦ ENNReal.top_ne_zero ((show f x = ∞ from hx).symm.trans h0))]
+    exact hne
+  obtain ⟨t, hts, ht, htpos, htf⟩ := h.exists_subset_measure_lt_top
+    _ (measurableSet_eq_fun hf measurable_const) hp
+  rw [withDensity_apply _ ht] at htf
+  have hae := (ae_restrict_iff' ht).1 (ae_lt_top hf htf.ne)
+  have hz : μ t = 0 := measure_eq_zero_iff_ae_notMem.2 <| hae.mono
+    fun x hx hxt ↦ (hx hxt).ne (hts hxt)
+  exact htpos.ne' (withDensity_absolutelyContinuous μ f hz)
+
+theorem semifinite_withDensity_iff (hf : Measurable f) :
+    Semifinite (μ.withDensity f) ↔ Semifinite (μ.restrict {x | 0 < f x}) ∧
+      ∀ᵐ x ∂μ, f x ≠ ∞ := by
+  have hs : MeasurableSet {x | 0 < f x} := measurableSet_lt measurable_const hf
+  have he : (μ.restrict {x | 0 < f x}).withDensity f = μ.withDensity f := by
+    rw [← withDensity_indicator hs]
+    congr 1
+    ext x
+    by_cases h : 0 < f x
+    · exact indicator_of_mem (show x ∈ {x | 0 < f x} from h) f
+    · exact (indicator_of_notMem (show x ∉ {x | 0 < f x} from h) f).trans
+        (nonpos_iff_eq_zero.1 (not_lt.1 h)).symm
+  constructor
+  · intro h
+    have hfin := h.ae_ne_top_of_withDensity hf
+    refine ⟨?_, hfin⟩
+    have hz : ∀ᵐ x ∂μ.restrict {x | 0 < f x}, f x ≠ 0 :=
+      (ae_restrict_iff' hs).2 (ae_of_all _ fun x hx ↦ (show 0 < f x from hx).ne')
+    have hi := withDensity_inv_same hf hz (ae_restrict_of_ae hfin)
+    rw [he] at hi
+    rw [← hi]
+    refine Semifinite.withDensity_of_ne_top hf.inv ?_
+    rw [ae_withDensity_iff hf]
+    exact ae_of_all _ fun x hx ↦ ENNReal.inv_ne_top.2 hx
+  · rintro ⟨h, hfin⟩
+    rw [← he]
+    exact Semifinite.withDensity_of_ne_top hf (ae_restrict_of_ae hfin)
+end MeasureTheory
+open Filter Set
+open scoped ENNReal
+
+namespace MeasureTheory
+
+variable {α : Type*} {m : SigmaAlgebra α} {μ ν : Measure α} {f g : α → ℝ≥0∞}
+
+/-- Restriction to a measurable set preserves semifiniteness. -/
+lemma Semifinite.restrict [Semifinite ν] {s : Set α} (hs : MeasurableSet s) :
+    Semifinite (ν.restrict s) where
+  exists_subset_measure_lt_top t ht hp := by
+    rw [Measure.restrict_apply ht] at hp
+    obtain ⟨u, hu, hum, hup, huf⟩ :=
+      Semifinite.exists_subset_measure_lt_top _ (ht.inter hs) hp
+    refine ⟨u, hu.trans inter_subset_left, hum, ?_⟩
+    rw [Measure.restrict_apply hum, inter_eq_self_of_subset_left (hu.trans inter_subset_right)]
+    exact ⟨hup, huf⟩
+
+namespace Measure
+
+/-- The Lebesgue decomposition exists and its density is unique up to `ν`-a.e. equality. -/
+class HasUniqueRNDeriv (μ ν : Measure α) : Prop extends HaveLebesgueDecomposition μ ν where
+  /-- Any two measurable versions of the density agree almost everywhere. -/
+  ae_eq_of_isRNDeriv : ∀ ⦃f g⦄, μ.IsRNDeriv ν f → μ.IsRNDeriv ν g → f =ᵐ[ν] g
+
+/-- A version identifies the exact domain of uniqueness by its positive set. -/
+theorem IsRNDeriv.hasUniqueRNDeriv_iff (hf : μ.IsRNDeriv ν f) :
+    μ.HasUniqueRNDeriv ν ↔ Semifinite (ν.restrict {x | 0 < f x}) := by
+  have := hf.haveLebesgueDecomposition
+  rw [← unique_withDensity_iff_semifinite_restrict ν hf.measurable]
+  constructor
+  · intro h g hg he
+    exact h.ae_eq_of_isRNDeriv (IsRNDeriv.of_withDensity_eq hg (he.trans hf.withDensity_eq)) hf
+  · intro hu
+    have h (g : α → ℝ≥0∞) (hg : μ.IsRNDeriv ν g) : g =ᵐ[ν] f :=
+      hu g hg.measurable (hg.withDensity_eq.trans hf.withDensity_eq.symm)
+    exact { toHaveLebesgueDecomposition := inferInstance
+            ae_eq_of_isRNDeriv := fun g k hg hk ↦ (h g hg).trans (h k hk).symm }
+
+/-- The absolutely continuous part is semifinite exactly when the derivative is unique
+and its measurable version is finite almost everywhere. -/
+theorem IsRNDeriv.semifinite_acPart_iff [HaveLebesgueDecomposition μ ν]
+    (hf : μ.IsRNDeriv ν f) :
+    Semifinite (μ.acPart ν) ↔ μ.HasUniqueRNDeriv ν ∧ ∀ᵐ x ∂ν, f x ≠ ∞ := by
+  rw [← hf.withDensity_eq, semifinite_withDensity_iff hf.measurable, hf.hasUniqueRNDeriv_iff]
+
+/-- Semifiniteness of the absolutely continuous part gives a unique derivative. -/
+theorem hasUniqueRNDeriv_of_semifinite_acPart (μ ν : Measure α)
+    [HaveLebesgueDecomposition μ ν] (h : Semifinite (μ.acPart ν)) :
+    μ.HasUniqueRNDeriv ν := by
+  obtain ⟨_, hf⟩ := exists_isRNDeriv μ ν
+  exact (hf.semifinite_acPart_iff.mp h).1
+
+-- See note [lower instance priority].
+instance (priority := 100) hasUniqueRNDeriv_of_semifinite (μ ν : Measure α)
+    [Semifinite ν] [HaveLebesgueDecomposition μ ν] : μ.HasUniqueRNDeriv ν := by
+  obtain ⟨_, hf⟩ := exists_isRNDeriv μ ν
+  exact hf.hasUniqueRNDeriv_iff.2
+    (Semifinite.restrict (measurableSet_lt measurable_const hf.measurable))
+
+-- See note [lower instance priority].
+instance (priority := 90) hasUniqueRNDeriv_of_sigmaFinite (μ ν : Measure α)
+    [SigmaFinite μ] [HaveLebesgueDecomposition μ ν] : μ.HasUniqueRNDeriv ν := by
+  have := sigmaFinite_of_le μ (acPart_le μ ν)
+  exact hasUniqueRNDeriv_of_semifinite_acPart μ ν inferInstance
+
+/-- The unique germ containing a measurable version of the derivative. -/
+theorem existsUnique_germ_isRNDeriv (μ ν : Measure α) [h : HasUniqueRNDeriv μ ν] :
+    ∃! φ : Germ (ae ν) ℝ≥0∞, ∃ f, μ.IsRNDeriv ν f ∧ f ∈ φ := by
+  obtain ⟨f, hf⟩ := exists_isRNDeriv μ ν
+  refine ⟨f, ⟨f, hf, Germ.coe_mem f⟩, ?_⟩
+  rintro φ ⟨g, hg, hgφ⟩
+  exact Germ.eq_of_mem (Germ.mem_of_eventuallyEq hgφ (h.ae_eq_of_isRNDeriv hg hf))
+    (Germ.coe_mem f)
+
+/-- The Radon–Nikodym derivative as a germ along `ae ν`. Its measurable representatives
+are precisely the densities of the absolutely continuous part. -/
+noncomputable def rnDeriv (μ ν : Measure α) [HasUniqueRNDeriv μ ν] : Germ (ae ν) ℝ≥0∞ :=
+  (existsUnique_germ_isRNDeriv μ ν).exists.choose
+
+/-- The derivative admits a measurable representative realizing the decomposition. -/
+theorem exists_isRNDeriv_mem (μ ν : Measure α) [HasUniqueRNDeriv μ ν] :
+    ∃ f, μ.IsRNDeriv ν f ∧ f ∈ μ.rnDeriv ν :=
+  (existsUnique_germ_isRNDeriv μ ν).exists.choose_spec
+
+/-- Every version belongs to the derivative germ. -/
+theorem IsRNDeriv.mem_rnDeriv [h : HasUniqueRNDeriv μ ν] (hf : μ.IsRNDeriv ν f) :
+    f ∈ μ.rnDeriv ν := by
+  obtain ⟨g, hg, hmem⟩ := exists_isRNDeriv_mem μ ν
+  exact Germ.mem_of_eventuallyEq hmem (h.ae_eq_of_isRNDeriv hg hf)
+
+/-- A measurable function represents the derivative precisely when it gives a decomposition. -/
+theorem mem_rnDeriv_iff [HasUniqueRNDeriv μ ν] (hf : Measurable f) :
+    f ∈ μ.rnDeriv ν ↔ μ.IsRNDeriv ν f := by
+  refine ⟨fun h ↦ ?_, fun h ↦ h.mem_rnDeriv⟩
+  obtain ⟨g, hg, hmem⟩ := exists_isRNDeriv_mem μ ν
+  exact hg.congr hf (Germ.eventuallyEq_of_mem hmem h)
+
+end Measure
+
+end MeasureTheory
+
+namespace MeasureTheory.Measure
+
+open Filter Set
+open scoped ENNReal NNReal
+
+variable {α : Type*} {m : SigmaAlgebra α} {μ ν ξ : Measure α} {f g : α → ℝ≥0∞}
+
+namespace IsRNDeriv
+
+theorem ae_eq [h : HasUniqueRNDeriv μ ν] (hf : μ.IsRNDeriv ν f) (hg : μ.IsRNDeriv ν g) :
+    f =ᵐ[ν] g :=
+  h.ae_eq_of_isRNDeriv hf hg
+
+theorem lintegral_lt_top_of_measure_ne_top (hf : μ.IsRNDeriv ν f) {s : Set α} (hs : μ s ≠ ∞) :
+    ∫⁻ x in s, f x ∂ν < ∞ := by
+  have := hf.haveLebesgueDecomposition
+  refine lt_of_le_of_lt (lintegral_mono_set (subset_toMeasurable μ s)) ?_
+  rw [← withDensity_apply _ (measurableSet_toMeasurable _ _), hf.withDensity_eq]
+  exact (acPart_le μ ν _).trans_lt (by rwa [measure_toMeasurable, lt_top_iff_ne_top])
+
+theorem lintegral_lt_top [IsFiniteMeasure μ] (hf : μ.IsRNDeriv ν f) :
+    ∫⁻ x, f x ∂ν < ∞ := by
+  rw [← setLIntegral_univ]
+  exact hf.lintegral_lt_top_of_measure_ne_top (measure_ne_top _ _)
+
+theorem ae_lt_top [SigmaFinite μ] (hf : μ.IsRNDeriv ν f) : ∀ᵐ x ∂ν, f x < ∞ := by
+  have := hf.haveLebesgueDecomposition
+  have : SigmaFinite (ν.withDensity f) := by
+    rw [hf.withDensity_eq]
+    exact sigmaFinite_of_le μ (acPart_le μ ν)
+  exact ((semifinite_withDensity_iff hf.measurable).1 inferInstance).2.mono
+    fun _ hx ↦ hx.lt_top
+
+theorem ae_ne_top [SigmaFinite μ] (hf : μ.IsRNDeriv ν f) : ∀ᵐ x ∂ν, f x ≠ ∞ :=
+  hf.ae_lt_top.mono fun _ hx ↦ hx.ne
+
+theorem of_withDensity (ν : Measure α) (hf : Measurable f) : (ν.withDensity f).IsRNDeriv ν f :=
+  ⟨hf, 0, .zero_left, (zero_add _).symm⟩
+
+theorem of_mutuallySingular (h : μ ⟂ₘ ν) : μ.IsRNDeriv ν 0 :=
+  ⟨measurable_zero, μ, h, by simp⟩
+
+theorem restrict (hf : μ.IsRNDeriv ν f) {s : Set α} (hs : MeasurableSet s) :
+    (μ.restrict s).IsRNDeriv ν (s.indicator f) := by
+  obtain ⟨t, ht, he⟩ := hf.exists_singular
+  exact ⟨hf.measurable.indicator hs, t.restrict s, ht.restrict s, by
+    rw [withDensity_indicator hs, ← restrict_withDensity hs, ← Measure.restrict_add, he]⟩
+
+theorem add (hf : μ.IsRNDeriv ν f) (hg : ξ.IsRNDeriv ν g) :
+    (μ + ξ).IsRNDeriv ν (f + g) := by
+  obtain ⟨s, hs, he⟩ := hf.exists_singular
+  obtain ⟨t, ht, he'⟩ := hg.exists_singular
+  refine ⟨hf.measurable.add hg.measurable, s + t, hs.add_left ht, ?_⟩
+  rw [he, he', withDensity_add_left hf.measurable, add_add_add_comm]
+
+theorem smul_left (hf : μ.IsRNDeriv ν f) (r : ℝ≥0∞) :
+    (r • μ).IsRNDeriv ν (r • f) := by
+  obtain ⟨s, hs, he⟩ := hf.exists_singular
+  exact ⟨hf.measurable.const_smul _, r • s, hs.smul r, by
+    rw [withDensity_smul _ hf.measurable, ← smul_add, he]⟩
+
+theorem smul_right (hf : μ.IsRNDeriv ν f) {r : ℝ≥0∞} (hr : r ≠ 0) (hr' : r ≠ ∞) :
+    μ.IsRNDeriv (r • ν) (r⁻¹ • f) := by
+  obtain ⟨s, hs, he⟩ := hf.exists_singular
+  refine ⟨hf.measurable.const_smul _, s, hs.mono_ac .rfl smul_absolutelyContinuous, ?_⟩
+  rw [withDensity_smul _ hf.measurable, withDensity_smul_measure, ← smul_assoc, smul_eq_mul,
+    ENNReal.inv_mul_cancel hr hr', one_smul, he]
+
+theorem smul_same (hf : μ.IsRNDeriv ν f) (r : ℝ≥0∞) :
+    (r • μ).IsRNDeriv (r • ν) f := by
+  obtain ⟨s, hs, he⟩ := hf.exists_singular
+  refine ⟨hf.measurable, r • s, (hs.smul r).mono_ac .rfl smul_absolutelyContinuous, ?_⟩
+  rw [withDensity_smul_measure, ← smul_add, he]
+
+end IsRNDeriv
+
+/-- An almost everywhere measurable function represents the derivative if and only if
+its weighted measure is the absolutely continuous part. -/
+theorem mem_rnDeriv_iff_of_aemeasurable [HasUniqueRNDeriv μ ν] (hf : AEMeasurable f ν) :
+    f ∈ μ.rnDeriv ν ↔ ν.withDensity f = μ.acPart ν := by
+  rw [withDensity_congr_ae hf.ae_eq_mk]
+  have he : f ∈ μ.rnDeriv ν ↔ hf.mk f ∈ μ.rnDeriv ν :=
+    ⟨fun h ↦ Germ.mem_of_eventuallyEq h hf.ae_eq_mk,
+      fun h ↦ Germ.mem_of_eventuallyEq h hf.ae_eq_mk.symm⟩
+  rw [he, mem_rnDeriv_iff hf.measurable_mk]
+  exact ⟨IsRNDeriv.withDensity_eq, IsRNDeriv.of_withDensity_eq hf.measurable_mk⟩
+
+theorem mem_rnDeriv_of_eq_add [HasUniqueRNDeriv μ ν] {s : Measure α}
+    (hf : AEMeasurable f ν) (hs : s ⟂ₘ ν) (hadd : μ = s + ν.withDensity f) :
+    f ∈ μ.rnDeriv ν :=
+  (mem_rnDeriv_iff_of_aemeasurable hf).2
+    (eq_singularPart_and_acPart hs (withDensity_absolutelyContinuous ν f) hadd).2
+
+theorem rnDeriv_withDensity [HasUniqueRNDeriv (ν.withDensity f) ν] (hf : AEMeasurable f ν) :
+    (ν.withDensity f).rnDeriv ν = (f : Germ (ae ν) ℝ≥0∞) :=
+  (Germ.mem_def.1 (mem_rnDeriv_of_eq_add hf .zero_left (zero_add _).symm)).symm
+
+theorem rnDeriv_add (μ ξ ν : Measure α) [HasUniqueRNDeriv μ ν] [HasUniqueRNDeriv ξ ν]
+    [HasUniqueRNDeriv (μ + ξ) ν] :
+    (μ + ξ).rnDeriv ν = μ.rnDeriv ν + ξ.rnDeriv ν := by
+  obtain ⟨f, hf, hm⟩ := exists_isRNDeriv_mem μ ν
+  obtain ⟨g, hg, hn⟩ := exists_isRNDeriv_mem ξ ν
+  rw [← Germ.mem_def.1 hm, ← Germ.mem_def.1 hn, ← Germ.coe_add]
+  exact (Germ.mem_def.1 (hf.add hg).mem_rnDeriv).symm
+
+theorem rnDeriv_smul_left (μ ν : Measure α) (r : ℝ≥0∞) [HasUniqueRNDeriv μ ν]
+    [HasUniqueRNDeriv (r • μ) ν] :
+    (r • μ).rnDeriv ν = r • μ.rnDeriv ν := by
+  obtain ⟨f, hf, hm⟩ := exists_isRNDeriv_mem μ ν
+  rw [← Germ.mem_def.1 hm, ← Germ.coe_smul]
+  exact (Germ.mem_def.1 (hf.smul_left r).mem_rnDeriv).symm
+
+theorem rnDeriv_add_of_mutuallySingular (μ ξ ν : Measure α) [HasUniqueRNDeriv μ ν]
+    [HasUniqueRNDeriv (μ + ξ) ν] (h : ξ ⟂ₘ ν) :
+    (μ + ξ).rnDeriv ν = μ.rnDeriv ν := by
+  obtain ⟨f, hf, hm⟩ := exists_isRNDeriv_mem μ ν
+  have hg := hf.add (.of_mutuallySingular h)
+  rw [add_zero] at hg
+  exact Germ.eq_of_mem hg.mem_rnDeriv hm
+
+theorem rnDeriv_self (μ : Measure α) [μ.HasUniqueRNDeriv μ] : μ.rnDeriv μ = 1 :=
+  (Germ.mem_def.1 (IsRNDeriv.self μ).mem_rnDeriv).symm
+
+theorem rnDeriv_zero (ν : Measure α) : (0 : Measure α).rnDeriv ν = 0 :=
+  (Germ.mem_def.1 (IsRNDeriv.zero ν).mem_rnDeriv).symm
+
+theorem rnDeriv_eq_zero (μ ν : Measure α) [μ.HasUniqueRNDeriv ν] :
+    μ.rnDeriv ν = 0 ↔ μ ⟂ₘ ν := by
+  obtain ⟨f, hf, hm⟩ := exists_isRNDeriv_mem μ ν
+  rw [← Germ.mem_def.1 hm, ← Germ.coe_zero, Germ.coe_eq, hf.ae_eq_zero_iff]
+
+theorem rnDeriv_restrict_self (ν : Measure α) {s : Set α} (hs : MeasurableSet s)
+    [HasUniqueRNDeriv (ν.restrict s) ν] :
+    (ν.restrict s).rnDeriv ν = (s.indicator (1 : α → ℝ≥0∞) : Germ (ae ν) ℝ≥0∞) :=
+  (Germ.mem_def.1 ((IsRNDeriv.self ν).restrict hs).mem_rnDeriv).symm
 
 lemma add_sub_of_mutuallySingular {ξ : Measure α} (h : μ ⟂ₘ ξ) : μ + (ν - ξ) = μ + ν - ξ := by
   let s := h.nullSet
@@ -1080,6 +1209,4 @@ lemma add_sub_of_mutuallySingular {ξ : Measure α} (h : μ ⟂ₘ ξ) : μ + (�
         restrict_sub_eq_restrict_sub_restrict hs.compl]
   _ = μ + ν - ξ := by rw [restrict_add_restrict_compl hs]
 
-end Measure
-
-end MeasureTheory
+end MeasureTheory.Measure

@@ -210,9 +210,9 @@ example [IsFiniteMeasure ρ] (hF : IsCondCDF ρ F) :
     IsCondKernelCDF (fun p : Unit × α ↦ F p.2) (Kernel.const Unit ρ) (Kernel.const Unit ρ.fst) :=
   hF.isCondKernelCDF
 
-example [SigmaFinite ρ.fst] (hF : IsCondCDF ρ F) (x : ℝ) :
-    (fun a ↦ ENNReal.ofReal (F a x)) =ᵐ[ρ.fst] (ρ.IicSnd x).rnDeriv ρ.fst :=
-  hF.ofReal_ae_eq_rnDeriv x
+example (hF : IsCondCDF ρ F) (x : ℝ) :
+    (ρ.IicSnd x).IsRNDeriv ρ.fst (fun a ↦ ENNReal.ofReal (F a x)) :=
+  hF.isRNDeriv x
 
 example (hF : IsCondCDF ρ F) (a : α) : IsProbabilityMeasure (F a).measure :=
   hF.isProbabilityMeasure a

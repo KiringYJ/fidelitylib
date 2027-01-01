@@ -19,6 +19,7 @@ even the Markov posterior need not push forward to the identity kernel.
 -/
 
 open MeasureTheory ProbabilityTheory Set
+open scoped ENNReal
 
 noncomputable section
 
@@ -61,10 +62,10 @@ example : offZero Measure.count ∘ₖ offZero 0 ∈ (point ∘ₖ point)†prio
   exact comp_mem_posterior_comp (offZero_mem (κ := point) rfl _)
     (h (Measure.bind prior point point.aemeasurable) (Measure.dirac_bind point.measurable 0))
 
-example :
+example {f : ℝ → ℝ → ℝ≥0∞} (hf : point.IsRNDeriv (Kernel.const ℝ (point ∘ₘ prior)) f) :
     ∀ᵐ x ∂(point ∘ₘ prior), offZero Measure.count x =
-      prior.withDensity (fun ω ↦ point.rnDeriv (Kernel.const _ (point ∘ₘ prior)) ω x) := by
-  apply posterior_eq_withDensity (offZero_mem (κ := point) rfl _)
+      prior.withDensity (fun ω ↦ f ω x) := by
+  apply posterior_eq_withDensity hf (offZero_mem (κ := point) rfl _)
   rw [prior, Measure.dirac_bind point.measurable]
   exact Filter.Eventually.of_forall fun _ ↦ Measure.AbsolutelyContinuous.rfl
 

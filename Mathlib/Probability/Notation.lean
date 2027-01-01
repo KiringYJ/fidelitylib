@@ -22,9 +22,10 @@ measurable space `m0`, and another measurable space structure `m` with `hm : m �
 - `X ≤ₐₛ Y`: `X ≤ᵐ[volume] Y`
 - `∂P/∂Q = P.rnDeriv Q`
 
-We note that the notation `∂P/∂Q` applies to three different cases, namely,
-`MeasureTheory.Measure.rnDeriv`, `MeasureTheory.SignedMeasure.rnDeriv` and
-`MeasureTheory.ComplexMeasure.rnDeriv`.
+The notation `∂P/∂Q` denotes a germ along `ae Q`. For a positive measure `P` it requires
+`MeasureTheory.Measure.HasUniqueRNDeriv P Q`. For a signed or complex measure it requires
+the corresponding `HaveLebesgueDecomposition` instance, since the integrable density is
+automatically unique almost everywhere. Use `f ∈ ∂P/∂Q` to specify a representative.
 
 - `ℙ` is a notation for `volume` on a measured space.
 
@@ -56,8 +57,13 @@ scoped[ProbabilityTheory] notation:50 X " =ₐₛ " Y:50 => X =ᵐ[MeasureTheory
 /-- `X ≤ₐₛ Y` if `X ≤ Y` almost surely. -/
 scoped[ProbabilityTheory] notation:50 X " ≤ₐₛ " Y:50 => X ≤ᵐ[MeasureTheory.MeasureSpace.volume] Y
 
-/-- `∂P/∂Q` is the Radon–Nikodym derivative of `P` with respect to `Q`. -/
-scoped[ProbabilityTheory] notation "∂" P "/∂" Q:100 => MeasureTheory.Measure.rnDeriv P Q
+namespace ProbabilityTheory
+
+/-- `∂P/∂Q` is the Radon–Nikodym germ of a positive, signed or complex measure `P`
+with respect to a positive measure `Q`. -/
+scoped macro "∂" P:term "/∂" Q:term:100 : term => `(($P).rnDeriv $Q)
+
+end ProbabilityTheory
 
 /-- `ℙ` is a notation for `volume` on a measured space. -/
 scoped[ProbabilityTheory] notation "ℙ" => MeasureTheory.MeasureSpace.volume

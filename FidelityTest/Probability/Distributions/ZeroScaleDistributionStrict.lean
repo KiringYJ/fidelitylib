@@ -151,10 +151,11 @@ example (μ : ℝ) (v : ℝ≥0) : (gaussianReal μ v).map (fun x ↦ 0 * x) = g
   simp
 
 -- The degenerate distribution is singular, while the others have the Gaussian density.
-example (μ : ℝ) : ∂(gaussianReal μ 0)/∂volume =ₐₛ 0 :=
+example (μ : ℝ) : (gaussianReal μ 0).rnDeriv volume = 0 :=
   rnDeriv_gaussianReal_zero_var μ
 
-example (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) : ∂(gaussianReal μ v)/∂volume =ₐₛ gaussianPDF μ v hv :=
+example (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
+    (gaussianReal μ v).rnDeriv volume = (gaussianPDF μ v hv : (ae volume).Germ ℝ≥0∞) :=
   rnDeriv_gaussianReal μ hv
 
 /-! ### Instances and automation -/

@@ -55,13 +55,13 @@ theorem exists_density_of_isSFiniteKernel (κ ν : Kernel α β) [IsSFiniteKerne
     refine (Measure.absolutelyContinuous_of_le ?_).trans (h a)
     rw [← measure_sum_seq κ a]
     exact Measure.le_sum (fun m ↦ seq κ m a) n
-  refine ⟨fun a b ↦ ∑' n, (seq κ n).rnDeriv ν a b,
-    Measurable.tsum fun n ↦ measurable_rnDeriv (seq κ n) ν, fun a ↦ ?_⟩
+  choose f hf using fun n ↦ exists_isRNDeriv (seq κ n) ν
+  refine ⟨fun a b ↦ ∑' n, f n a b, Measurable.tsum fun n ↦ (hf n).measurable, fun a ↦ ?_⟩
   ext s hs
   rw [MeasureTheory.withDensity_apply _ hs, lintegral_tsum
-    (fun n ↦ ((seq κ n).measurable_rnDeriv_right ν a).aemeasurable)]
+    (fun n ↦ ((hf n).row a).measurable.aemeasurable)]
   conv_rhs => rw [← measure_sum_seq κ a, Measure.sum_apply _ hs]
-  exact tsum_congr fun n ↦ setLIntegral_rnDeriv (hac a n) hs
+  exact tsum_congr fun n ↦ ((hf n).row a).setLIntegral_eq_of_measurable (hac a n) hs
 
 variable {Ω : Type*} [SigmaAlgebra Ω]
 

@@ -1102,11 +1102,12 @@ variable [MetricSpace β] [SigmaAlgebra β] [BorelSpace β] [SecondCountableTopo
 
 /-- In a space with the Besicovitch covering property, the ratio of the measure of balls converges
 almost surely to the Radon-Nikodym derivative. -/
-theorem ae_tendsto_rnDeriv (ρ μ : Measure β) [IsLocallyFiniteMeasure μ] [IsLocallyFiniteMeasure ρ] :
+theorem ae_tendsto_rnDeriv (ρ μ : Measure β) [IsLocallyFiniteMeasure μ] [IsLocallyFiniteMeasure ρ]
+    {d : β → ℝ≥0∞} (hd : ρ.IsRNDeriv μ d) :
     ∀ᵐ x ∂μ,
       Tendsto (fun r => ENNReal.divInf (ρ (closedBall x r)) (μ (closedBall x r))) (𝓝[>] 0)
-        (𝓝 (ρ.rnDeriv μ x)) := by
-  filter_upwards [VitaliFamily.ae_tendsto_rnDeriv (Besicovitch.vitaliFamily μ) ρ] with x hx
+        (𝓝 (d x)) := by
+  filter_upwards [VitaliFamily.ae_tendsto_rnDeriv (Besicovitch.vitaliFamily μ) ρ hd] with x hx
   exact hx.comp (tendsto_filterAt μ x)
 
 /-- Given a measurable set `s`, then `μ (s ∩ closedBall x r) / μ (closedBall x r)` converges when

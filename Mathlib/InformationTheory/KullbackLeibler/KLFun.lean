@@ -16,9 +16,9 @@ We define `klFun x = x * log x + 1 - x`. That function is notable because the Ku
 divergence is an f-divergence for `klFun`. That is, the Kullback-Leibler divergence is an integral
 of `klFun` composed with a Radon-Nikodym derivative.
 
-For probability measures, any function `f` that differs from `klFun` by an affine function of the
-form `x ↦ a * (x - 1)` would give the same value for the integral
-`∫ x, f (μ.rnDeriv ν x).toReal ∂ν`.
+For finite measures `μ ≪ ν`, write `d` for any measurable version of the Radon–Nikodym derivative.
+The integral of `klFun` applied to `d` is independent of this version. For probability measures,
+adding an affine term `x ↦ a * (x - 1)` to `klFun` also leaves this integral unchanged.
 However, `klFun` is the particular choice among those that satisfies `klFun 1 = 0` and
 `deriv klFun 1 = 0`, which ensures that desirable properties of the Kullback-Leibler divergence
 extend to other finite measures: it is nonnegative and zero iff the two measures are equal.
@@ -32,17 +32,18 @@ This is a continuous nonnegative, strictly convex function on $[0,∞)$, with mi
 ## Main statements
 
 * `integrable_klFun_rnDeriv_iff`: For two finite measures `μ ≪ ν`, the function
-  `x ↦ klFun (μ.rnDeriv ν x).toReal` is integrable with respect to `ν` iff the log-likelihood ratio
-  `llr μ ν` is integrable with respect to `μ`.
-* `integral_klFun_rnDeriv`: For two finite measures `μ ≪ ν` such that `llr μ ν` is integrable with
-  respect to `μ`,
-  `∫ x, klFun (μ.rnDeriv ν x).toReal ∂ν = ∫ x, llr μ ν x ∂μ + ν.real univ - μ.real univ`.
+  `x ↦ klFun (d x).toReal` is integrable with respect to `ν` iff the log-density
+  `fun x ↦ log (d x).toReal` is integrable with respect to `μ`.
+* `integral_klFun_rnDeriv`: For two finite measures `μ ≪ ν` such that the log-density is
+  integrable with respect to `μ`,
+  `∫ x, klFun (d x).toReal ∂ν = ∫ x, log (d x).toReal ∂μ + ν.real univ - μ.real univ`.
 
 -/
 
 @[expose] public section
 
 open Real MeasureTheory Filter Set
+open scoped ENNReal
 
 namespace InformationTheory
 
@@ -165,31 +166,34 @@ lemma tendsto_klFun_atTop : Tendsto klFun atTop atTop := by
 
 section Integral
 
+variable {d : α → ℝ≥0∞}
+
 variable [IsFiniteMeasure μ] [IsFiniteMeasure ν]
 
-/-- For two finite measures `μ ≪ ν`, the function `x ↦ klFun (μ.rnDeriv ν x).toReal` is integrable
-with respect to `ν` iff `llr μ ν` is integrable with respect to `μ`. -/
-lemma integrable_klFun_rnDeriv_iff (hμν : μ ≪ ν) :
-    Integrable (fun x ↦ klFun (μ.rnDeriv ν x).toReal) ν ↔ Integrable (llr μ ν) μ := by
-  suffices Integrable (fun x ↦ (μ.rnDeriv ν x).toReal * log (μ.rnDeriv ν x).toReal
-      + (1 - (μ.rnDeriv ν x).toReal)) ν ↔ Integrable (llr μ ν) μ by
+/-- For two finite measures `μ ≪ ν`, the function `x ↦ klFun (d x).toReal` is integrable
+with respect to `ν` iff `fun x ↦ log (d x).toReal` is integrable with respect to `μ`. -/
+lemma integrable_klFun_rnDeriv_iff (hd : μ.IsRNDeriv ν d) (hμν : μ ≪ ν) :
+    Integrable (fun x ↦ klFun (d x).toReal) ν ↔ Integrable (fun x ↦ log (d x).toReal) μ := by
+  suffices Integrable (fun x ↦ (d x).toReal * log (d x).toReal
+      + (1 - (d x).toReal)) ν ↔ Integrable (fun x ↦ log (d x).toReal) μ by
     convert! this using 3 with x
     rw [klFun, add_sub_assoc]
-  rw [integrable_add_iff_integrable_left', integrable_rnDeriv_mul_log_iff hμν]
-  fun_prop
+  rw [integrable_add_iff_integrable_left', integrable_rnDeriv_mul_log_iff hd hμν]
+  exact (integrable_const _).sub (Measure.integrable_toReal_rnDeriv hd)
 
-lemma integral_klFun_rnDeriv (hμν : μ ≪ ν) (h_int : Integrable (llr μ ν) μ) :
-    integral ν (fun x ↦ klFun (μ.rnDeriv ν x).toReal)
-      ((integrable_klFun_rnDeriv_iff hμν).mpr h_int).bochnerIntegralExists
-      = ∫ x, llr μ ν x ∂μ + ν.real univ - μ.real univ := by
+lemma integral_klFun_rnDeriv (hd : μ.IsRNDeriv ν d) (hμν : μ ≪ ν)
+    (h_int : Integrable (fun x ↦ log (d x).toReal) μ) :
+    integral ν (fun x ↦ klFun (d x).toReal)
+      ((integrable_klFun_rnDeriv_iff hd hμν).mpr h_int).bochnerIntegralExists
+      = ∫ x, log (d x).toReal ∂μ + ν.real univ - μ.real univ := by
   have h₁ := hasBochnerIntegral_integral
-    ((integrable_rnDeriv_mul_log_iff hμν).mpr h_int).bochnerIntegralExists
+    ((integrable_rnDeriv_mul_log_iff hd hμν).mpr h_int).bochnerIntegralExists
   have h₂ := hasBochnerIntegral_const (μ := ν) (1 : ℝ)
   have h₃ := hasBochnerIntegral_integral
-    (Measure.integrable_toReal_rnDeriv (μ := μ) (ν := ν)).bochnerIntegralExists
-  rw [integral_rnDeriv_mul_log hμν h_int] at h₁
+    (Measure.integrable_toReal_rnDeriv hd).bochnerIntegralExists
+  rw [integral_rnDeriv_mul_log hd hμν h_int] at h₁
   rw [smul_eq_mul, mul_one] at h₂
-  rw [Measure.integral_toReal_rnDeriv hμν] at h₃
+  rw [hd.integral_toReal_eq hμν] at h₃
   exact ((h₁.add h₂).sub h₃).integral_eq
 
 end Integral

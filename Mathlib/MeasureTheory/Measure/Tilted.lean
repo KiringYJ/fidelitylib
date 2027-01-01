@@ -356,15 +356,18 @@ lemma absolutelyContinuous_tilted {h : ExponentialTiltExists f μ} : μ ≪ μ.t
   withDensity_absolutelyContinuous' (integrable_tiltedDensity h).aemeasurable.ennreal_ofReal
     (ae_of_all _ fun x ↦ (ENNReal.ofReal_pos.mpr (tiltedDensity_pos h x)).ne')
 
-lemma rnDeriv_tilted_right (μ ν : Measure α) [SigmaFinite μ] [SigmaFinite ν]
-    {h : ExponentialTiltExists f ν} :
-    μ.rnDeriv (ν.tilted f h) =ᵐ[ν] fun x ↦ ENNReal.ofReal
-      (exp (-f x) * integral ν _ h.integrable.bochnerIntegralExists) * μ.rnDeriv ν x := by
-  refine (Measure.rnDeriv_withDensity_right μ ν
+variable {ν : Measure α} {d d' : α → ℝ≥0∞}
+
+lemma rnDeriv_tilted_right [Semifinite ν] {h : ExponentialTiltExists f ν}
+    (hd : μ.IsRNDeriv ν d) (hd' : μ.IsRNDeriv (ν.tilted f h) d') :
+    d' =ᵐ[ν] fun x ↦ ENNReal.ofReal
+      (exp (-f x) * integral ν _ h.integrable.bochnerIntegralExists) * d x := by
+  refine (hd.ae_eq_withDensity_right (w := fun x ↦ ENNReal.ofReal (tiltedDensity h x)) hd'
     (integrable_tiltedDensity h).aemeasurable.ennreal_ofReal ?_ ?_).trans ?_
   · exact ae_of_all _ fun x ↦ (ENNReal.ofReal_pos.mpr (tiltedDensity_pos h x)).ne'
   · exact ae_of_all _ (by simp)
   · filter_upwards with x
+    simp only [Pi.mul_apply, Pi.inv_apply]
     congr 1
     rw [← ENNReal.ofReal_inv_of_pos (tiltedDensity_pos h x), exp_neg]
     congr 1
@@ -372,44 +375,42 @@ lemma rnDeriv_tilted_right (μ ν : Measure α) [SigmaFinite μ] [SigmaFinite ν
     unfold tiltedDensity
     field_simp
 
-lemma toReal_rnDeriv_tilted_right (μ ν : Measure α) [SigmaFinite μ] [SigmaFinite ν]
-    {h : ExponentialTiltExists f ν} :
-    (fun x ↦ (μ.rnDeriv (ν.tilted f h) x).toReal) =ᵐ[ν] fun x ↦ exp (-f x) *
-      integral ν _ h.integrable.bochnerIntegralExists * (μ.rnDeriv ν x).toReal := by
-  filter_upwards [rnDeriv_tilted_right μ ν (h := h)] with x hx
+lemma toReal_rnDeriv_tilted_right [Semifinite ν] {h : ExponentialTiltExists f ν}
+    (hd : μ.IsRNDeriv ν d) (hd' : μ.IsRNDeriv (ν.tilted f h) d') :
+    (fun x ↦ (d' x).toReal) =ᵐ[ν] fun x ↦ exp (-f x) *
+      integral ν _ h.integrable.bochnerIntegralExists * (d x).toReal := by
+  filter_upwards [rnDeriv_tilted_right hd hd'] with x hx
   rw [hx, ENNReal.toReal_mul, ENNReal.toReal_ofReal]
   exact mul_nonneg (exp_pos _).le h.pos.le
 
-variable (μ) in
-lemma rnDeriv_tilted_left {ν : Measure α} [SigmaFinite μ] [SigmaFinite ν] (hfν : AEMeasurable f ν)
-    {h : ExponentialTiltExists f μ} :
-    (μ.tilted f h).rnDeriv ν =ᵐ[ν] fun x ↦ ENNReal.ofReal (tiltedDensity h x) * μ.rnDeriv ν x := by
-  refine Measure.rnDeriv_withDensity_left (μ := μ) (ν := ν) ?_ ?_
-  · apply AEMeasurable.ennreal_ofReal
-    simpa only [tiltedDensity, div_eq_mul_inv₀, Function.comp_apply] using
-      (measurable_exp.comp_aemeasurable hfν).mul_const (Checked.inv _ h.isUnit)
-  · exact ae_of_all _ (by simp)
+lemma rnDeriv_tilted_left [Semifinite ν] (hfν : AEMeasurable f ν)
+    {h : ExponentialTiltExists f μ} (hd : μ.IsRNDeriv ν d)
+    (hd' : (μ.tilted f h).IsRNDeriv ν d') :
+    d' =ᵐ[ν] fun x ↦ ENNReal.ofReal (tiltedDensity h x) * d x := by
+  refine hd.ae_eq_withDensity_left (w := fun x ↦ ENNReal.ofReal (tiltedDensity h x)) hd' ?_
+  apply AEMeasurable.ennreal_ofReal
+  change AEMeasurable (fun x ↦ tiltedDensity h x) ν
+  simpa only [tiltedDensity, div_eq_mul_inv₀, Function.comp_apply] using
+    (measurable_exp.comp_aemeasurable hfν).mul_const (Checked.inv _ h.isUnit)
 
-variable (μ) in
-lemma toReal_rnDeriv_tilted_left {ν : Measure α} [SigmaFinite μ] [SigmaFinite ν]
-    (hfν : AEMeasurable f ν) {h : ExponentialTiltExists f μ} :
-    (fun x ↦ ((μ.tilted f h).rnDeriv ν x).toReal)
-      =ᵐ[ν] fun x ↦ tiltedDensity h x * (μ.rnDeriv ν x).toReal := by
-  filter_upwards [rnDeriv_tilted_left μ hfν (h := h)] with x hx
+lemma toReal_rnDeriv_tilted_left [Semifinite ν] (hfν : AEMeasurable f ν)
+    {h : ExponentialTiltExists f μ} (hd : μ.IsRNDeriv ν d)
+    (hd' : (μ.tilted f h).IsRNDeriv ν d') :
+    (fun x ↦ (d' x).toReal) =ᵐ[ν] fun x ↦ tiltedDensity h x * (d x).toReal := by
+  filter_upwards [rnDeriv_tilted_left hfν hd hd'] with x hx
   rw [hx, ENNReal.toReal_mul, ENNReal.toReal_ofReal (tiltedDensity_pos h x).le]
 
-lemma rnDeriv_tilted_left_self [SigmaFinite μ] (hf : AEMeasurable f μ)
-    {h : ExponentialTiltExists f μ} :
-    (μ.tilted f h).rnDeriv μ =ᵐ[μ] fun x ↦ ENNReal.ofReal (tiltedDensity h x) := by
-  refine (rnDeriv_tilted_left μ hf (h := h)).trans ?_
-  filter_upwards [Measure.rnDeriv_self μ] with x hx
-  rw [hx, mul_one]
+lemma rnDeriv_tilted_left_self [Semifinite μ] (hf : AEMeasurable f μ)
+    {h : ExponentialTiltExists f μ} (hd : (μ.tilted f h).IsRNDeriv μ d) :
+    d =ᵐ[μ] fun x ↦ ENNReal.ofReal (tiltedDensity h x) := by
+  simpa using rnDeriv_tilted_left hf (Measure.IsRNDeriv.self μ) hd
 
-lemma log_rnDeriv_tilted_left_self [SigmaFinite μ] {h : ExponentialTiltExists f μ} :
-    (fun x ↦ log ((μ.tilted f h).rnDeriv μ x).toReal) =ᵐ[μ] fun x ↦
+lemma log_rnDeriv_tilted_left_self [Semifinite μ] {h : ExponentialTiltExists f μ}
+    (hd : (μ.tilted f h).IsRNDeriv μ d) :
+    (fun x ↦ log (d x).toReal) =ᵐ[μ] fun x ↦
       f x - log (integral μ _ h.integrable.bochnerIntegralExists) := by
   have hf := aemeasurable_of_aemeasurable_exp h.integrable.aemeasurable
-  filter_upwards [rnDeriv_tilted_left_self hf (h := h)] with x hx
+  filter_upwards [rnDeriv_tilted_left_self hf hd] with x hx
   rw [hx, ENNReal.toReal_ofReal (tiltedDensity_pos h x).le, tiltedDensity,
     log_div (exp_pos _).ne', log_exp]
 

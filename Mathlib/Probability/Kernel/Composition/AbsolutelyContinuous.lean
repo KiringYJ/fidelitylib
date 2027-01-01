@@ -41,17 +41,15 @@ variable {α β : Type*} {mα : SigmaAlgebra α} {mβ : SigmaAlgebra β}
 
 lemma MutuallySingular.compProd_of_right (μ ν : Measure α) (hκη : ∀ᵐ a ∂μ, κ a ⟂ₘ η a) :
     μ ⊗ₘ κ ⟂ₘ ν ⊗ₘ η := by
-  let s := κ.mutuallySingularSet η
-  have hs : MeasurableSet s := Kernel.measurableSet_mutuallySingularSet κ η
+  obtain ⟨f, hf, S, hS, h⟩ := Kernel.exists_isRNDeriv_support κ η
   symm
-  refine ⟨s, hs, ?_⟩
-  rw [compProd_apply hs, compProd_apply hs.compl]
-  have h_eq a : Prod.mk a ⁻¹' s = Kernel.mutuallySingularSetSlice κ η a := rfl
-  have h1 a : η a (Prod.mk a ⁻¹' s) = 0 := by rw [h_eq, Kernel.measure_mutuallySingularSetSlice]
-  have h2 : ∀ᵐ a ∂μ, κ a (Prod.mk a ⁻¹' s)ᶜ = 0 := by
+  refine ⟨S, hS, ?_⟩
+  rw [compProd_apply hS, compProd_apply hS.compl]
+  have h1 a : η a (Prod.mk a ⁻¹' S) = 0 := (h a).1
+  have h2 : ∀ᵐ a ∂μ, κ a (Prod.mk a ⁻¹' S)ᶜ = 0 := by
     filter_upwards [hκη] with a ha
-    rwa [h_eq, ← Kernel.withDensity_rnDeriv_eq_zero_iff_measure_eq_zero κ η a,
-      Kernel.withDensity_rnDeriv_eq_zero_iff_mutuallySingular]
+    rw [← Measure.restrict_eq_zero, ← (h a).2]
+    exact hf.withDensity_eq_zero_of_mutuallySingular ha
   simp [h1, lintegral_congr_ae h2]
 
 lemma MutuallySingular.compProd_of_right' (μ ν : Measure α) (hκη : ∀ᵐ a ∂ν, κ a ⟂ₘ η a) :
@@ -66,16 +64,18 @@ lemma mutuallySingular_compProd_right_iff :
 
 lemma AbsolutelyContinuous.kernel_of_compProd (h : μ ⊗ₘ κ ≪ ν ⊗ₘ η) :
     ∀ᵐ a ∂μ, κ a ≪ η a := by
-  suffices ∀ᵐ a ∂μ, κ.singularPart η a = 0 by
-    filter_upwards [this] with a ha
-    rwa [Kernel.singularPart_eq_zero_iff_absolutelyContinuous] at ha
-  have h_eq : μ ⊗ₘ κ = μ ⊗ₘ (η.withDensity (κ.rnDeriv η) + κ.singularPart η) := by
-    simp only [Kernel.rnDeriv_add_singularPart]
-  rw [h_eq, compProd_add_right, AbsolutelyContinuous.add_left_iff] at h
-  have : μ ⊗ₘ κ.singularPart η ⟂ₘ ν ⊗ₘ η :=
-    MutuallySingular.compProd_of_right μ ν (.of_forall <| Kernel.mutuallySingular_singularPart _ _)
-  refine compProd_eq_zero_iff.mp ?_
-  exact eq_zero_of_absolutelyContinuous_of_mutuallySingular h.2 this
+  obtain ⟨f, _, S, hS, hs⟩ := Kernel.exists_isRNDeriv_support κ η
+  have hzero : (ν ⊗ₘ η) S = 0 := by
+    rw [compProd_apply hS]
+    exact lintegral_eq_zero_of_ae_eq_zero (ae_of_all _ fun a ↦ (hs a).1)
+  have hκ := h hzero
+  rw [compProd_apply hS, HasCompProd.lintegral_eq_zero_iff hS] at hκ
+  filter_upwards [hκ] with a ha
+  have he := (hs a).2
+  rw [Measure.restrict_eq_self_of_ae_mem (s := (Prod.mk a ⁻¹' S)ᶜ)
+    (measure_eq_zero_iff_ae_notMem.1 ha)] at he
+  rw [← he]
+  exact MeasureTheory.withDensity_absolutelyContinuous _ _
 
 lemma absolutelyContinuous_compProd_iff' [∀ a, NeZero (κ a)] :
     μ ⊗ₘ κ ≪ ν ⊗ₘ η ↔ μ ≪ ν ∧ ∀ᵐ a ∂μ, κ a ≪ η a :=

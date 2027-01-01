@@ -71,12 +71,13 @@ theorem of_mem_extremePoints
 -- TODO: do we need `IsFiniteMeasure ν` here?
 theorem eq_smul_of_absolutelyContinuous [IsFiniteMeasure μ] [IsFiniteMeasure ν] (hμ : Ergodic f μ)
     (hfν : MeasurePreserving f ν ν) (hνμ : ν ≪ μ) : ∃ c : ℝ≥0∞, ν = c • μ := by
-  have := hfν.rnDeriv_comp_aeEq hμ.toMeasurePreserving
-  obtain ⟨c, hc⟩ := hμ.ae_eq_const_of_ae_eq_comp₀ (measurable_rnDeriv _ _).nullMeasurable this
+  obtain ⟨d, hd⟩ := exists_isRNDeriv ν μ
+  have := hfν.rnDeriv_comp_aeEq hμ.toMeasurePreserving hd
+  obtain ⟨c, hc⟩ := hμ.ae_eq_const_of_ae_eq_comp₀ hd.measurable.nullMeasurable this
   use c
   ext s hs
   calc
-    ν s = ∫⁻ a in s, ν.rnDeriv μ a ∂μ := .symm <| setLIntegral_rnDeriv hνμ _
+    ν s = ∫⁻ a in s, d a ∂μ := .symm <| hd.setLIntegral_eq hνμ _
     _ = ∫⁻ _ in s, c ∂μ := lintegral_congr_ae <| hc.filter_mono <| ae_mono restrict_le_self
     _ = (c • μ) s := by simp
 

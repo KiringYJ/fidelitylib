@@ -33,10 +33,39 @@ example : klDiv (0 : Measure ℕ) Measure.count = ⊤ := by
 /-! For finite measures, the divergence is the corrected integral of the log-likelihood ratio. -/
 
 example {α : Type*} [SigmaAlgebra α] (μ ν : Measure α) [IsFiniteMeasure μ]
-    [IsFiniteMeasure ν] (h : μ ≪ ν) (h_int : Integrable (llr μ ν) μ) :
-    klDiv μ ν = ENNReal.ofReal (∫ x, llr μ ν x ∂μ + ν.real Set.univ - μ.real Set.univ) :=
-  klDiv_of_ac_of_integrable h h_int
+    [IsFiniteMeasure ν] {d : α → ENNReal} (hd : μ.IsRNDeriv ν d) (h : μ ≪ ν)
+    (h_int : Integrable (fun x ↦ Real.log (d x).toReal) μ) :
+    klDiv μ ν =
+      ENNReal.ofReal (∫ x, Real.log (d x).toReal ∂μ + ν.real Set.univ - μ.real Set.univ) :=
+  klDiv_of_ac_of_integrable hd h h_int
 
 /-! A σ-finite measure has divergence `0` from itself. -/
 
 example : klDiv (volume : Measure ℝ) volume = 0 := klDiv_self _
+
+/-! Different density versions produce the same extended logarithm and divergence. -/
+
+example {α : Type*} [SigmaAlgebra α] {μ ν : Measure α} [SigmaFinite μ] [SigmaFinite ν]
+    {d e : α → ENNReal} (hd : μ.IsRNDeriv ν d) (he : μ.IsRNDeriv ν e) :
+    (ENNReal.log ∘ d) =ᵐ[ν] ENNReal.log ∘ e :=
+  Filter.Germ.eventuallyEq_of_mem hd.mem_llr he.mem_llr
+
+example {α : Type*} [SigmaAlgebra α] {μ ν : Measure α} [SigmaFinite μ] [SigmaFinite ν]
+    {d e : α → ENNReal} (hd : μ.IsRNDeriv ν d) (he : μ.IsRNDeriv ν e) (h : μ ≪ ν) :
+    ∫⁻ x, ENNReal.ofReal (klFun (d x).toReal) ∂ν =
+      ∫⁻ x, ENNReal.ofReal (klFun (e x).toReal) ∂ν := by
+  rw [← klDiv_eq_lintegral_klFun_of_ac hd h, ← klDiv_eq_lintegral_klFun_of_ac he h]
+
+/-! The log-likelihood ratio preserves both infinite endpoints. -/
+
+example {α : Type*} [SigmaAlgebra α] (ν : Measure α) :
+    (fun _ : α ↦ (⊥ : EReal)) ∈ llr 0 ν := by
+  simpa [Function.comp_def] using (Measure.IsRNDeriv.zero ν).mem_llr
+
+example {α : Type*} [SigmaAlgebra α] (ν : Measure α) [Semifinite ν] :
+    letI := Measure.haveLebesgueDecomposition_withDensity ν
+      (f := fun _ ↦ ⊤) measurable_const
+    (fun _ : α ↦ (⊤ : EReal)) ∈ llr (ν.withDensity (fun _ ↦ ⊤)) ν := by
+  let := Measure.haveLebesgueDecomposition_withDensity ν (f := fun _ ↦ ⊤) measurable_const
+  simpa [Function.comp_def] using
+    (Measure.IsRNDeriv.of_withDensity ν (f := fun _ ↦ ⊤) measurable_const).mem_llr

@@ -197,11 +197,11 @@ lemma absolutelyContinuous_comp_of_absolutelyContinuous {ξ : Measure β} [SFini
     rw [Measure.bind_apply hs κ.aemeasurable, lintegral_eq_zero_iff (κ.measurable_coe hs)]
     filter_upwards [h_ac] with ω hω using hω hs0
   have : SFinite (κ ∘ₘ μ) := sFinite_of_absolutelyContinuous hρξ
-  have hρ : ξ.toFinite.withDensity ((κ ∘ₘ μ).rnDeriv ξ.toFinite) = κ ∘ₘ μ := by
-    conv_rhs => rw [haveLebesgueDecomposition_add (κ ∘ₘ μ) ξ.toFinite,
-      singularPart_eq_zero_of_ac hρξ, zero_add]
-  set Z := {x | (κ ∘ₘ μ).rnDeriv ξ.toFinite x = 0}
-  have hZ : MeasurableSet Z := measurable_rnDeriv _ _ (measurableSet_singleton 0)
+  obtain ⟨f, hf⟩ := exists_isRNDeriv (κ ∘ₘ μ) ξ.toFinite
+  have hρ : ξ.toFinite.withDensity f = κ ∘ₘ μ := by
+    rw [hf.withDensity_eq, acPart_eq_self.2 hρξ]
+  set Z := {x | f x = 0}
+  have hZ : MeasurableSet Z := hf.measurable (measurableSet_singleton 0)
   have hκZ : ∀ᵐ ω ∂μ, κ ω Z = 0 := by
     have h : (κ ∘ₘ μ) Z = 0 := by
       rw [← hρ, withDensity_apply _ hZ]
@@ -209,7 +209,7 @@ lemma absolutelyContinuous_comp_of_absolutelyContinuous {ξ : Measure β} [SFini
     rwa [Measure.bind_apply hZ κ.aemeasurable, lintegral_eq_zero_iff (κ.measurable_coe hZ)] at h
   filter_upwards [h_ac, hκZ] with ω hω hωZ
   refine AbsolutelyContinuous.mk fun s hs hs0 ↦ ?_
-  rw [← hρ, withDensity_apply _ hs, setLIntegral_eq_zero_iff hs (measurable_rnDeriv _ _)] at hs0
+  rw [← hρ, withDensity_apply _ hs, setLIntegral_eq_zero_iff hs hf.measurable] at hs0
   have hsZ : ξ (s \ Z) = 0 := by
     rw [← toFinite_apply_eq_zero_iff, measure_eq_zero_iff_ae_notMem]
     filter_upwards [hs0] with x hx hxsZ

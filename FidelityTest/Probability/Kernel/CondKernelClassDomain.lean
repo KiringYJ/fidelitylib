@@ -613,8 +613,9 @@ example {Ω : Type*} [Countable Ω] [SigmaAlgebra Ω] (κ : Kernel Ω ℝ) [IsFi
     (μ : Measure Ω) [IsFiniteMeasure μ]
     [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel]
     {η : Kernel ℝ Ω} (hη : η ∈ κ†μ) :
-    ∀ᵐ x ∂(κ ∘ₘ μ), η x = μ.withDensity (fun ω ↦ (κ ω).rnDeriv (κ ∘ₘ μ) x) :=
-  posterior_eq_withDensity_of_countable κ μ hη
+    ∀ f : Ω → ℝ → ℝ≥0∞, (∀ ω, (κ ω).IsRNDeriv (κ ∘ₘ μ) (f ω)) →
+      ∀ᵐ x ∂(κ ∘ₘ μ), η x = μ.withDensity (fun ω ↦ f ω x) :=
+  fun _ hf ↦ posterior_eq_withDensity_of_countable κ μ hη hf
 
 -- The posterior is involutive and contravariant for an infinite prior.
 example (κ : Kernel ℝ ℝ) [IsMarkovKernel κ] [SigmaFinite (κ ∘ₘ volume)] (η : Kernel ℝ ℝ)

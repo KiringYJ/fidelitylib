@@ -36,7 +36,7 @@ public section
 
 open Set Filter Function Metric MeasureTheory MeasureTheory.Measure IsUnifLocDoublingMeasure
 
-open scoped Topology
+open scoped Topology ENNReal
 
 /-- If `(f y - f x) / (y - x)` converges to a limit as `y` tends to `x`, then the same goes if
 `y` is shifted a little bit, i.e., `f (y + (y-x)^2) - f x) / (y - x)` converges to the same limit.
@@ -118,8 +118,9 @@ private theorem tendsto_add_mul_sq_nhdsWithin_sides (x c : ℝ) :
 
 /-- A Stieltjes function is almost everywhere differentiable, with derivative equal to the
 Radon-Nikodym derivative of the associated Stieltjes measure with respect to Lebesgue. -/
-theorem StieltjesFunction.ae_hasDerivAt (f : StieltjesFunction ℝ) :
-    ∀ᵐ x, HasDerivAt f (rnDeriv f.measure volume x).toReal x := by
+theorem StieltjesFunction.ae_hasDerivAt (f : StieltjesFunction ℝ)
+    {d : ℝ → ℝ≥0∞} (hd : f.measure.IsRNDeriv volume d) :
+    ∀ᵐ x, HasDerivAt f (d x).toReal x := by
   /- Denote by `μ` the Stieltjes measure associated to `f`.
     The general theorem `VitaliFamily.ae_tendsto_rnDeriv` ensures that `μ [x, y] / (y - x)` tends
     to the Radon-Nikodym derivative as `y` tends to `x` from the right. As `μ [x,y] = f y - f (x^-)`
@@ -127,8 +128,8 @@ theorem StieltjesFunction.ae_hasDerivAt (f : StieltjesFunction ℝ) :
     On the left, `μ [y, x] / (x - y)` again tends to the Radon-Nikodym derivative.
     As `μ [y, x] = f x - f (y^-)`, this is not exactly the right result, so one uses a sandwiching
     argument to deduce the convergence for `(f x - f y) / (x - y)`. -/
-  filter_upwards [VitaliFamily.ae_tendsto_rnDeriv (vitaliFamily (volume : Measure ℝ) 1) f.measure,
-    rnDeriv_lt_top f.measure volume, f.countable_leftLim_ne.ae_notMem volume] with x hx h'x h''x
+  filter_upwards [VitaliFamily.ae_tendsto_rnDeriv (vitaliFamily (volume : Measure ℝ) 1)
+    f.measure hd, hd.ae_lt_top, f.countable_leftLim_ne.ae_notMem volume] with x hx h'x h''x
   let D := ↥({x}ᶜ : Set ℝ)
   let kR : Filter D := comap (↑) (𝓝[>] x)
   let kL : Filter D := comap (↑) (𝓝[<] x)
@@ -138,7 +139,7 @@ theorem StieltjesFunction.ae_hasDerivAt (f : StieltjesFunction ℝ) :
   have hL : Tendsto (Subtype.val : D → ℝ) kL (𝓝[<] x) := tendsto_comap
   have hright : ∀ᶠ y : D in kR, x < (y : ℝ) := hR.eventually self_mem_nhdsWithin
   have hleft : ∀ᶠ y : D in kL, (y : ℝ) < x := hL.eventually self_mem_nhdsWithin
-  let a := (rnDeriv f.measure volume x).toReal
+  let a := (d x).toReal
   have divInf_ofReal {n d : ℝ} (hd : 0 < d) :
       ENNReal.divInf (ENNReal.ofReal n) (ENNReal.ofReal d) = ENNReal.ofReal (n / d) :=
     (ENNReal.ofReal_div_of_pos hd (x := n)).symm
@@ -185,13 +186,14 @@ theorem StieltjesFunction.ae_hasDerivAt (f : StieltjesFunction ℝ) :
 
 /-- A monotone function is almost everywhere differentiable, with derivative equal to the
 Radon-Nikodym derivative of the associated Stieltjes measure with respect to Lebesgue. -/
-theorem Monotone.ae_hasDerivAt {f : ℝ → ℝ} (hf : Monotone f) :
-    ∀ᵐ x, HasDerivAt f (rnDeriv hf.stieltjesFunction.measure volume x).toReal x := by
+theorem Monotone.ae_hasDerivAt {f : ℝ → ℝ} (hf : Monotone f)
+    {d : ℝ → ℝ≥0∞} (hd : hf.stieltjesFunction.measure.IsRNDeriv volume d) :
+    ∀ᵐ x, HasDerivAt f (d x).toReal x := by
   /- We already know that the Stieltjes function associated to `f` (i.e., `g : x ↦ f (x^+)`) is
     differentiable almost everywhere. We reduce to this statement by sandwiching values of `f` with
     values of `g`, by shifting with `(y - x)^2` (which has no influence on the relevant
     scale `y - x`.) -/
-  filter_upwards [hf.stieltjesFunction.ae_hasDerivAt,
+  filter_upwards [hf.stieltjesFunction.ae_hasDerivAt hd,
     hf.countable_not_continuousAt.ae_notMem volume] with x hx h'x
   have A : hf.stieltjesFunction x = f x := by
     rw [Classical.not_not, hf.continuousAt_iff_leftLim_eq_rightLim] at h'x
@@ -206,7 +208,7 @@ theorem Monotone.ae_hasDerivAt {f : ℝ → ℝ} (hf : Monotone f) :
   let q (g : ℝ → ℝ) (y : D) : ℝ :=
     Checked.div (g y - f x) ((y : ℝ) - x) (sub_ne_zero.2 y.property).isUnit
   let g : ℝ → ℝ := hf.stieltjesFunction
-  let a := (rnDeriv hf.stieltjesFunction.measure volume x).toReal
+  let a := (d x).toReal
   have hR : Tendsto (Subtype.val : D → ℝ) kR (𝓝[>] x) := tendsto_comap
   have hL : Tendsto (Subtype.val : D → ℝ) kL (𝓝[<] x) := tendsto_comap
   have hright : ∀ᶠ y : D in kR, x < (y : ℝ) := hR.eventually self_mem_nhdsWithin
@@ -246,7 +248,8 @@ theorem Monotone.ae_hasDerivAt {f : ℝ → ℝ} (hf : Monotone f) :
 /-- A monotone real function is differentiable Lebesgue-almost everywhere. -/
 theorem Monotone.ae_differentiableAt {f : ℝ → ℝ} (hf : Monotone f) :
     ∀ᵐ x, DifferentiableAt ℝ f x := by
-  filter_upwards [hf.ae_hasDerivAt] with x hx using hx.differentiableAt
+  obtain ⟨d, hd⟩ := exists_isRNDeriv hf.stieltjesFunction.measure volume
+  filter_upwards [hf.ae_hasDerivAt hd] with x hx using hx.differentiableAt
 
 /-- A real function which is monotone on a set is differentiable Lebesgue-almost everywhere on
 this set. This version does not assume that `s` is measurable. For a formulation with

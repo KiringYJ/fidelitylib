@@ -7,641 +7,426 @@ module
 
 public import Mathlib.Probability.Kernel.Disintegration.Density
 public import Mathlib.Probability.Kernel.WithDensity
+public import Mathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
+public import Mathlib.Order.Filter.Germ.Representative
 
 /-!
-# Radon-Nikodym derivative and Lebesgue decomposition for kernels
+# Radon–Nikodym derivatives and Lebesgue decomposition of kernels
 
-Let `α` and `γ` be two measurable spaces, where either `α` is countable or `γ` is
-countably generated. Let `κ, η : Kernel α γ` be finite kernels.
-Then there exists a function `Kernel.rnDeriv κ η : α → γ → ℝ≥0∞` jointly measurable on `α × γ`
-and a kernel `Kernel.singularPart κ η : Kernel α γ` such that
-* `κ = Kernel.withDensity η (Kernel.rnDeriv κ η) + Kernel.singularPart κ η`,
-* for all `a : α`, `Kernel.singularPart κ η a ⟂ₘ η a`,
-* for all `a : α`, `Kernel.singularPart κ η a = 0 ↔ κ a ≪ η a`,
-* for all `a : α`, `Kernel.withDensity η (Kernel.rnDeriv κ η) a = 0 ↔ κ a ⟂ₘ η a`.
+A version `IsRNDeriv κ η f` is jointly measurable on the parameter and target spaces, and
+`f a` is a measure derivative in each row. A version may be used in pointwise expressions.
+The canonical `rnDeriv κ η` is the family of row germs when the versions exist and agree
+almost everywhere in each row. This is a separate question from whether the rowwise
+singular measures form a kernel (`HasSingularPart κ η`).
 
-Furthermore, the sets `{a | κ a ≪ η a}` and `{a | κ a ⟂ₘ η a}` are measurable.
+For finite kernels, a countable parameter space or a countably generated target suffices
+for both constructions. We first obtain bounded joint densities of each kernel with respect
+to their sum. For a countable parameter space we choose by pairs of measures to respect
+indistinguishability classes. For a countably generated target we use
+`Mathlib.Probability.Kernel.Disintegration.Density`. The zero locus of the second density
+is a measurable singular support and the ratio off it is a version of the derivative.
 
-When `γ` is countably generated, the construction of the derivative starts from `Kernel.density`:
-for two finite kernels `κ' : Kernel α (γ × β)` and `η' : Kernel α γ` with `fst κ' ≤ η'`,
-the function `density κ' η' : α → γ → Set β → ℝ` is jointly measurable in the first two arguments
-and satisfies that for all `a : α` and all measurable sets `s : Set β` and `A : Set γ`,
-`∫ x in A, density κ' η' a x s ∂(η' a) = (κ' a (A ×ˢ s)).toReal`.
-We use that definition for `β = Unit` and `κ' = map κ (fun a ↦ (a, ()))`. We can't choose `η' = η`
-in general because we might not have `κ ≤ η`, but if we could, we would get a measurable function
-`f` with the property `κ = withDensity η f`, which is the decomposition we want for `κ ≤ η`.
-To circumvent that difficulty, we take `η' = κ + η` and thus define `rnDerivAux κ η`.
-Finally, `rnDeriv κ η a x` is given by
-the extended quotient of `ENNReal.ofReal (rnDerivAux κ (κ + η) a x)` by
-`ENNReal.ofReal (1 - rnDerivAux κ (κ + η) a x)`. These two masses cannot both vanish.
-Up to some conversions between `ℝ` and `ℝ≥0`, the singular part is
-weighting `κ + η` by the nonnegative remainder after removing
-`ENNReal.ofReal (1 - rnDerivAux κ (κ + η) a x) * rnDeriv κ η a x`
-from `ENNReal.ofReal (rnDerivAux κ (κ + η) a x)`.
-
-The countably generated measurable space assumption is not needed to have a decomposition for
-measures, but the additional difficulty with kernels is to obtain joint measurability of the
-derivative. This is why we can't simply define `rnDeriv κ η` by `a ↦ (κ a).rnDeriv (ν a)`
-everywhere unless `α` is countable (although `rnDeriv κ η` has that value almost everywhere).
-See the construction of `Kernel.density` for details on how the countably generated hypothesis
-is used.
-
-## Main definitions
-
-* `ProbabilityTheory.Kernel.rnDeriv`: a function `α → γ → ℝ≥0∞` jointly measurable on `α × γ`
-* `ProbabilityTheory.Kernel.singularPart`: a `Kernel α γ`
-
-## Main statements
-
-* `ProbabilityTheory.Kernel.mutuallySingular_singularPart`: for all `a : α`,
-  `Kernel.singularPart κ η a ⟂ₘ η a`
-* `ProbabilityTheory.Kernel.rnDeriv_add_singularPart`:
-  `Kernel.withDensity η (Kernel.rnDeriv κ η) + Kernel.singularPart κ η = κ`
-* `ProbabilityTheory.Kernel.measurableSet_absolutelyContinuous` : the set `{a | κ a ≪ η a}`
-  is Measurable
-* `ProbabilityTheory.Kernel.measurableSet_mutuallySingular` : the set `{a | κ a ⟂ₘ η a}`
-  is Measurable
-
-Uniqueness results: if `κ = η.withDensity f + ξ` for measurable `f` and `ξ` is such that
-`ξ a ⟂ₘ η a` for some `a : α` then
-* `ProbabilityTheory.Kernel.eq_rnDeriv`: `f a =ᵐ[η a] Kernel.rnDeriv κ η a`
-* `ProbabilityTheory.Kernel.eq_singularPart`: `ξ a = Kernel.singularPart κ η a`
-
-## References
-
-Theorem 1.28 in [O. Kallenberg, Random Measures, Theory and Applications][kallenberg2017].
-
+See `Mathlib.Probability.Kernel.Composition.RadonNikodym` for composition-products and
+Theorem 1.28 in O. Kallenberg, *Random Measures, Theory and Applications*.
 -/
 
-@[expose] public section
+public section
 
 open MeasureTheory Set Filter ENNReal
-
 open scoped NNReal MeasureTheory Topology ProbabilityTheory
 
 namespace ProbabilityTheory.Kernel
 
-variable {α γ : Type*} {mα : SigmaAlgebra α} {mγ : SigmaAlgebra γ} {κ η : Kernel α γ}
-  [hαγ : SigmaAlgebra.CountableOrCountablyGenerated α γ]
+variable {α γ : Type*} [SigmaAlgebra α] [SigmaAlgebra γ] {κ η : Kernel α γ}
 
-open scoped Classical in
-/-- Auxiliary function used to define `ProbabilityTheory.Kernel.rnDeriv` and
-`ProbabilityTheory.Kernel.singularPart`.
+/-- A dominated finite measure has a measurable version of its density bounded everywhere by
+one. The truncation changes only a null set. -/
+private theorem exists_bounded_row (μ ν : Measure γ) (_ : IsFiniteMeasure ν) (hle : μ ≤ ν) :
+    ∃ f : γ → ℝ≥0∞, Measurable f ∧ (∀ x, f x ≤ 1) ∧ ν.withDensity f = μ := by
+  have : IsFiniteMeasure μ := isFiniteMeasure_of_le ν hle
+  obtain ⟨f, hf⟩ := Measure.exists_isRNDeriv μ ν
+  refine ⟨fun x ↦ min (f x) 1, hf.measurable.min measurable_const, fun _ ↦ min_le_right _ _,
+    (MeasureTheory.withDensity_congr_ae ?_).trans
+      (hf.withDensity_eq_of_ac (Measure.absolutelyContinuous_of_le hle))⟩
+  filter_upwards [hf.le_one_of_le hle] with x hx using min_eq_left hx
 
-This has the properties we want for a Radon-Nikodym derivative only if `κ ≪ ν`. The definition of
-`rnDeriv κ η` will be built from `rnDerivAux κ (κ + η)`. -/
-noncomputable
-def rnDerivAux (κ η : Kernel α γ) (a : α) (x : γ) : ℝ :=
-  if hα : Countable α then ((κ a).rnDeriv (η a) x).toReal
-  else haveI := hαγ.countableOrCountablyGenerated.resolve_left hα
-    density (map κ (fun a ↦ (a, ()))) η a x univ
-
-lemma rnDerivAux_nonneg (hκη : κ ≤ η) {a : α} {x : γ} : 0 ≤ rnDerivAux κ η a x := by
-  rw [rnDerivAux]
-  split_ifs with hα
-  · exact ENNReal.toReal_nonneg
-  · have := hαγ.countableOrCountablyGenerated.resolve_left hα
-    exact density_nonneg ((fst_map_id_prod _ measurable_const).trans_le hκη) _ _ _
-
-lemma rnDerivAux_le_one [IsFiniteKernel η] (hκη : κ ≤ η) {a : α} :
-    rnDerivAux κ η a ≤ᵐ[η a] 1 := by
-  filter_upwards [Measure.rnDeriv_le_one_of_le (hκη a)] with x hx_le_one
-  simp_rw [rnDerivAux]
-  split_ifs with hα
-  · refine ENNReal.toReal_le_of_le_ofReal zero_le_one ?_
-    simp only [Pi.one_apply, ENNReal.ofReal_one]
-    exact hx_le_one
-  · have := hαγ.countableOrCountablyGenerated.resolve_left hα
-    exact density_le_one ((fst_map_id_prod _ measurable_const).trans_le hκη) _ _ _
-
-@[fun_prop]
-lemma measurable_rnDerivAux (κ η : Kernel α γ) :
-    Measurable (fun p : α × γ ↦ Kernel.rnDerivAux κ η p.1 p.2) := by
-  simp_rw [rnDerivAux]
-  split_ifs with hα
-  · refine Measurable.ennreal_toReal <| measurable_from_prod_countable_right'
-      (fun a ↦ Measure.measurable_rnDeriv (κ a) (η a)) fun a a' c ha'_mem_a ↦ ?_
-    have h_eq : ∀ κ : Kernel α γ, κ a' = κ a := fun κ ↦ by
-      ext s hs
-      exact SigmaAlgebra.mem_of_mem_indistinguishabilityClass ha'_mem_a
-        (Kernel.measurable_coe κ hs (measurableSet_singleton (κ a s))) rfl
-    rw [h_eq κ, h_eq η]
-  · have := hαγ.countableOrCountablyGenerated.resolve_left hα
-    exact measurable_density _ η MeasurableSet.univ
-
-@[fun_prop]
-lemma measurable_rnDerivAux_right (κ η : Kernel α γ) (a : α) :
-    Measurable (fun x : γ ↦ rnDerivAux κ η a x) := by fun_prop
-
-lemma setLIntegral_rnDerivAux (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η]
-    (a : α) {s : Set γ} (hs : MeasurableSet s) :
-    ∫⁻ x in s, ENNReal.ofReal (rnDerivAux κ (κ + η) a x) ∂(κ + η) a = κ a s := by
-  have h_le : κ ≤ κ + η := le_add_of_nonneg_right bot_le
-  simp_rw [rnDerivAux]
-  split_ifs with hα
-  · have h_ac : κ a ≪ (κ + η) a := Measure.absolutelyContinuous_of_le (h_le a)
-    rw [← Measure.setLIntegral_rnDeriv h_ac]
-    refine setLIntegral_congr_fun_ae hs ?_
-    filter_upwards [Measure.rnDeriv_lt_top (κ a) ((κ + η) a)] with x hx_lt _
-    rw [ENNReal.ofReal_toReal hx_lt.ne]
-  · have := hαγ.countableOrCountablyGenerated.resolve_left hα
-    rw [setLIntegral_density ((fst_map_id_prod _ measurable_const).trans_le h_le) _
-      MeasurableSet.univ hs, map_apply' _ _ (hs.prod MeasurableSet.univ) (by fun_prop)]
+/-- Joint measurable bounded densities of dominated finite kernels. Choosing by the pair
+of measures rather than the parameter keeps the choice constant on indistinguishability
+classes, even when singletons in the countable parameter space are not measurable. -/
+theorem exists_bounded_density [h : SigmaAlgebra.CountableOrCountablyGenerated α γ]
+    [IsFiniteKernel η] (hle : κ ≤ η) :
+    ∃ f : α → γ → ℝ≥0∞, Measurable (Function.uncurry f) ∧
+      (∀ a x, f a x ≤ 1) ∧ ∀ a, (η a).withDensity (f a) = κ a := by
+  rcases h.countableOrCountablyGenerated with hc | hg
+  · choose f hf hb he using (exists_bounded_row (γ := γ))
+    refine ⟨fun a ↦ f (κ a) (η a) inferInstance (hle a), ?_,
+      fun a ↦ hb (κ a) (η a) inferInstance (hle a),
+      fun a ↦ he (κ a) (η a) inferInstance (hle a)⟩
+    refine measurable_from_prod_countable_right' (fun a ↦ hf (κ a) (η a) inferInstance (hle a)) ?_
+    intro a a' x ha
+    simp only [Function.uncurry, κ.apply_congr_of_indistinguishable ha,
+      η.apply_congr_of_indistinguishable ha]
+  · let ξ := map κ (fun a ↦ (a, ()))
+    have hξη : fst ξ ≤ η := (fst_map_id_prod _ measurable_const).trans_le hle
+    refine ⟨fun a x ↦ ENNReal.ofReal (density ξ η a x univ),
+      (measurable_density ξ η MeasurableSet.univ).ennreal_ofReal,
+      fun a x ↦ ENNReal.ofReal_le_one.2 (density_le_one hξη a x univ), ?_⟩
+    intro a
+    ext t ht
+    rw [MeasureTheory.withDensity_apply _ ht, setLIntegral_density hξη _ MeasurableSet.univ ht]
+    unfold ξ
+    rw [map_apply' _ _ (ht.prod MeasurableSet.univ) (by fun_prop)]
     congr 1 with x
     simp
 
-lemma withDensity_rnDerivAux (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η] :
-    withDensity (κ + η) (fun a x ↦ Real.toNNReal (rnDerivAux κ (κ + η) a x)) = κ := by
-  ext a s hs
-  rw [Kernel.withDensity_apply']
-  simp_rw [ofNNReal_toNNReal]
-  exact setLIntegral_rnDerivAux κ η a hs
+/-- A jointly measurable density version of the absolutely continuous part, row by row.
+The singular measure is quantified separately to allow infinite and nonunique densities. -/
+structure IsRNDeriv (κ η : Kernel α γ) (f : α → γ → ℝ≥0∞) : Prop where
+  /-- The version is measurable on the product space. -/
+  measurable : Measurable (Function.uncurry f)
+  /-- Each row is a measurable version of the corresponding measure derivative. -/
+  row (a : α) : (κ a).IsRNDeriv (η a) (f a)
 
-lemma withDensity_one_sub_rnDerivAux (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η] :
-    withDensity (κ + η) (fun a x ↦ Real.toNNReal (1 - rnDerivAux κ (κ + η) a x)) = η := by
-  have h_le : κ ≤ κ + η := le_add_of_nonneg_right bot_le
-  suffices withDensity (κ + η) (fun a x ↦ Real.toNNReal (1 - rnDerivAux κ (κ + η) a x))
-      + withDensity (κ + η) (fun a x ↦ Real.toNNReal (rnDerivAux κ (κ + η) a x))
-      = κ + η by
-    ext a s
-    have h : (withDensity (κ + η) (fun a x ↦ Real.toNNReal (1 - rnDerivAux κ (κ + η) a x))
-          + withDensity (κ + η) (fun a x ↦ Real.toNNReal (rnDerivAux κ (κ + η) a x))) a s
-        = κ a s + η a s := by
-      rw [this]
-      simp
-    simp only [FunLike.coe_add, Pi.add_apply, Measure.coe_add] at h
-    rwa [withDensity_rnDerivAux, add_comm, ENNReal.add_right_inj (measure_ne_top _ _)] at h
-  simp_rw [ofNNReal_toNNReal, ENNReal.ofReal_monus _ (rnDerivAux_nonneg h_le), ENNReal.ofReal_one]
-  rw [withDensity_monus_add_cancel
-    (f := fun _ _ ↦ (1 : ℝ≥0∞))
-    (g := fun a x ↦ ENNReal.ofReal (rnDerivAux κ (κ + η) a x))
-    (fun _ ↦ by fun_prop)]
-  · rw [withDensity_one']
-  · intro a
-    filter_upwards [rnDerivAux_le_one h_le] with x hx
-    simp only [ENNReal.ofReal_le_one]
-    exact hx
+/-- A joint density and a measurable singular support, constructed without any
+pointwise operation on a class of measure derivatives. -/
+theorem exists_isRNDeriv_support [SigmaAlgebra.CountableOrCountablyGenerated α γ]
+    (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η] :
+    ∃ f, IsRNDeriv κ η f ∧ ∃ S : Set (α × γ), MeasurableSet S ∧
+      ∀ a, η a (Prod.mk a ⁻¹' S) = 0 ∧
+        (η a).withDensity (f a) = (κ a).restrict (Prod.mk a ⁻¹' S)ᶜ := by
+  obtain ⟨f, hf, _, ef⟩ := exists_bounded_density (show κ ≤ κ + η from
+    le_add_of_nonneg_right bot_le)
+  obtain ⟨g, hg, gb, eg⟩ := exists_bounded_density (show η ≤ κ + η from
+    le_add_of_nonneg_left bot_le)
+  -- The value of this witness on the zero set of g is immaterial in each reference row.
+  let d := fun a x ↦ f a x * (g a x)⁻¹
+  have hd : Measurable (Function.uncurry d) := hf.mul hg.inv
+  let S := {p : α × γ | g p.1 p.2 = 0}
+  have hS : MeasurableSet S := hg (measurableSet_singleton _)
+  have hz (a : α) : η a (Prod.mk a ⁻¹' S) = 0 := by
+    have hm : Measurable (g a) := hg.comp measurable_prodMk_left
+    rw [← eg a, withDensity_apply_eq_zero hm]
+    simp [S, Set.inter_def]
+  have he (a : α) : (η a).withDensity (d a) = (κ a).restrict (Prod.mk a ⁻¹' S)ᶜ := by
+    have hs : MeasurableSet (Prod.mk a ⁻¹' S) := measurable_prodMk_left hS
+    have hm : Measurable (g a) := hg.comp measurable_prodMk_left
+    have hn : Measurable (d a) := hd.comp measurable_prodMk_left
+    conv_lhs => rw [← eg a]
+    conv_rhs => rw [← ef a]
+    rw [← MeasureTheory.withDensity_mul _ hm hn, restrict_withDensity hs.compl,
+      ← withDensity_indicator hs.compl]
+    congr 1
+    funext x
+    by_cases hx : g a x = 0
+    · simp [S, hx]
+    · have ne : g a x ≠ ∞ := ((gb a x).trans_lt ENNReal.one_lt_top).ne
+      simp [S, hx, d, mul_left_comm (g a x), ENNReal.mul_inv_cancel hx ne]
+  refine ⟨d, ⟨hd, fun a ↦ ?_⟩, S, hS, fun a ↦ ⟨hz a, he a⟩⟩
+  have hs : MeasurableSet (Prod.mk a ⁻¹' S) := measurable_prodMk_left hS
+  refine ⟨hd.comp measurable_prodMk_left, (κ a).restrict (Prod.mk a ⁻¹' S), ?_, ?_⟩
+  · exact (show η a ⟂ₘ (κ a).restrict (Prod.mk a ⁻¹' S) from
+      ⟨_, hs, hz a, by simp [Measure.restrict_apply hs.compl]⟩).symm
+  · rw [he a, Measure.restrict_add_restrict_compl hs]
 
-/-- A set of points in `α × γ` related to the absolute continuity / mutual singularity of
-`κ` and `η`. -/
-def mutuallySingularSet (κ η : Kernel α γ) : Set (α × γ) := {p | 1 ≤ rnDerivAux κ (κ + η) p.1 p.2}
+variable {f g : α → γ → ℝ≥0∞}
 
-/-- A set of points in `α × γ` related to the absolute continuity / mutual singularity of
-`κ` and `η`. That is,
-* `withDensity η (rnDeriv κ η) a (mutuallySingularSetSlice κ η a) = 0`,
-* `singularPart κ η a (mutuallySingularSetSlice κ η a)ᶜ = 0`.
--/
-def mutuallySingularSetSlice (κ η : Kernel α γ) (a : α) : Set γ :=
-  {x | 1 ≤ rnDerivAux κ (κ + η) a x}
+/-- Every row of a joint version is measurable. -/
+theorem IsRNDeriv.measurable_row (hf : IsRNDeriv κ η f) (a : α) : Measurable (f a) :=
+  hf.measurable.comp measurable_prodMk_left
 
-lemma mem_mutuallySingularSetSlice (κ η : Kernel α γ) (a : α) (x : γ) :
-    x ∈ mutuallySingularSetSlice κ η a ↔ 1 ≤ rnDerivAux κ (κ + η) a x := by
-  rw [mutuallySingularSetSlice, mem_ofPred]
+theorem IsRNDeriv.withDensity_eq_of_isRNDeriv (hf : IsRNDeriv κ η f)
+    (hg : IsRNDeriv κ η g) (a : α) :
+    (η a).withDensity (f a) = (η a).withDensity (g a) :=
+  (hf.row a).withDensity_eq_of_isRNDeriv (hg.row a)
 
-lemma notMem_mutuallySingularSetSlice (κ η : Kernel α γ) (a : α) (x : γ) :
-    x ∉ mutuallySingularSetSlice κ η a ↔ rnDerivAux κ (κ + η) a x < 1 := by
-  simp [mutuallySingularSetSlice]
+/-- The density is finite almost everywhere under the reference in any σ-finite row. -/
+theorem IsRNDeriv.ae_ne_top (hf : IsRNDeriv κ η f) (a : α) [SigmaFinite (κ a)] :
+    ∀ᵐ x ∂η a, f a x ≠ ∞ :=
+  (hf.row a).ae_ne_top
 
-lemma measurableSet_mutuallySingularSet (κ η : Kernel α γ) :
-    MeasurableSet (mutuallySingularSet κ η) :=
-  measurable_rnDerivAux κ (κ + η) measurableSet_Ici
+/-- The exact domain of the rowwise class of jointly measurable derivatives. -/
+class HasUniqueRNDeriv (κ η : Kernel α γ) : Prop where
+  /-- A single jointly measurable function works in all rows. -/
+  exists_isRNDeriv : ∃ f, IsRNDeriv κ η f
+  /-- The exceptional set in the target may depend on the parameter. -/
+  ae_eq_of_isRNDeriv ⦃f g : α → γ → ℝ≥0∞⦄ : IsRNDeriv κ η f → IsRNDeriv κ η g →
+    ∀ a, f a =ᵐ[η a] g a
 
-lemma measurableSet_mutuallySingularSetSlice (κ η : Kernel α γ) (a : α) :
-    MeasurableSet (mutuallySingularSetSlice κ η a) :=
-  measurable_prodMk_left (measurableSet_mutuallySingularSet κ η)
+-- See note [lower instance priority].
+instance (priority := 100) hasUniqueRNDeriv_of_isFiniteKernel
+    [SigmaAlgebra.CountableOrCountablyGenerated α γ] [IsFiniteKernel κ] [IsFiniteKernel η] :
+    HasUniqueRNDeriv κ η where
+  exists_isRNDeriv := by
+    obtain ⟨f, hf, _⟩ := exists_isRNDeriv_support κ η
+    exact ⟨f, hf⟩
+  ae_eq_of_isRNDeriv _ _ hf hg a := (hf.row a).ae_eq (hg.row a)
 
-lemma measure_mutuallySingularSetSlice (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η]
-    (a : α) :
-    η a (mutuallySingularSetSlice κ η a) = 0 := by
-  suffices (withDensity (κ + η) (fun a x ↦ Real.toNNReal
-      (1 - rnDerivAux κ (κ + η) a x))) a {x | 1 ≤ rnDerivAux κ (κ + η) a x} = 0 by
-    rwa [withDensity_one_sub_rnDerivAux κ η] at this
-  simp_rw [ofNNReal_toNNReal]
-  rw [Kernel.withDensity_apply', lintegral_eq_zero_iff, EventuallyEq, ae_restrict_iff]
-  rotate_left
-  · exact (measurableSet_singleton 0).preimage (by fun_prop)
-  · fun_prop
-  refine ae_of_all _ (fun x hx ↦ ?_)
-  simp only [mem_ofPred_eq] at hx
-  simp [hx]
+theorem exists_isRNDeriv (κ η : Kernel α γ) [h : HasUniqueRNDeriv κ η] :
+    ∃ f, IsRNDeriv κ η f := h.exists_isRNDeriv
 
-/-- The nonnegative projections of `r` and `1 - r` form a valid extended quotient. -/
-lemma rnDeriv_ratio_domain (r : ℝ) :
-    (ENNReal.ofReal r ≠ 0 ∨ ENNReal.ofReal (1 - r) ≠ 0) ∧
-      (ENNReal.ofReal r ≠ ⊤ ∨ ENNReal.ofReal (1 - r) ≠ ⊤) := by
-  refine ⟨?_, Or.inl ENNReal.ofReal_ne_top⟩
-  by_cases hr : 0 < r
-  · exact Or.inl (ENNReal.ofReal_pos.mpr hr).ne'
-  · exact Or.inr (ENNReal.ofReal_pos.mpr (sub_pos.mpr
-      ((le_of_not_gt hr).trans_lt zero_lt_one))).ne'
+theorem IsRNDeriv.ae_eq [h : HasUniqueRNDeriv κ η] (hf : IsRNDeriv κ η f)
+    (hg : IsRNDeriv κ η g) (a : α) : f a =ᵐ[η a] g a :=
+  h.ae_eq_of_isRNDeriv hf hg a
 
-/-- Radon-Nikodym derivative of the kernel `κ` with respect to the kernel `η`. -/
-noncomputable
-irreducible_def rnDeriv (κ η : Kernel α γ) (a : α) (x : γ) : ℝ≥0∞ :=
-  ENNReal.extendedDiv (ENNReal.ofReal (rnDerivAux κ (κ + η) a x))
-    (ENNReal.ofReal (1 - rnDerivAux κ (κ + η) a x)) (rnDeriv_ratio_domain _)
+/-- A jointly measurable version determines a unique family of germs precisely when any
+two such versions agree almost everywhere in each row. -/
+theorem existsUnique_germ_isRNDeriv (κ η : Kernel α γ) [HasUniqueRNDeriv κ η] :
+    ∃! φ : ∀ a, Germ (ae (η a)) ℝ≥0∞, ∃ f, IsRNDeriv κ η f ∧ ∀ a, f a ∈ φ a := by
+  obtain ⟨f, hf⟩ := exists_isRNDeriv κ η
+  refine ⟨fun a ↦ ↑(f a), ⟨f, hf, fun a ↦ Germ.coe_mem (f a)⟩, ?_⟩
+  rintro φ ⟨g, hg, hmem⟩
+  funext a
+  exact Germ.eq_of_mem (Germ.mem_of_eventuallyEq (hmem a) (hg.ae_eq hf a)) (Germ.coe_mem _)
 
-lemma rnDeriv_def' (κ η : Kernel α γ) :
-    rnDeriv κ η = fun a x ↦
-      ENNReal.extendedDiv (ENNReal.ofReal (rnDerivAux κ (κ + η) a x))
-        (ENNReal.ofReal (1 - rnDerivAux κ (κ + η) a x)) (rnDeriv_ratio_domain _) := by
-  ext
-  rw [rnDeriv_def]
+/-- The derivative is a family of row germs. Its jointly measurable representatives
+are exactly the density versions. -/
+noncomputable def rnDeriv (κ η : Kernel α γ) [HasUniqueRNDeriv κ η] :
+    ∀ a, Germ (ae (η a)) ℝ≥0∞ :=
+  (existsUnique_germ_isRNDeriv κ η).exists.choose
 
-@[fun_prop]
-lemma measurable_rnDeriv (κ η : Kernel α γ) :
-    Measurable (fun p : α × γ ↦ rnDeriv κ η p.1 p.2) := by
-  simp_rw [rnDeriv_def, ENNReal.extendedDiv_eq_mul_inv]
-  fun_prop
+theorem exists_isRNDeriv_mem (κ η : Kernel α γ) [HasUniqueRNDeriv κ η] :
+    ∃ f, IsRNDeriv κ η f ∧ ∀ a, f a ∈ κ.rnDeriv η a :=
+  (existsUnique_germ_isRNDeriv κ η).exists.choose_spec
 
-@[fun_prop]
-lemma measurable_rnDeriv_right (κ η : Kernel α γ) (a : α) :
-    Measurable (fun x : γ ↦ rnDeriv κ η a x) := by fun_prop
+theorem IsRNDeriv.mem_rnDeriv [HasUniqueRNDeriv κ η] (hf : IsRNDeriv κ η f) (a : α) :
+    f a ∈ κ.rnDeriv η a := by
+  obtain ⟨g, hg, hmem⟩ := exists_isRNDeriv_mem κ η
+  exact Germ.mem_of_eventuallyEq (hmem a) (hg.ae_eq hf a)
 
-lemma rnDeriv_eq_top_iff (κ η : Kernel α γ) (a : α) (x : γ) :
-    rnDeriv κ η a x = ∞ ↔ (a, x) ∈ mutuallySingularSet κ η := by
-  rw [rnDeriv_def, ENNReal.extendedDiv_eq_mul_inv, ENNReal.mul_eq_top,
-    mutuallySingularSet, mem_ofPred_eq]
-  constructor
-  · rintro (⟨_, h⟩ | ⟨h, _⟩)
-    · exact sub_nonpos.mp (ENNReal.ofReal_eq_zero.mp (ENNReal.inv_eq_top.mp h))
-    · exact (ENNReal.ofReal_ne_top h).elim
-  · intro h
-    exact Or.inl ⟨(ENNReal.ofReal_pos.mpr (zero_lt_one.trans_le h)).ne',
-      ENNReal.inv_eq_top.mpr (ENNReal.ofReal_eq_zero.mpr (sub_nonpos.mpr h))⟩
+theorem isRNDeriv_iff [h : HasUniqueRNDeriv κ η] :
+    IsRNDeriv κ η f ↔ Measurable (Function.uncurry f) ∧ ∀ a, f a ∈ κ.rnDeriv η a := by
+  refine ⟨fun hf ↦ ⟨hf.measurable, hf.mem_rnDeriv⟩, fun ⟨hm, he⟩ ↦ ⟨hm, fun a ↦ ?_⟩⟩
+  obtain ⟨g, hg⟩ := h.exists_isRNDeriv
+  exact (hg.row a).congr (hm.comp measurable_prodMk_left)
+    (Germ.eventuallyEq_of_mem (hg.mem_rnDeriv a) (he a))
 
-lemma rnDeriv_eq_top_iff' (κ η : Kernel α γ) (a : α) (x : γ) :
-    rnDeriv κ η a x = ∞ ↔ x ∈ mutuallySingularSetSlice κ η a := by
-  rw [rnDeriv_eq_top_iff, mutuallySingularSet, mutuallySingularSetSlice, mem_ofPred, mem_ofPred]
+/-- A jointly measurable finite real representative can be used for finite numerator rows.
+Converting back recovers the original density at every point where it was finite. -/
+theorem IsRNDeriv.exists_real_version (hf : IsRNDeriv κ η f) [∀ a, IsFiniteMeasure (κ a)] :
+    ∃ d : α → γ → ℝ, Measurable (Function.uncurry d) ∧ (∀ a x, 0 ≤ d a x) ∧
+      IsRNDeriv κ η (fun a x ↦ ENNReal.ofReal (d a x)) ∧
+      ∀ a x, f a x ≠ ∞ → ENNReal.ofReal (d a x) = f a x := by
+  refine ⟨fun a x ↦ (f a x).toReal, hf.measurable.ennreal_toReal,
+    fun _ _ ↦ ENNReal.toReal_nonneg, ⟨hf.measurable.ennreal_toReal.ennreal_ofReal, ?_⟩,
+    fun _ _ hx ↦ ENNReal.ofReal_toReal hx⟩
+  intro a
+  apply (hf.row a).congr (hf.measurable_row a).ennreal_toReal.ennreal_ofReal
+  filter_upwards [hf.ae_ne_top a] with x hx using (ENNReal.ofReal_toReal hx).symm
 
-/-- Singular part of the kernel `κ` with respect to the kernel `η`. -/
-noncomputable
-irreducible_def singularPart (κ η : Kernel α γ) [IsSFiniteKernel κ] [IsSFiniteKernel η] :
-    Kernel α γ :=
-  withDensity (κ + η) (fun a x ↦ ENNReal.monus (ENNReal.ofReal (rnDerivAux κ (κ + η) a x))
-    (ENNReal.ofReal (1 - rnDerivAux κ (κ + η) a x) * rnDeriv κ η a x))
+/-- The domain of the singular kernel only requires decomposition in each row and
+measurable dependence of the singular measures. It does not require a joint density. -/
+class HasSingularPart (κ η : Kernel α γ) : Prop where
+  /-- Decompositions exist in all rows. -/
+  decomposition (a : α) : (κ a).HaveLebesgueDecomposition (η a)
+  /-- The unique singular measures vary measurably. -/
+  measurable_rows : Measurable fun a ↦
+    have := decomposition a
+    (κ a).singularPart (η a)
 
-lemma measurable_singularPart_fun (κ η : Kernel α γ) :
-    Measurable (fun p : α × γ ↦ ENNReal.monus (ENNReal.ofReal (rnDerivAux κ (κ + η) p.1 p.2))
-      (ENNReal.ofReal (1 - rnDerivAux κ (κ + η) p.1 p.2) * rnDeriv κ η p.1 p.2)) := by fun_prop
+/-- The singular kernel with the canonical singular measures as its rows. -/
+noncomputable def singularPart (κ η : Kernel α γ) [h : HasSingularPart κ η] : Kernel α γ :=
+  ⟨fun a ↦ have := h.decomposition a; (κ a).singularPart (η a), h.measurable_rows⟩
 
-lemma measurable_singularPart_fun_right (κ η : Kernel α γ) (a : α) :
-    Measurable (fun x : γ ↦ ENNReal.monus (ENNReal.ofReal (rnDerivAux κ (κ + η) a x))
-      (ENNReal.ofReal (1 - rnDerivAux κ (κ + η) a x) * rnDeriv κ η a x)) := by
-  change Measurable
-    ((fun p : α × γ ↦ ENNReal.monus (ENNReal.ofReal (rnDerivAux κ (κ + η) p.1 p.2))
-      (ENNReal.ofReal (1 - rnDerivAux κ (κ + η) p.1 p.2) * rnDeriv κ η p.1 p.2)) ∘ Prod.mk a)
-  exact (measurable_singularPart_fun κ η).comp measurable_prodMk_left
+/-- A measurable singular support permits the construction of the singular kernel. -/
+theorem IsRNDeriv.hasSingularPart_of_support [IsSFiniteKernel κ]
+    (hf : IsRNDeriv κ η f) {S : Set (α × γ)} (hS : MeasurableSet S)
+    (h : ∀ a, η a (Prod.mk a ⁻¹' S) = 0 ∧
+      (η a).withDensity (f a) = (κ a).restrict (Prod.mk a ⁻¹' S)ᶜ) :
+    HasSingularPart κ η := by
+  have hd (a : α) := (hf.row a).haveLebesgueDecomposition
+  refine ⟨hd, ?_⟩
+  have he (a : α) : (κ a).singularPart (η a) = (κ a).restrict (Prod.mk a ⁻¹' S) := by
+    have hs : MeasurableSet (Prod.mk a ⁻¹' S) := measurable_prodMk_left hS
+    have hsing : η a ⟂ₘ (κ a).restrict (Prod.mk a ⁻¹' S) :=
+      ⟨_, hs, (h a).1, by simp [Measure.restrict_apply hs.compl]⟩
+    refine (Measure.eq_singularPart (hf.measurable_row a) hsing.symm ?_).symm
+    rw [(h a).2, Measure.restrict_add_restrict_compl hs]
+  refine Measure.measurable_of_measurable_coe _ fun s hs ↦ ?_
+  simp only [he, Measure.restrict_apply hs]
+  have hst : MeasurableSet (Prod.snd ⁻¹' s : Set (α × γ)) := measurable_snd hs
+  exact Kernel.measurable_kernel_prodMk_left (κ := κ) (hst.inter hS)
 
-lemma singularPart_compl_mutuallySingularSetSlice (κ η : Kernel α γ) [IsSFiniteKernel κ]
-    [IsSFiniteKernel η] (a : α) :
-    singularPart κ η a (mutuallySingularSetSlice κ η a)ᶜ = 0 := by
-  rw [singularPart, Kernel.withDensity_apply', lintegral_eq_zero_iff, EventuallyEq,
-    ae_restrict_iff]
-  rotate_left
-  · exact measurableSet_preimage (measurable_singularPart_fun_right κ η a)
-      (measurableSet_singleton _)
-  · exact measurable_singularPart_fun_right κ η a
-  refine ae_of_all _ (fun x hx ↦ ?_)
-  simp only [mem_compl_iff, mutuallySingularSetSlice, mem_ofPred, not_le] at hx
-  rw [rnDeriv_def, ENNReal.extendedDiv_eq_mul_inv, mul_left_comm,
-    ENNReal.mul_inv_cancel (ENNReal.ofReal_pos.mpr (sub_pos.mpr hx)).ne' ENNReal.ofReal_ne_top,
-    mul_one, ENNReal.monus_self, Pi.zero_apply]
+-- See note [lower instance priority].
+instance (priority := 100) hasSingularPart_of_isFiniteKernel
+    [SigmaAlgebra.CountableOrCountablyGenerated α γ] [IsFiniteKernel κ] [IsFiniteKernel η] :
+    HasSingularPart κ η := by
+  obtain ⟨_, hf, _, hS, hs⟩ := exists_isRNDeriv_support κ η
+  exact hf.hasSingularPart_of_support hS hs
 
-lemma singularPart_of_subset_compl_mutuallySingularSetSlice [IsSFiniteKernel κ]
-    [IsFiniteKernel η] {a : α} {s : Set γ} (hs : s ⊆ (mutuallySingularSetSlice κ η a)ᶜ) :
-    singularPart κ η a s = 0 :=
-  measure_mono_null hs (singularPart_compl_mutuallySingularSetSlice κ η a)
+section Singular
 
-lemma singularPart_of_subset_mutuallySingularSetSlice [IsFiniteKernel κ]
-    [IsFiniteKernel η] {a : α} {s : Set γ} (hsm : MeasurableSet s)
-    (hs : s ⊆ mutuallySingularSetSlice κ η a) :
-    singularPart κ η a s = κ a s := by
-  have hs' : ∀ x ∈ s, 1 ≤ rnDerivAux κ (κ + η) a x := fun _ hx ↦ hs hx
-  rw [singularPart, Kernel.withDensity_apply']
-  calc
-    ∫⁻ x in s, ENNReal.monus (ENNReal.ofReal (rnDerivAux κ (κ + η) a x))
-      (ENNReal.ofReal (1 - rnDerivAux κ (κ + η) a x) * rnDeriv κ η a x) ∂(κ + η) a
-    = ∫⁻ _ in s, 1 ∂(κ + η) a := by
-        refine setLIntegral_congr_fun_ae hsm ?_
-        have h_le : κ ≤ κ + η := le_add_of_nonneg_right bot_le
-        filter_upwards [rnDerivAux_le_one h_le] with x hx hxs
-        have h_eq_one : rnDerivAux κ (κ + η) a x = 1 := le_antisymm hx (hs' x hxs)
-        simp [h_eq_one]
-  _ = (κ + η) a s := by simp
-  _ = κ a s := by
-        suffices η a s = 0 by simp [this]
-        exact measure_mono_null hs (measure_mutuallySingularSetSlice κ η a)
+variable [h : HasSingularPart κ η]
 
-lemma withDensity_rnDeriv_mutuallySingularSetSlice (κ η : Kernel α γ) [IsFiniteKernel κ]
-    [IsFiniteKernel η] (a : α) :
-    (withDensity η (rnDeriv κ η)) a
-      (mutuallySingularSetSlice κ η a) = 0 := by
-  rw [Kernel.withDensity_apply']
-  · exact setLIntegral_measure_zero _ _ (measure_mutuallySingularSetSlice κ η a)
+theorem mutuallySingular_singularPart (κ η : Kernel α γ) [h : HasSingularPart κ η] (a : α) :
+    κ.singularPart η a ⟂ₘ η a := by
+  have := h.decomposition a
+  exact Measure.mutuallySingular_singularPart (κ a) (η a)
 
-lemma withDensity_rnDeriv_of_subset_mutuallySingularSetSlice [IsFiniteKernel κ]
-    [IsFiniteKernel η] {a : α} {s : Set γ}
-    (hs : s ⊆ mutuallySingularSetSlice κ η a) :
-    (withDensity η (rnDeriv κ η)) a s = 0 :=
-  measure_mono_null hs (withDensity_rnDeriv_mutuallySingularSetSlice κ η a)
+theorem singularPart_eq_zero_iff_absolutelyContinuous {a : α} :
+    κ.singularPart η a = 0 ↔ κ a ≪ η a := by
+  have := h.decomposition a
+  exact Measure.singularPart_eq_zero _ _
 
-lemma withDensity_rnDeriv_of_subset_compl_mutuallySingularSetSlice
-    [IsFiniteKernel κ] [IsFiniteKernel η] {a : α} {s : Set γ} (hsm : MeasurableSet s)
-    (hs : s ⊆ (mutuallySingularSetSlice κ η a)ᶜ) :
-    (withDensity η (rnDeriv κ η)) a s =
-      κ a s := by
-  let f₁ : α → γ → ℝ≥0∞ :=
-    fun a x ↦ Real.toNNReal (1 - rnDerivAux κ (κ + η) a x)
-  have hf₁ : Measurable (Function.uncurry f₁) := by fun_prop
-  have h₁ : Measurable fun a ↦ ((κ + η) a).withDensity (f₁ a) :=
-    Kernel.measurable_withDensity hf₁
-  have hbase : withDensity (κ + η) f₁ h₁ = η := by
-    simpa [f₁] using withDensity_one_sub_rnDerivAux κ η
-  have h₂ : Measurable fun a ↦ ((withDensity (κ + η) f₁ h₁) a).withDensity (rnDeriv κ η a) := by
-    rw [hbase]
-    exact Kernel.measurable_withDensity (measurable_rnDeriv κ η)
-  have : withDensity η (rnDeriv κ η)
-      = withDensity (withDensity (κ + η) f₁ h₁) (rnDeriv κ η) h₂ := by
-    ext1 a
-    have ha := congrArg (fun ξ : Kernel α γ ↦ ξ a) hbase
-    exact congrArg (fun m : Measure γ ↦ m.withDensity (rnDeriv κ η a)) ha.symm
-  rw [this, ← withDensity_mul (hf := h₁) (hg := h₂)
-      (fun _ ↦ by fun_prop) (fun _ ↦ by fun_prop), Kernel.withDensity_apply']
-  have hs' : ∀ x ∈ s, rnDerivAux κ (κ + η) a x < 1 := by
-    simp_rw [← notMem_mutuallySingularSetSlice]
-    exact fun x hx hx_mem ↦ hs hx hx_mem
-  calc
-    ∫⁻ x in s, ↑(Real.toNNReal (1 - rnDerivAux κ (κ + η) a x)) * rnDeriv κ η a x ∂(κ + η) a
-  _ = ∫⁻ x in s, ENNReal.ofReal (rnDerivAux κ (κ + η) a x) ∂(κ + η) a := by
-      refine setLIntegral_congr_fun hsm (fun x hx ↦ ?_)
-      rw [ofNNReal_toNNReal, rnDeriv_def, ENNReal.extendedDiv_eq_mul_inv, mul_left_comm,
-        ENNReal.mul_inv_cancel (ENNReal.ofReal_pos.mpr (sub_pos.mpr (hs' x hx))).ne'
-          ENNReal.ofReal_ne_top, mul_one]
-  _ = κ a s := setLIntegral_rnDerivAux κ η a hsm
+theorem IsRNDeriv.decompose (hf : IsRNDeriv κ η f) (a : α) :
+    κ a = κ.singularPart η a + (η a).withDensity (f a) := by
+  have := h.decomposition a
+  exact (hf.row a).decomposition
 
-/-- The singular part of `κ` with respect to `η` is mutually singular with `η`. -/
-lemma mutuallySingular_singularPart (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η]
-    (a : α) :
-    singularPart κ η a ⟂ₘ η a := by
-  symm
-  exact ⟨mutuallySingularSetSlice κ η a, measurableSet_mutuallySingularSetSlice κ η a,
-    measure_mutuallySingularSetSlice κ η a, singularPart_compl_mutuallySingularSetSlice κ η a⟩
+theorem IsRNDeriv.add_singularPart [IsSFiniteKernel η] (hf : IsRNDeriv κ η f) :
+    η.withDensity f (measurable_withDensity hf.measurable) + κ.singularPart η = κ := by
+  ext1 a
+  rw [add_apply, Kernel.withDensity_apply, add_comm]
+  exact (hf.decompose a).symm
 
-/-- Lebesgue decomposition of a finite kernel `κ` with respect to another one `η`.
-`κ` is the sum of an absolutely continuous part `withDensity η (rnDeriv κ η)` and a singular part
-`singularPart κ η`. -/
-lemma rnDeriv_add_singularPart (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η] :
-    withDensity η (rnDeriv κ η) + singularPart κ η = κ := by
-  ext a s hs
-  rw [← inter_union_sdiff s (mutuallySingularSetSlice κ η a)]
-  simp only [FunLike.coe_add, Pi.add_apply, Measure.coe_add]
-  have hm := measurableSet_mutuallySingularSetSlice κ η a
-  simp only [measure_union (Disjoint.mono inter_subset_right le_rfl disjoint_sdiff_right)
-    (hs.diff hm)]
-  rw [singularPart_of_subset_mutuallySingularSetSlice (hs.inter hm) inter_subset_right,
-    singularPart_of_subset_compl_mutuallySingularSetSlice (sdiff_subset_iff.mpr (by simp)),
-    add_zero, withDensity_rnDeriv_of_subset_mutuallySingularSetSlice inter_subset_right,
-    zero_add, withDensity_rnDeriv_of_subset_compl_mutuallySingularSetSlice (hs.diff hm)
-      (sdiff_subset_iff.mpr (by simp)), add_comm]
+instance [IsFiniteKernel κ] : IsFiniteKernel (κ.singularPart η) := by
+  refine isFiniteKernel_of_le (κ := κ.singularPart η) (ν := κ) fun a ↦ ?_
+  have := h.decomposition a
+  exact Measure.singularPart_le _ _
 
-section EqZeroIff
+end Singular
 
-lemma singularPart_eq_zero_iff_apply_eq_zero (κ η : Kernel α γ) [IsSFiniteKernel κ]
-    [IsSFiniteKernel η] (a : α) :
-    singularPart κ η a = 0 ↔ singularPart κ η a (mutuallySingularSetSlice κ η a) = 0 := by
-  rw [← Measure.measure_univ_eq_zero]
-  have : univ = (mutuallySingularSetSlice κ η a) ∪ (mutuallySingularSetSlice κ η a)ᶜ := by simp
-  rw [this, measure_union disjoint_compl_right (measurableSet_mutuallySingularSetSlice κ η a).compl,
-    singularPart_compl_mutuallySingularSetSlice, add_zero]
+theorem IsRNDeriv.withDensity_le (hf : IsRNDeriv κ η f) (a : α) :
+    (η a).withDensity (f a) ≤ κ a := by
+  have := (hf.row a).haveLebesgueDecomposition
+  rw [(hf.row a).withDensity_eq]
+  exact Measure.acPart_le _ _
 
-lemma withDensity_rnDeriv_eq_zero_iff_apply_eq_zero (κ η : Kernel α γ) [IsFiniteKernel κ]
-    [IsFiniteKernel η] (a : α) :
-    (withDensity η (rnDeriv κ η)) a = 0
-      ↔ (withDensity η (rnDeriv κ η)) a
-          (mutuallySingularSetSlice κ η a)ᶜ = 0 := by
-  rw [← Measure.measure_univ_eq_zero]
-  have : univ = (mutuallySingularSetSlice κ η a) ∪ (mutuallySingularSetSlice κ η a)ᶜ := by simp
-  rw [this, measure_union disjoint_compl_right (measurableSet_mutuallySingularSetSlice κ η a).compl,
-    withDensity_rnDeriv_mutuallySingularSetSlice, zero_add]
+theorem IsRNDeriv.withDensity_eq_of_ac (hf : IsRNDeriv κ η f) {a : α} (h : κ a ≪ η a) :
+    (η a).withDensity (f a) = κ a :=
+  (hf.row a).withDensity_eq_of_ac h
 
-lemma singularPart_eq_zero_iff_absolutelyContinuous (κ η : Kernel α γ)
-    [IsFiniteKernel κ] [IsFiniteKernel η] (a : α) :
-    singularPart κ η a = 0 ↔ κ a ≪ η a := by
-  conv_rhs => rw [← rnDeriv_add_singularPart κ η, add_apply]
-  refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
-  · rw [h, add_zero]
-    exact withDensity_absolutelyContinuous _ _
-  rw [Measure.AbsolutelyContinuous.add_left_iff] at h
-  exact Measure.eq_zero_of_absolutelyContinuous_of_mutuallySingular h.2
-    (mutuallySingular_singularPart _ _ _)
+theorem IsRNDeriv.withDensity_eq_zero_of_mutuallySingular (hf : IsRNDeriv κ η f)
+    {a : α} (h : κ a ⟂ₘ η a) : (η a).withDensity (f a) = 0 :=
+  Measure.eq_zero_of_absolutelyContinuous_of_mutuallySingular
+    (MeasureTheory.withDensity_absolutelyContinuous _ _)
+    (h.mono_ac (Measure.absolutelyContinuous_of_le (hf.withDensity_le a)) .rfl)
 
-lemma withDensity_rnDeriv_eq_zero_iff_mutuallySingular (κ η : Kernel α γ)
-    [IsFiniteKernel κ] [IsFiniteKernel η] (a : α) :
-    (withDensity η (rnDeriv κ η)) a = 0
-      ↔ κ a ⟂ₘ η a := by
-  conv_rhs => rw [← rnDeriv_add_singularPart κ η, add_apply]
-  refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
-  · rw [h, zero_add]
-    exact mutuallySingular_singularPart _ _ _
-  rw [Measure.MutuallySingular.add_left_iff] at h
-  rw [← Measure.MutuallySingular.self_iff]
-  exact h.1.mono_ac Measure.AbsolutelyContinuous.rfl
-    (withDensity_absolutelyContinuous (κ := η) (rnDeriv κ η) a)
+theorem IsRNDeriv.setLIntegral (hf : IsRNDeriv κ η f) {a : α} (h : κ a ≪ η a)
+    {s : Set γ} (hs : MeasurableSet s) : ∫⁻ x in s, f a x ∂η a = κ a s := by
+  rw [← MeasureTheory.withDensity_apply _ hs, hf.withDensity_eq_of_ac h]
 
-lemma singularPart_eq_zero_iff_measure_eq_zero (κ η : Kernel α γ)
-    [IsFiniteKernel κ] [IsFiniteKernel η] (a : α) :
-    singularPart κ η a = 0 ↔ κ a (mutuallySingularSetSlice κ η a) = 0 := by
-  have h_eq_add := rnDeriv_add_singularPart κ η
-  simp_rw [Kernel.ext_iff, Measure.ext_iff] at h_eq_add
-  specialize h_eq_add a (mutuallySingularSetSlice κ η a)
-    (measurableSet_mutuallySingularSetSlice κ η a)
-  simp only [FunLike.coe_add, Pi.add_apply, Measure.coe_add,
-    withDensity_rnDeriv_mutuallySingularSetSlice κ η, zero_add] at h_eq_add
-  rw [← h_eq_add]
-  exact singularPart_eq_zero_iff_apply_eq_zero κ η a
+theorem IsRNDeriv.withDensity_eq_zero_iff_mutuallySingular (hf : IsRNDeriv κ η f) (a : α) :
+    (η a).withDensity (f a) = 0 ↔ κ a ⟂ₘ η a := by
+  refine ⟨fun h ↦ ?_, hf.withDensity_eq_zero_of_mutuallySingular⟩
+  obtain ⟨s, hs, he⟩ := (hf.row a).exists_singular
+  rw [he, h, add_zero]
+  exact hs
 
-lemma withDensity_rnDeriv_eq_zero_iff_measure_eq_zero (κ η : Kernel α γ)
-    [IsFiniteKernel κ] [IsFiniteKernel η] (a : α) :
-    (withDensity η (rnDeriv κ η)) a = 0
-      ↔ κ a (mutuallySingularSetSlice κ η a)ᶜ = 0 := by
-  have h_eq_add := rnDeriv_add_singularPart κ η
-  simp_rw [Kernel.ext_iff, Measure.ext_iff] at h_eq_add
-  specialize h_eq_add a (mutuallySingularSetSlice κ η a)ᶜ
-    (measurableSet_mutuallySingularSetSlice κ η a).compl
-  simp only [FunLike.coe_add, Pi.add_apply, Measure.coe_add,
-    singularPart_compl_mutuallySingularSetSlice κ η, add_zero] at h_eq_add
-  rw [← h_eq_add]
-  exact withDensity_rnDeriv_eq_zero_iff_apply_eq_zero κ η a
-
-end EqZeroIff
-
-/-- The set of points `a : α` such that `κ a ≪ η a` is measurable. -/
 @[measurability]
-lemma measurableSet_absolutelyContinuous (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η] :
+lemma measurableSet_absolutelyContinuous (κ η : Kernel α γ) [HasSingularPart κ η] :
     MeasurableSet {a | κ a ≪ η a} := by
-  simp_rw [← singularPart_eq_zero_iff_absolutelyContinuous,
-    singularPart_eq_zero_iff_measure_eq_zero]
-  exact measurable_kernel_prodMk_left (measurableSet_mutuallySingularSet κ η)
+  simp_rw [← singularPart_eq_zero_iff_absolutelyContinuous, ← Measure.measure_univ_eq_zero]
+  exact (κ.singularPart η).measurable_coe .univ (measurableSet_singleton 0)
+
+@[measurability]
+lemma measurableSet_mutuallySingular (κ η : Kernel α γ) [HasUniqueRNDeriv κ η]
+    [IsSFiniteKernel η] : MeasurableSet {a | κ a ⟂ₘ η a} := by
+  obtain ⟨_, hf⟩ := HasUniqueRNDeriv.exists_isRNDeriv (κ := κ) (η := η)
+  simp_rw [← hf.withDensity_eq_zero_iff_mutuallySingular, ← Measure.measure_univ_eq_zero]
+  exact (η.withDensity _ (measurable_withDensity hf.measurable)).measurable_coe .univ
     (measurableSet_singleton 0)
 
-/-- The set of points `a : α` such that `κ a ⟂ₘ η a` is measurable. -/
-@[measurability]
-lemma measurableSet_mutuallySingular (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η] :
-    MeasurableSet {a | κ a ⟂ₘ η a} := by
-  simp_rw [← withDensity_rnDeriv_eq_zero_iff_mutuallySingular,
-    withDensity_rnDeriv_eq_zero_iff_measure_eq_zero]
-  exact measurable_kernel_prodMk_left (measurableSet_mutuallySingularSet κ η).compl
-    (measurableSet_singleton 0)
+/-- The germ in a row agrees with the ordinary derivative whenever the latter is unique. -/
+lemma rnDeriv_eq_rnDeriv_measure [HasUniqueRNDeriv κ η] (a : α)
+    [(κ a).HasUniqueRNDeriv (η a)] : κ.rnDeriv η a = (κ a).rnDeriv (η a) := by
+  obtain ⟨f, hf⟩ := exists_isRNDeriv κ η
+  exact Germ.eq_of_mem (hf.mem_rnDeriv a) (hf.row a).mem_rnDeriv
+
+lemma singularPart_eq_singularPart_measure [HasSingularPart κ η] (a : α)
+    [(κ a).HaveLebesgueDecomposition (η a)] :
+    κ.singularPart η a = (κ a).singularPart (η a) := by
+  rw [singularPart]
+  rfl
 
 @[simp]
-lemma singularPart_self (κ : Kernel α γ) [IsFiniteKernel κ] : κ.singularPart κ = 0 := by
-  ext : 1; rw [zero_apply, singularPart_eq_zero_iff_absolutelyContinuous]
+lemma singularPart_self (κ : Kernel α γ) [HasSingularPart κ κ] : κ.singularPart κ = 0 := by
+  ext1 a
+  rw [zero_apply, singularPart_eq_zero_iff_absolutelyContinuous]
 
-section Unique
+lemma IsRNDeriv.of_withDensity [IsSFiniteKernel η] (hf : Measurable (Function.uncurry f)) :
+    (η.withDensity f (measurable_withDensity hf)).IsRNDeriv η f :=
+  ⟨hf, fun _ ↦ Measure.IsRNDeriv.of_withDensity _ (hf.comp measurable_prodMk_left)⟩
 
-variable {ξ : Kernel α γ} {f : α → γ → ℝ≥0∞} [IsFiniteKernel η]
+lemma IsRNDeriv.self (κ : Kernel α γ) : κ.IsRNDeriv κ 1 :=
+  ⟨measurable_const, fun a ↦ Measure.IsRNDeriv.self (κ a)⟩
 
-omit hαγ in
-lemma eq_rnDeriv_measure (hf : Measurable (Function.uncurry f))
-    (h : κ = η.withDensity f + ξ) (a : α) (hξ : ξ a ⟂ₘ η a) :
-    f a =ᵐ[η a] ∂(κ a)/∂(η a) := by
-  have : κ a = ξ a + (η a).withDensity (f a) := by
-    rw [h, add_apply, η.withDensity_apply, add_comm]
-  exact (κ a).eq_rnDeriv₀ (hf.comp measurable_prodMk_left).aemeasurable hξ this
+lemma IsRNDeriv.singularPart (κ η : Kernel α γ) [HasSingularPart κ η] :
+    (κ.singularPart η).IsRNDeriv η 0 :=
+  ⟨measurable_const, fun a ↦
+    Measure.IsRNDeriv.of_mutuallySingular (mutuallySingular_singularPart κ η a)⟩
 
-omit hαγ in
-lemma eq_singularPart_measure (hf : Measurable (Function.uncurry f))
-    (h : κ = η.withDensity f + ξ) (a : α) (hξ : ξ a ⟂ₘ η a) :
-    ξ a = (κ a).singularPart (η a) := by
-  have : κ a = ξ a + (η a).withDensity (f a) := by
-    rw [h, add_apply, η.withDensity_apply, add_comm]
-  exact (κ a).eq_singularPart (hf.comp measurable_prodMk_left) hξ this
+lemma IsRNDeriv.of_eq_add {ξ : Kernel α γ} (hf : Measurable (Function.uncurry f))
+    {hm : Measurable fun a ↦ (η a).withDensity (f a)}
+    (he : κ = η.withDensity f hm + ξ) (hs : ∀ a, ξ a ⟂ₘ η a) : IsRNDeriv κ η f := by
+  refine ⟨hf, fun a ↦ ⟨hf.comp measurable_prodMk_left, ξ a, hs a, ?_⟩⟩
+  rw [he, add_apply, Kernel.withDensity_apply, add_comm]
 
-variable [IsFiniteKernel κ] {a : α}
+lemma eq_singularPart [HasSingularPart κ η] {ξ : Kernel α γ}
+    (hf : Measurable (Function.uncurry f)) {hm : Measurable fun a ↦ (η a).withDensity (f a)}
+    (he : κ = η.withDensity f hm + ξ) (a : α) (hs : ξ a ⟂ₘ η a) :
+    ξ a = κ.singularPart η a := by
+  have := HasSingularPart.decomposition (κ := κ) (η := η) a
+  rw [singularPart_eq_singularPart_measure]
+  refine Measure.eq_singularPart (show Measurable (f a) from hf.comp measurable_prodMk_left) hs ?_
+  rw [he, add_apply, Kernel.withDensity_apply, add_comm]
 
-lemma rnDeriv_eq_rnDeriv_measure : rnDeriv κ η a =ᵐ[η a] ∂(κ a)/∂(η a) :=
-  eq_rnDeriv_measure (measurable_rnDeriv κ η) (rnDeriv_add_singularPart κ η).symm a
-    (mutuallySingular_singularPart κ η a)
+lemma IsRNDeriv.isFiniteKernel_withDensity [IsFiniteKernel κ] (hf : IsRNDeriv κ η f)
+    {hm : Measurable fun a ↦ (η a).withDensity (f a)} :
+    IsFiniteKernel (η.withDensity f hm) :=
+  isFiniteKernel_of_le (ν := κ) (fun a ↦ hf.withDensity_le a)
 
-lemma singularPart_eq_singularPart_measure : singularPart κ η a = (κ a).singularPart (η a) :=
-  eq_singularPart_measure (measurable_rnDeriv κ η) (rnDeriv_add_singularPart κ η).symm a
-    (mutuallySingular_singularPart κ η a)
+/-- Absolute continuity makes the density positive almost everywhere under the numerator. -/
+lemma IsRNDeriv.pos (hf : IsRNDeriv κ η f) {a : α} (ha : κ a ≪ η a) :
+    ∀ᵐ x ∂κ a, 0 < f a x := (hf.row a).pos ha
 
-lemma eq_rnDeriv (hf : Measurable (Function.uncurry f))
-    (h : κ = η.withDensity f + ξ) (a : α) (hξ : ξ a ⟂ₘ η a) :
-    f a =ᵐ[η a] rnDeriv κ η a :=
-  (eq_rnDeriv_measure hf h a hξ).trans rnDeriv_eq_rnDeriv_measure.symm
+lemma IsRNDeriv.setLIntegral_le (hf : IsRNDeriv κ η f) (a : α) (s : Set γ) :
+    ∫⁻ x in s, f a x ∂η a ≤ κ a s := (hf.row a).setLIntegral_le s
 
-lemma eq_singularPart (hf : Measurable (Function.uncurry f))
-    (h : κ = η.withDensity f + ξ) (a : α) (hξ : ξ a ⟂ₘ η a) :
-    ξ a = singularPart κ η a :=
-  (eq_singularPart_measure hf h a hξ).trans singularPart_eq_singularPart_measure.symm
+lemma IsRNDeriv.lintegral (hf : IsRNDeriv κ η f) {a : α} (ha : κ a ≪ η a) :
+    ∫⁻ x, f a x ∂η a = κ a univ := (hf.row a).lintegral_eq ha
 
-end Unique
+lemma IsRNDeriv.eq_one_iff_eq (hf : IsRNDeriv κ η f) {a : α} [(κ a).HasUniqueRNDeriv (η a)]
+    (ha : κ a ≪ η a) : f a =ᵐ[η a] 1 ↔ κ a = η a := (hf.row a).eq_one_iff_eq ha
 
-instance [hκ : IsFiniteKernel κ] [IsFiniteKernel η] :
-    IsFiniteKernel (withDensity η (rnDeriv κ η)) := by
-  refine ⟨κ.bound, κ.bound_lt_top, fun a ↦ ?_⟩
-  rw [Kernel.withDensity_apply', setLIntegral_univ]
-  rw [lintegral_congr_ae rnDeriv_eq_rnDeriv_measure]
-  exact Measure.lintegral_rnDeriv_le.trans (measure_le_bound _ _ _)
+/-- Measurability of the family of singular measures follows from the kernel domain. -/
+lemma measurable_singularPart (κ η : Kernel α γ) [h : HasSingularPart κ η] :
+    Measurable fun a ↦
+      have := h.decomposition a
+      (κ a).singularPart (η a) :=
+  h.measurable_rows
 
-instance [hκ : IsFiniteKernel κ] [IsFiniteKernel η] : IsFiniteKernel (singularPart κ η) := by
-  refine ⟨κ.bound, κ.bound_lt_top, fun a ↦ ?_⟩
-  have h : (withDensity η (rnDeriv κ η)) a univ +
-      singularPart κ η a univ = κ a univ := by
-    conv_rhs => rw [← rnDeriv_add_singularPart κ η]
-    simp
-  exact (self_le_add_left _ _).trans (h.le.trans (measure_le_bound _ _ _))
+lemma IsRNDeriv.ae_lt_top (hf : IsRNDeriv κ η f) (a : α) [SigmaFinite (κ a)] :
+    ∀ᵐ x ∂η a, f a x < ∞ := (hf.row a).ae_lt_top
 
-/-- For two kernels `κ, η`, the singular part of `κ a` with respect to `η a` is a measurable
-function of `a`. -/
-lemma measurable_singularPart (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η] :
-    Measurable (fun a ↦ (κ a).singularPart (η a)) := by
-  refine Measure.measurable_of_measurable_coe _ (fun s hs ↦ ?_)
-  simp_rw [← κ.singularPart_eq_singularPart_measure, κ.singularPart_def η]
-  exact Kernel.measurable_coe _ hs
-
-lemma rnDeriv_self (κ : Kernel α γ) [IsFiniteKernel κ] (a : α) : rnDeriv κ κ a =ᵐ[κ a] 1 :=
-  (κ.rnDeriv_eq_rnDeriv_measure).trans (κ a).rnDeriv_self
-
-lemma rnDeriv_singularPart (κ ν : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel ν] (a : α) :
-    rnDeriv (singularPart κ ν) ν a =ᵐ[ν a] 0 := by
-  filter_upwards [(singularPart κ ν).rnDeriv_eq_rnDeriv_measure,
-    (Measure.rnDeriv_eq_zero _ _).mpr (mutuallySingular_singularPart κ ν a)] with x h1 h2
-  rw [h1, h2]
-
-lemma rnDeriv_lt_top (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η] {a : α} :
-    ∀ᵐ x ∂(η a), rnDeriv κ η a x < ∞ := by
-  filter_upwards [κ.rnDeriv_eq_rnDeriv_measure, (κ a).rnDeriv_ne_top _]
-    with x heq htop using heq ▸ htop.lt_top
-
-lemma rnDeriv_ne_top (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η] {a : α} :
-    ∀ᵐ x ∂(η a), rnDeriv κ η a x ≠ ∞ := by
-  filter_upwards [κ.rnDeriv_lt_top η] with a h using h.ne
-
-lemma rnDeriv_pos [IsFiniteKernel κ] [IsFiniteKernel η] {a : α} (ha : κ a ≪ η a) :
-    ∀ᵐ x ∂(κ a), 0 < rnDeriv κ η a x := by
-  filter_upwards [ha.ae_le κ.rnDeriv_eq_rnDeriv_measure, Measure.rnDeriv_pos ha]
-    with x heq hpos using heq ▸ hpos
-
-lemma rnDeriv_toReal_pos [IsFiniteKernel κ] [IsFiniteKernel η] {a : α} (h : κ a ≪ η a) :
-    ∀ᵐ x ∂(κ a), 0 < (rnDeriv κ η a x).toReal := by
-  filter_upwards [rnDeriv_pos h, h.ae_le (rnDeriv_ne_top κ _)] with x h0 htop
+lemma IsRNDeriv.toReal_pos (hf : IsRNDeriv κ η f) {a : α} [SigmaFinite (κ a)]
+    (h : κ a ≪ η a) : ∀ᵐ x ∂κ a, 0 < (f a x).toReal := by
+  filter_upwards [hf.pos h, h.ae_le (hf.ae_ne_top a)] with x h0 htop
   simp_all only [pos_iff_ne_zero, ne_eq, ENNReal.toReal_pos, not_false_eq_true]
 
-lemma rnDeriv_add (κ ν η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel ν] [IsFiniteKernel η]
-    (a : α) :
-    rnDeriv (κ + ν) η a =ᵐ[η a] rnDeriv κ η a + rnDeriv ν η a := by
-  filter_upwards [(κ + ν).rnDeriv_eq_rnDeriv_measure, κ.rnDeriv_eq_rnDeriv_measure,
-    ν.rnDeriv_eq_rnDeriv_measure, (κ a).rnDeriv_add (ν a) (η a)] with x h1 h2 h3 h4
-  simp [h1, h2, h3, h4]
+lemma IsRNDeriv.add {ξ : Kernel α γ} (hf : IsRNDeriv κ η f) (hg : IsRNDeriv ξ η g) :
+    (κ + ξ).IsRNDeriv η (f + g) :=
+  ⟨hf.measurable.add hg.measurable, fun a ↦ (hf.row a).add (hg.row a)⟩
 
-lemma setLIntegral_rnDeriv_le {κ η : Kernel α γ} [IsFiniteKernel κ] [IsFiniteKernel η]
-    {a : α} {s : Set γ} (hs : MeasurableSet s) :
-    ∫⁻ c in s, κ.rnDeriv η a c ∂η a ≤ κ a s := by
-  rw [setLIntegral_congr_fun_ae hs ((κ.rnDeriv_eq_rnDeriv_measure).mono (fun x hx _ ↦ hx)),
-    ← withDensity_apply' _ s]
-  exact (κ a).withDensity_rnDeriv_le _ _
+lemma rnDeriv_add (κ ξ η : Kernel α γ) [κ.HasUniqueRNDeriv η] [ξ.HasUniqueRNDeriv η]
+    [(κ + ξ).HasUniqueRNDeriv η] (a : α) :
+    (κ + ξ).rnDeriv η a = κ.rnDeriv η a + ξ.rnDeriv η a := by
+  obtain ⟨f, hf, hm⟩ := exists_isRNDeriv_mem κ η
+  obtain ⟨g, hg, hn⟩ := exists_isRNDeriv_mem ξ η
+  rw [← Germ.mem_def.1 (hm a), ← Germ.mem_def.1 (hn a), ← Germ.coe_add]
+  exact (Germ.mem_def.1 ((hf.add hg).mem_rnDeriv a)).symm
 
-lemma setLIntegral_rnDeriv {κ η : Kernel α γ} [IsFiniteKernel κ] [IsFiniteKernel η]
-    {a : α} (h : κ a ≪ η a) {s : Set γ} (hs : MeasurableSet s) :
-    ∫⁻ c in s, κ.rnDeriv η a c ∂η a = κ a s := by
-  rw [setLIntegral_congr_fun_ae hs ((κ.rnDeriv_eq_rnDeriv_measure).mono (fun x hx _ ↦ hx)),
-    ← withDensity_apply _ hs, (κ a).withDensity_rnDeriv_eq _ h]
+lemma rnDeriv_self (κ : Kernel α γ) [κ.HasUniqueRNDeriv κ] (a : α) :
+    κ.rnDeriv κ a = 1 :=
+  (Germ.mem_def.1 ((IsRNDeriv.self κ).mem_rnDeriv a)).symm
 
-lemma lintegral_rnDeriv {κ η : Kernel α γ} [IsFiniteKernel κ] [IsFiniteKernel η]
-    {a : α} (h : κ a ≪ η a) :
-    ∫⁻ c, κ.rnDeriv η a c ∂η a = κ a univ := by
-  rw [← setLIntegral_univ, setLIntegral_rnDeriv h MeasurableSet.univ]
+lemma rnDeriv_singularPart (κ η : Kernel α γ) [κ.HasSingularPart η]
+    [(κ.singularPart η).HasUniqueRNDeriv η] (a : α) :
+    (κ.singularPart η).rnDeriv η a = 0 :=
+  (Germ.mem_def.1 ((IsRNDeriv.singularPart κ η).mem_rnDeriv a)).symm
 
-lemma withDensity_rnDeriv_le (κ η : Kernel α γ) [IsFiniteKernel κ] [IsFiniteKernel η] (a : α) :
-    (η.withDensity (κ.rnDeriv η)) a ≤ κ a := by
-  refine Measure.le_intro (fun s hs _ ↦ ?_)
-  rw [Kernel.withDensity_apply']
-  exact setLIntegral_rnDeriv_le hs
-
-lemma withDensity_rnDeriv_eq [IsFiniteKernel κ] [IsFiniteKernel η] {a : α} (h : κ a ≪ η a) :
-    (η.withDensity (κ.rnDeriv η)) a = κ a := by
-  rw [Kernel.withDensity_apply]
-  have h_ae := κ.rnDeriv_eq_rnDeriv_measure (η := η) (a := a)
-  rw [MeasureTheory.withDensity_congr_ae h_ae, (κ a).withDensity_rnDeriv_eq _ h]
-
-lemma rnDeriv_withDensity [IsFiniteKernel κ] {f : α → γ → ℝ≥0∞}
-    (hf : Measurable (Function.uncurry f)) [IsFiniteKernel (withDensity κ f)] (a : α) :
-    (κ.withDensity f).rnDeriv κ a =ᵐ[κ a] f a := by
-  have h_ae := (κ.withDensity f).rnDeriv_eq_rnDeriv_measure (η := κ) (a := a)
-  have hf' : ∀ a, Measurable (f a) := fun _ ↦ hf.of_uncurry_left
-  filter_upwards [h_ae, (κ a).rnDeriv_withDensity (hf' a)] with x hx1 hx2
-  rw [hx1, κ.withDensity_apply, hx2]
-
-lemma rnDeriv_eq_one_iff_eq [IsFiniteKernel κ] [IsFiniteKernel η] {a : α}
-    (h_ac : κ a ≪ η a) :
-    (∀ᵐ b ∂(η a), κ.rnDeriv η a b = 1) ↔ κ a = η a := by
-  rw [← Measure.rnDeriv_eq_one_iff_eq h_ac]
-  refine eventually_congr ?_
-  filter_upwards [rnDeriv_eq_rnDeriv_measure (κ := κ) (η := η) (a := a)] with c hc
-  rw [hc, Pi.one_apply]
+lemma rnDeriv_withDensity [IsSFiniteKernel κ] (hf : Measurable (Function.uncurry f))
+    [(κ.withDensity f (measurable_withDensity hf)).HasUniqueRNDeriv κ] (a : α) :
+    (κ.withDensity f (measurable_withDensity hf)).rnDeriv κ a = (f a : Germ (ae (κ a)) ℝ≥0∞) :=
+  (Germ.mem_def.1 ((IsRNDeriv.of_withDensity hf).mem_rnDeriv a)).symm
 
 end ProbabilityTheory.Kernel

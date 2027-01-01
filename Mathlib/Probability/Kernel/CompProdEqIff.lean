@@ -8,6 +8,7 @@ module
 public import Mathlib.Probability.Kernel.Composition.AbsolutelyContinuous
 
 import Mathlib.Probability.Kernel.Composition.WithDensity
+import Mathlib.Probability.Kernel.Composition.RadonNikodym
 
 /-!
 # Condition for two kernels to be equal almost everywhere
@@ -41,19 +42,12 @@ private lemma ae_eq_of_compProd_eq_of_isFiniteMeasure [IsFiniteMeasure μ] [IsFi
     [IsFiniteKernel η] (h : μ ⊗ₘ κ = μ ⊗ₘ η) :
     κ =ᵐ[μ] η := by
   have h_ac : ∀ᵐ a ∂μ, κ a ≪ η a := (Measure.absolutelyContinuous_of_eq h).kernel_of_compProd
-  have hκ_eq : ∀ᵐ a ∂μ, κ a = (η.withDensity (κ.rnDeriv η)) a := by
-    filter_upwards [h_ac] with a ha using (Kernel.withDensity_rnDeriv_eq ha).symm
-  suffices ∀ᵐ a ∂μ, ∀ᵐ b ∂(η a), κ.rnDeriv η a b = 1 by
-    filter_upwards [h_ac, this] with a h_ac h using (rnDeriv_eq_one_iff_eq h_ac).mp h
-  refine Measure.ae_ae_of_ae_compProd (p := fun x ↦ κ.rnDeriv η x.1 x.2 = 1) ?_
-  refine ae_eq_of_forall_setLIntegral_eq_of_sigmaFinite (by fun_prop) (by fun_prop) fun s hs _ ↦ ?_
-  simp only [MeasureTheory.lintegral_const, MeasurableSet.univ, Measure.restrict_apply,
-    Set.univ_inter, one_mul]
-  calc ∫⁻ x in s, κ.rnDeriv η x.1 x.2 ∂μ ⊗ₘ η
-  _ = (μ ⊗ₘ κ) s := by
-    rw [Measure.compProd_congr hκ_eq, Measure.compProd_withDensity, withDensity_apply _ hs]
-    fun_prop
-  _ = (μ ⊗ₘ η) s := by rw [h]
+  obtain ⟨f, hf⟩ := Kernel.exists_isRNDeriv κ η
+  have hd := rnDeriv_measure_compProd_right μ hf
+  rw [h] at hd
+  have h1 : ∀ᵐ a ∂μ, ∀ᵐ b ∂η a, f a b = 1 :=
+    Measure.ae_ae_of_ae_compProd (p := fun x ↦ f x.1 x.2 = 1) hd.ae_eq_one_of_self
+  filter_upwards [h_ac, h1] with a ha hfa using ((hf.row a).eq_one_iff_eq ha).mp hfa
 
 /-- Two finite kernels whose composition-products with a σ-finite measure `μ` agree are `μ`-a.e.
 equal. Reweighting `μ` by a positive function with a finite integral reduces this to a finite

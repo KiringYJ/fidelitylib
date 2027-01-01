@@ -377,17 +377,21 @@ lemma gaussianReal_absolutelyContinuous' (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0)
   · exact (measurable_gaussianPDF _ hv).aemeasurable
   · exact ae_of_all _ (fun _ ↦ (gaussianPDF_pos _ hv _).ne')
 
+/-- At positive variance the Gaussian density represents the entire law. -/
 lemma rnDeriv_gaussianReal (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
-    ∂(gaussianReal μ v)/∂volume =ₐₛ gaussianPDF μ v hv := by
-  rw [gaussianReal_of_var_ne_zero _ hv]
-  exact Measure.rnDeriv_withDensity _ (measurable_gaussianPDF μ hv)
+    (gaussianReal μ v).rnDeriv volume = (gaussianPDF μ v hv : (ae volume).Germ ℝ≥0∞) := by
+  have h : (gaussianReal μ v).IsRNDeriv volume (gaussianPDF μ v hv) := by
+    rw [gaussianReal_of_var_ne_zero _ hv]
+    exact .of_withDensity _ (measurable_gaussianPDF μ hv)
+  exact (Filter.Germ.mem_def.mp h.mem_rnDeriv).symm
 
 /-- The degenerate Gaussian distribution is singular with respect to the Lebesgue measure, so its
 Radon-Nikodym derivative vanishes almost everywhere. -/
-lemma rnDeriv_gaussianReal_zero_var (μ : ℝ) : ∂(gaussianReal μ 0)/∂volume =ₐₛ 0 := by
-  rw [gaussianReal_zero_var]
-  refine (Measure.eq_rnDeriv measurable_zero (mutuallySingular_dirac μ volume) ?_).symm
-  rw [withDensity_zero, add_zero]
+lemma rnDeriv_gaussianReal_zero_var (μ : ℝ) : (gaussianReal μ 0).rnDeriv volume = 0 := by
+  have h : (gaussianReal μ 0).IsRNDeriv volume 0 := by
+    rw [gaussianReal_zero_var]
+    exact .of_mutuallySingular (mutuallySingular_dirac μ volume)
+  exact (Filter.Germ.mem_def.mp h.mem_rnDeriv).symm
 
 lemma hasBochnerIntegral_gaussianReal_iff {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     {μ : ℝ} {v : ℝ≥0} {f : ℝ → E} {a : E} (hv : v ≠ 0) :

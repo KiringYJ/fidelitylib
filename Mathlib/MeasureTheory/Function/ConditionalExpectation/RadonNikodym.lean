@@ -7,8 +7,8 @@ module
 
 public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
+public import Mathlib.MeasureTheory.Measure.Decomposition.Lebesgue
 
-import Mathlib.MeasureTheory.Measure.Decomposition.IntegralRNDeriv
 import Mathlib.MeasureTheory.Function.ConditionalExpectation.LebesgueBochner
 import Mathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
 
@@ -20,8 +20,8 @@ expectation of the Radon-Nikodym derivative of the original measures.
 
 ## Main statements
 
-In all statements, `μ` and `ν` are measures with `μ ≪ ν`, and `μ` is s-finite for `condLExp` and
-finite for `condExp`.
+The statements apply to any measurable versions of the indicated derivatives when `μ ≪ ν`.
+The Bochner statements assume that `μ` is finite.
 
 * `isCondLExp_rnDeriv_map`: the Radon-Nikodym derivative `∂(μ.map g)/∂(ν.map g)` of the pushforward
   of measures by a function `g : 𝓧 → 𝓨`, evaluated at `g x`, is a conditional expectation of
@@ -45,54 +45,49 @@ open scoped ENNReal
 namespace MeasureTheory
 
 variable {𝓧 𝓨 : Type*} {m m𝓧 : SigmaAlgebra 𝓧} {m𝓨 : SigmaAlgebra 𝓨} {μ ν : Measure 𝓧}
+  {d : 𝓧 → ℝ≥0∞} {u : 𝓨 → ℝ≥0∞} {v : 𝓧 → ℝ≥0∞}
 
 /-- The Radon-Nikodym derivative `∂(μ.map g)/∂(ν.map g)` of the pushforward of measures by
 a function `g : 𝓧 → 𝓨`, evaluated at `g x`, is a conditional (Lebesgue) expectation of `∂μ/∂ν`
 given the comap by `g` of the σ-algebra on `𝓨`. -/
-lemma isCondLExp_rnDeriv_map [SFinite μ] (hμν : μ ≪ ν)
-    {g : 𝓧 → 𝓨} (hg : Measurable g) [hσ : SigmaFinite (ν.map g hg.aemeasurable)] :
-    IsCondLExp (m𝓨.comap g) ν (μ.rnDeriv ν) fun a ↦
-      (μ.map g hg.aemeasurable).rnDeriv (ν.map g hg.aemeasurable) (g a) := by
-  have : SigmaFinite ν := SigmaFinite.of_map _ hg.aemeasurable hσ
-  refine ⟨((Measure.measurable_rnDeriv _ _).comp
-    (comap_measurable g)).stronglyMeasurable.aestronglyMeasurable, ?_⟩
+lemma isCondLExp_rnDeriv_map (hμν : μ ≪ ν) {g : 𝓧 → 𝓨} (hg : Measurable g)
+    (hd : μ.IsRNDeriv ν d)
+    (hu : (μ.map g hg.aemeasurable).IsRNDeriv (ν.map g hg.aemeasurable) u) :
+    IsCondLExp (m𝓨.comap g) ν d fun a ↦ u (g a) := by
+  refine ⟨(hu.measurable.comp (comap_measurable g)).stronglyMeasurable.aestronglyMeasurable, ?_⟩
   rintro _ ⟨t, ht, rfl⟩
-  rw [← setLIntegral_map ht (Measure.measurable_rnDeriv _ _) hg,
-    Measure.setLIntegral_rnDeriv' (hμν.map hg) ht, Measure.setLIntegral_rnDeriv' hμν (hg ht),
-    Measure.map_apply ht hg.aemeasurable]
+  rw [← setLIntegral_map ht hu.measurable hg,
+    hu.setLIntegral_eq_of_measurable (hμν.map hg) ht,
+    hd.setLIntegral_eq_of_measurable hμν (hg ht), Measure.map_apply ht hg.aemeasurable]
 
 /-- The Radon-Nikodym derivative `∂(μ.map g)/∂(ν.map g)` of the pushforward of measures by a
 function `g : 𝓧 → 𝓨`, evaluated at `g x` and converted to `ℝ` by `ENNReal.toReal`, is a
 conditional expectation of `∂μ/∂ν` converted to `ℝ` given the comap by `g` of the σ-algebra on
 `𝓨`. -/
 lemma isCondExp_toReal_rnDeriv_map [IsFiniteMeasure μ] (hμν : μ ≪ ν)
-    {g : 𝓧 → 𝓨} (hg : Measurable g) [hσ : SigmaFinite (ν.map g hg.aemeasurable)] :
-    IsCondExp (m𝓨.comap g) ν (fun a ↦ (μ.rnDeriv ν a).toReal) fun a ↦
-      ((μ.map g hg.aemeasurable).rnDeriv (ν.map g hg.aemeasurable) (g a)).toReal := by
-  have : SigmaFinite ν := SigmaFinite.of_map _ hg.aemeasurable hσ
-  exact (isCondLExp_rnDeriv_map hμν hg).toReal hg.comap_le
-    (Measure.measurable_rnDeriv _ _).aemeasurable (by simp [Measure.lintegral_rnDeriv hμν])
+    {g : 𝓧 → 𝓨} (hg : Measurable g) (hd : μ.IsRNDeriv ν d)
+    (hu : (μ.map g hg.aemeasurable).IsRNDeriv (ν.map g hg.aemeasurable) u) :
+    IsCondExp (m𝓨.comap g) ν (fun a ↦ (d a).toReal) fun a ↦ (u (g a)).toReal :=
+  (isCondLExp_rnDeriv_map hμν hg hd hu).toReal hg.comap_le
+    hd.measurable.aemeasurable hd.lintegral_lt_top.ne
 
 /-- The Radon-Nikodym derivative `∂(μ.trim hm)/∂(ν.trim hm)` of the trimmed measures (for
 `hm : m ≤ m0` stating that `m` is a sub-σ-algebra of `m0`) is a conditional (Lebesgue) expectation
 of `∂μ/∂ν` given the σ-algebra `m`. -/
-lemma isCondLExp_rnDeriv_trim (hm : m ≤ m𝓧) [SFinite μ] [SigmaFinite (ν.trim hm)]
-    (hμν : μ ≪ ν) : IsCondLExp m ν (μ.rnDeriv ν) ((μ.trim hm).rnDeriv (ν.trim hm)) := by
-  have : SigmaFinite ν := SigmaFinite.of_trim hm
-  refine ⟨(Measure.measurable_rnDeriv _ _).stronglyMeasurable.aestronglyMeasurable, fun s hs ↦ ?_⟩
-  rw [← setLIntegral_trim hm (Measure.measurable_rnDeriv _ _) hs,
-    Measure.setLIntegral_rnDeriv' (hμν.trim hm) hs, trim_measurableSet_eq hm hs,
-    Measure.setLIntegral_rnDeriv' hμν (hm hs)]
+lemma isCondLExp_rnDeriv_trim (hm : m ≤ m𝓧) (hμν : μ ≪ ν)
+    (hd : μ.IsRNDeriv ν d) (hv : (μ.trim hm).IsRNDeriv (ν.trim hm) v) :
+    IsCondLExp m ν d v := by
+  refine ⟨hv.measurable.stronglyMeasurable.aestronglyMeasurable, fun s hs ↦ ?_⟩
+  rw [← setLIntegral_trim hm hv.measurable hs,
+    hv.setLIntegral_eq_of_measurable (hμν.trim hm) hs, trim_measurableSet_eq hm hs,
+    hd.setLIntegral_eq_of_measurable hμν (hm hs)]
 
 /-- The Radon-Nikodym derivative `∂(μ.trim hm)/∂(ν.trim hm)` of the trimmed measures (for
 `hm : m ≤ m0` stating that `m` is a sub-σ-algebra of `m0`), converted to `ℝ` by `ENNReal.toReal`,
 is a conditional expectation of `∂μ/∂ν` converted to `ℝ` given the σ-algebra `m`. -/
-lemma isCondExp_toReal_rnDeriv_trim (hm : m ≤ m𝓧) [IsFiniteMeasure μ] [SigmaFinite (ν.trim hm)]
-    (hμν : μ ≪ ν) :
-    IsCondExp m ν (fun x ↦ (μ.rnDeriv ν x).toReal)
-      fun x ↦ ((μ.trim hm).rnDeriv (ν.trim hm) x).toReal := by
-  have : SigmaFinite ν := SigmaFinite.of_trim hm
-  exact (isCondLExp_rnDeriv_trim hm hμν).toReal hm (Measure.measurable_rnDeriv _ _).aemeasurable
-    (by simp [Measure.lintegral_rnDeriv hμν])
+lemma isCondExp_toReal_rnDeriv_trim (hm : m ≤ m𝓧) [IsFiniteMeasure μ]
+    (hμν : μ ≪ ν) (hd : μ.IsRNDeriv ν d) (hv : (μ.trim hm).IsRNDeriv (ν.trim hm) v) :
+    IsCondExp m ν (fun x ↦ (d x).toReal) fun x ↦ (v x).toReal :=
+  (isCondLExp_rnDeriv_trim hm hμν hd hv).toReal hm hd.measurable.aemeasurable hd.lintegral_lt_top.ne
 
 end MeasureTheory
