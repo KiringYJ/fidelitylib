@@ -8,6 +8,7 @@ module
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Indicator
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
 public import Mathlib.MeasureTheory.SigmaAlgebra.Pi
+public import Mathlib.Probability.Independence.ConditionalEventCongr
 public import Mathlib.Probability.Notation
 
 /-!
@@ -15,22 +16,17 @@ public import Mathlib.Probability.Notation
 
 We define conditional independence of sets/σ-algebras/functions with respect to a σ-algebra.
 
-A version of the conditional probability of a set `t` given a sub-σ-algebra `m'` is a version `g` of
-the conditional expectation of its indicator, `IsCondExp m' μ (t.indicator fun _ ↦ 1) g`, and the
-conditional probability `μ⟦t | m'⟧` is their almost everywhere class, a germ along `ae μ`. For a
-null-measurable set `t` and a finite measure `μ` the indicator is integrable, so versions exist
-and any two agree almost everywhere: the conditional probabilities of null-measurable sets are
-determined up to `μ`-null sets on every measurable space. The definitions therefore require the
-sets to be null-measurable, and the measure to be finite, as in probability theory.
+The event class `condEventProb` is defined when there is a unique almost everywhere
+bounded conditional probability density. It integrates to the mass of the event on every
+conditioning set. See `Mathlib.Probability.Independence.ConditionalEventLocalizable` for
+the finite-cut criterion on a localizable trim.
 
-Two σ-algebras `m₁` and `m₂` are conditionally independent given `m'` with respect to `μ` if their
-sets are null-measurable and, for all `t₁ ∈ m₁` and `t₂ ∈ m₂`, the product of versions of the
-conditional probabilities of `t₁` and `t₂` is a version of the conditional probability of
-`t₁ ∩ t₂`. Since versions are unique almost everywhere, this holds for all versions as soon as it
-holds for some (`ProbabilityTheory.CondIndepSets.of_isCondExp`), and it is the identity
-`μ⟦t₁ ∩ t₂ | m'⟧ = μ⟦t₁ | m'⟧ * μ⟦t₂ | m'⟧` of germs (`ProbabilityTheory.condIndep_iff_condExp`).
-The empty intersection of a family is `Set.univ`, whose conditional probability is the constant
-`1`.
+Each test requires the classes of all its events and their intersection. For an indexed
+family this includes the empty intersection. The identity holds almost everywhere for
+each test separately. A σ-finite trim supplies all domains for null-measurable events.
+For finite measures the class agrees with the conditional expectation of the indicator,
+so the version and germ characterizations below apply on every measurable space.
+
 
 ## Main definitions
 
@@ -68,7 +64,7 @@ These notations are scoped in the `ProbabilityTheory` namespace.
 
 ## Implementation notes
 
-The definitions use conditional expectations rather than the kernel
+The definitions use event classes independently of the kernel
 `ProbabilityTheory.condExpKernel μ hm'`, which is defined only when the joint law of `(ω, ω)` has a
 unique conditional kernel. Uniqueness can fail for a probability measure: on an uncountable type
 with the countable-cocountable σ-algebra and the measure that is one on cocountable sets, given the
@@ -237,71 +233,131 @@ end CondProb
 
 section Definitions
 
-/-- A family of sets of sets `π : ι → Set (Set Ω)` is conditionally independent given `m'` with
-respect to a finite measure `μ` if its sets are null-measurable and, for any finite set of indices
-`s = {i_1, ..., i_n}`, any sets `f i_1 ∈ π i_1, ..., f i_n ∈ π i_n` and any versions `g i` of their
-conditional probabilities given `m'`, the product `∏ i ∈ s, g i` is a version of the conditional
-probability of `⋂ i ∈ s, f i`. The empty intersection `Set.univ` has the conditional probability
-`1`. Versions are unique almost everywhere, so one choice of versions suffices
-(`ProbabilityTheory.iCondIndepSets.of_isCondExp`), and this is the identity
-`μ⟦⋂ i ∈ s, f i | m'⟧ = ∏ i : s, μ⟦f i | m'⟧` of germs
-(`ProbabilityTheory.iCondIndepSets_iff_condExp`).
-It will be used for families of π-systems. -/
+/-- Conditional independence tests the unique event probability classes of every factor
+and every finite intersection, including the empty one. Each equality has its own null set. -/
 structure iCondIndepSets (m' : SigmaAlgebra Ω) {mΩ : SigmaAlgebra Ω} (hm' : m' ≤ mΩ)
-    (π : ι → Set (Set Ω)) (μ : Measure Ω := by volume_tac) [IsFiniteMeasure μ] : Prop where
-  /-- The sets of the family are null-measurable. -/
-  nullMeasurableSet : ∀ i, ∀ s ∈ π i, NullMeasurableSet s μ
-  /-- The product of versions of the conditional probabilities of finitely many sets of the family
-  is a version of the conditional probability of their intersection. -/
-  isCondExp_biInter : ∀ (s : Finset ι) {f : ι → Set Ω}, (∀ i ∈ s, f i ∈ π i) →
-    ∀ ⦃g : ι → Ω → ℝ⦄, (∀ i ∈ s, IsCondExp m' μ ((f i).indicator fun _ ↦ (1 : ℝ)) (g i)) →
-      IsCondExp m' μ ((⋂ i ∈ s, f i).indicator fun _ ↦ (1 : ℝ)) (∏ i ∈ s, g i)
+    (π : ι → Set (Set Ω)) (μ : Measure Ω := by volume_tac) : Prop where
+  /-- Every event in every family has a conditional probability. -/
+  domain : ∀ i, ∀ s ∈ π i, HasCondEventProb m' μ s
+  /-- The conditional probability of the intersection exists and factors. -/
+  factorization : ∀ (S : Finset ι) {f : ι → Set Ω} (hf : ∀ i ∈ S, f i ∈ π i),
+    ∃ h : HasCondEventProb m' μ (⋂ i ∈ S, f i),
+      condEventProb h = ∏ i : S, condEventProb (domain i _ (hf i i.2))
 
-/-- Two sets of sets `s₁, s₂` are conditionally independent given `m'` with respect to a finite
-measure `μ` if their sets are null-measurable and, for any sets `t₁ ∈ s₁, t₂ ∈ s₂` and any versions
-`g₁, g₂` of their conditional probabilities given `m'`, the product `g₁ * g₂` is a version of the
-conditional probability of `t₁ ∩ t₂`. Versions are unique almost everywhere, so one choice of
-versions suffices (`ProbabilityTheory.CondIndepSets.of_isCondExp`), and this is the identity
-`μ⟦t₁ ∩ t₂ | m'⟧ = μ⟦t₁ | m'⟧ * μ⟦t₂ | m'⟧` of germs
-(`ProbabilityTheory.condIndepSets_iff_condExp`). -/
+/-- Two families are conditionally independent when each event has a unique conditional
+probability class, and the class for each intersection exists and is the product. -/
 structure CondIndepSets (m' : SigmaAlgebra Ω) {mΩ : SigmaAlgebra Ω} (hm' : m' ≤ mΩ)
-    (s1 s2 : Set (Set Ω)) (μ : Measure Ω := by volume_tac) [IsFiniteMeasure μ] : Prop where
-  /-- The sets of the first family are null-measurable. -/
-  nullMeasurableSet_left : ∀ s ∈ s1, NullMeasurableSet s μ
-  /-- The sets of the second family are null-measurable. -/
-  nullMeasurableSet_right : ∀ s ∈ s2, NullMeasurableSet s μ
-  /-- The product of versions of the conditional probabilities of two sets is a version of the
-  conditional probability of their intersection. -/
-  isCondExp_inter : ∀ t1 t2, t1 ∈ s1 → t2 ∈ s2 → ∀ ⦃g1 g2 : Ω → ℝ⦄,
-    IsCondExp m' μ (t1.indicator fun _ ↦ (1 : ℝ)) g1 →
-    IsCondExp m' μ (t2.indicator fun _ ↦ (1 : ℝ)) g2 →
-      IsCondExp m' μ ((t1 ∩ t2).indicator fun _ ↦ (1 : ℝ)) (g1 * g2)
+    (s1 s2 : Set (Set Ω)) (μ : Measure Ω := by volume_tac) : Prop where
+  /-- Every event in the first family has a conditional probability. -/
+  domain_left : ∀ s ∈ s1, HasCondEventProb m' μ s
+  /-- Every event in the second family has a conditional probability. -/
+  domain_right : ∀ s ∈ s2, HasCondEventProb m' μ s
+  /-- The conditional probability of each intersection exists and factors. -/
+  factorization : ∀ a b (ha : a ∈ s1) (hb : b ∈ s2),
+    ∃ h : HasCondEventProb m' μ (a ∩ b),
+      condEventProb h = condEventProb (domain_left a ha) * condEventProb (domain_right b hb)
+
+section
+variable {m' : SigmaAlgebra Ω} {mΩ : SigmaAlgebra Ω} {hm' : m' ≤ mΩ} {μ : Measure Ω}
+  {π : ι → Set (Set Ω)} {s₁ s₂ : Set (Set Ω)}
+
+lemma iCondIndepSets.nullMeasurableSet (h : iCondIndepSets m' hm' π μ)
+    (i) (a) (ha : a ∈ π i) : NullMeasurableSet a μ :=
+  (h.domain i a ha).nullMeasurableSet
+
+lemma CondIndepSets.nullMeasurableSet_left (h : CondIndepSets m' hm' s₁ s₂ μ)
+    (a) (ha : a ∈ s₁) : NullMeasurableSet a μ :=
+  (h.domain_left a ha).nullMeasurableSet
+
+lemma CondIndepSets.nullMeasurableSet_right (h : CondIndepSets m' hm' s₁ s₂ μ)
+    (b) (hb : b ∈ s₂) : NullMeasurableSet b μ :=
+  (h.domain_right b hb).nullMeasurableSet
+
+/-- Given the exact event domains, the binary test is equality of germs. -/
+lemma condIndepSets_iff_condEventProb
+    (ha : ∀ a ∈ s₁, HasCondEventProb m' μ a) (hb : ∀ b ∈ s₂, HasCondEventProb m' μ b)
+    (hi : ∀ a b, a ∈ s₁ → b ∈ s₂ → HasCondEventProb m' μ (a ∩ b)) :
+    CondIndepSets m' hm' s₁ s₂ μ ↔ ∀ a b (u : a ∈ s₁) (v : b ∈ s₂),
+      condEventProb (hi a b u v) = condEventProb (ha a u) * condEventProb (hb b v) :=
+  ⟨fun h a b u v ↦ (h.factorization a b u v).choose_spec,
+    fun h ↦ ⟨ha, hb, fun a b u v ↦ ⟨hi a b u v, h a b u v⟩⟩⟩
+
+/-- Given the exact event domains, the indexed test is equality of germs. -/
+lemma iCondIndepSets_iff_condEventProb (ha : ∀ i, ∀ a ∈ π i, HasCondEventProb m' μ a)
+    (hi : ∀ (S : Finset ι) {f : ι → Set Ω}, (∀ i ∈ S, f i ∈ π i) →
+      HasCondEventProb m' μ (⋂ i ∈ S, f i)) :
+    iCondIndepSets m' hm' π μ ↔ ∀ (S : Finset ι) {f : ι → Set Ω} (hf : ∀ i ∈ S, f i ∈ π i),
+      condEventProb (hi S hf) = ∏ i : S, condEventProb (ha i _ (hf i i.2)) :=
+  ⟨fun h S _ hf ↦ (h.factorization S hf).choose_spec,
+    fun h ↦ ⟨ha, fun S _ hf ↦ ⟨hi S hf, h S hf⟩⟩⟩
+
+variable [IsFiniteMeasure μ]
+
+/-- On finite measures the binary class test recovers the indicator version identity. -/
+lemma CondIndepSets.isCondExp_inter (h : CondIndepSets m' hm' s₁ s₂ μ)
+    (a b) (u : a ∈ s₁) (v : b ∈ s₂) :
+    ∀ ⦃g₁ g₂ : Ω → ℝ⦄, IsCondExp m' μ (a.indicator fun _ ↦ (1 : ℝ)) g₁ →
+      IsCondExp m' μ (b.indicator fun _ ↦ (1 : ℝ)) g₂ →
+        IsCondExp m' μ ((a ∩ b).indicator fun _ ↦ (1 : ℝ)) (g₁ * g₂) := by
+  obtain ⟨hi, he⟩ := h.factorization a b u v
+  apply (forall_isCondExp_mul_iff hm' hi.nullMeasurableSet
+    (h.nullMeasurableSet_left a u) (h.nullMeasurableSet_right b v)).2
+  simpa only [condEventProb_eq_condExp] using he
+
+/-- On finite measures the finite product test recovers the indicator version identity. -/
+lemma iCondIndepSets.isCondExp_biInter (h : iCondIndepSets m' hm' π μ)
+    (S : Finset ι) {f : ι → Set Ω} (hf : ∀ i ∈ S, f i ∈ π i) :
+    ∀ ⦃g : ι → Ω → ℝ⦄, (∀ i ∈ S, IsCondExp m' μ ((f i).indicator fun _ ↦ (1 : ℝ)) (g i)) →
+      IsCondExp m' μ ((⋂ i ∈ S, f i).indicator fun _ ↦ (1 : ℝ)) (∏ i ∈ S, g i) := by
+  obtain ⟨hi, he⟩ := h.factorization S hf
+  apply (forall_isCondExp_prod_iff hm' hi.nullMeasurableSet
+    fun i u ↦ h.nullMeasurableSet i _ (hf i u)).2
+  simpa only [condEventProb_eq_condExp] using he
+
+/-- A finite measure supplies the domains for the binary indicator test. -/
+theorem CondIndepSets.of_forall_isCondExp
+    (ha : ∀ a ∈ s₁, NullMeasurableSet a μ) (hb : ∀ b ∈ s₂, NullMeasurableSet b μ)
+    (h : ∀ a b, a ∈ s₁ → b ∈ s₂ → ∀ ⦃g₁ g₂ : Ω → ℝ⦄,
+      IsCondExp m' μ (a.indicator fun _ ↦ (1 : ℝ)) g₁ →
+      IsCondExp m' μ (b.indicator fun _ ↦ (1 : ℝ)) g₂ →
+        IsCondExp m' μ ((a ∩ b).indicator fun _ ↦ (1 : ℝ)) (g₁ * g₂)) :
+    CondIndepSets m' hm' s₁ s₂ μ := by
+  refine ⟨fun a u ↦ .of_sigmaFinite hm' (ha a u), fun b v ↦ .of_sigmaFinite hm' (hb b v),
+    fun a b u v ↦ ⟨.of_sigmaFinite hm' ((ha a u).inter (hb b v)), ?_⟩⟩
+  simp only [condEventProb_eq_condExp]
+  exact (forall_isCondExp_mul_iff hm' ((ha a u).inter (hb b v)) (ha a u) (hb b v)).1
+    (h a b u v)
+
+/-- A finite measure supplies the domains for the indexed indicator test. -/
+theorem iCondIndepSets.of_forall_isCondExp (ha : ∀ i, ∀ a ∈ π i, NullMeasurableSet a μ)
+    (h : ∀ (S : Finset ι) {f : ι → Set Ω}, (∀ i ∈ S, f i ∈ π i) →
+      ∀ ⦃g : ι → Ω → ℝ⦄, (∀ i ∈ S, IsCondExp m' μ ((f i).indicator fun _ ↦ (1 : ℝ)) (g i)) →
+        IsCondExp m' μ ((⋂ i ∈ S, f i).indicator fun _ ↦ (1 : ℝ)) (∏ i ∈ S, g i)) :
+    iCondIndepSets m' hm' π μ := by
+  refine ⟨fun i a u ↦ .of_sigmaFinite hm' (ha i a u), fun S f hf ↦ ?_⟩
+  have hi : NullMeasurableSet (⋂ i ∈ S, f i) μ :=
+    .biInter S.countable_toSet fun i u ↦ ha i _ (hf i u)
+  refine ⟨.of_sigmaFinite hm' hi, ?_⟩
+  simp only [condEventProb_eq_condExp]
+  exact (forall_isCondExp_prod_iff hm' hi (fun i u ↦ ha i _ (hf i u))).1 (h S hf)
+
+end
 
 section
 
 variable (m' : SigmaAlgebra Ω) {mΩ : SigmaAlgebra Ω} (hm' : m' ≤ mΩ)
 
-/-- A family of σ-algebras is conditionally independent given `m'` with respect to a finite measure
-`μ` if the family of sets of sets they define is conditionally independent: their sets are
-null-measurable and, for any finite set of indices `s = {i_1, ..., i_n}`, any sets
-`f i_1 ∈ m i_1, ..., f i_n ∈ m i_n` and any versions of their conditional probabilities given `m'`,
-the product of the versions is a version of the conditional probability of `⋂ i ∈ s, f i`.
-See `ProbabilityTheory.iCondIndep_iff_condExp` for the identity
-`μ⟦⋂ i ∈ s, f i | m'⟧ = ∏ i : s, μ⟦f i | m'⟧`. -/
+/-- Conditional independence of σ-algebras tests the events of each σ-algebra and
+their finite intersections using `iCondIndepSets`. -/
 def iCondIndep (m : ι → SigmaAlgebra Ω)
-    (μ : @Measure Ω mΩ := by volume_tac) [IsFiniteMeasure μ] : Prop :=
+    (μ : @Measure Ω mΩ := by volume_tac) : Prop :=
   iCondIndepSets m' hm' (fun x ↦ (m x : Set (Set Ω))) μ
 
 end
 
-/-- Two σ-algebras `m₁, m₂` are conditionally independent given `m'` with respect to a finite
-measure `μ` if their sets are null-measurable and, for any sets `t₁ ∈ m₁, t₂ ∈ m₂` and any versions
-of their conditional probabilities given `m'`, the product of the versions is a version of the
-conditional probability of `t₁ ∩ t₂`.
-See `ProbabilityTheory.condIndep_iff_condExp` for the identity
-`μ⟦t₁ ∩ t₂ | m'⟧ = μ⟦t₁ | m'⟧ * μ⟦t₂ | m'⟧`. -/
+/-- Conditional independence of two σ-algebras tests their events using `CondIndepSets`. -/
 def CondIndep (m' m₁ m₂ : SigmaAlgebra Ω) {mΩ : SigmaAlgebra Ω} (hm' : m' ≤ mΩ)
-    (μ : Measure Ω := by volume_tac) [IsFiniteMeasure μ] : Prop :=
+    (μ : Measure Ω := by volume_tac) : Prop :=
   CondIndepSets m' hm' (m₁ : Set (Set Ω)) (m₂ : Set (Set Ω)) μ
 
 section
@@ -312,13 +368,13 @@ variable (m' : SigmaAlgebra Ω) {mΩ : SigmaAlgebra Ω} (hm' : m' ≤ mΩ)
 conditionally independent. For a set `s`, the generated σ-algebra has measurable sets
 `∅, s, sᶜ, univ`.
 See `ProbabilityTheory.iCondIndepSet_iff_condExp`. -/
-def iCondIndepSet (s : ι → Set Ω) (μ : Measure Ω := by volume_tac) [IsFiniteMeasure μ] : Prop :=
+def iCondIndepSet (s : ι → Set Ω) (μ : Measure Ω := by volume_tac) : Prop :=
   iCondIndep m' hm' (fun i ↦ generateFrom {s i}) μ
 
 /-- Two sets are conditionally independent if the two σ-algebras they generate are conditionally
 independent. For a set `s`, the generated σ-algebra has measurable sets `∅, s, sᶜ, univ`.
 See `ProbabilityTheory.condIndepSet_iff_condExp`. -/
-def CondIndepSet (s t : Set Ω) (μ : Measure Ω := by volume_tac) [IsFiniteMeasure μ] : Prop :=
+def CondIndepSet (s t : Set Ω) (μ : Measure Ω := by volume_tac) : Prop :=
   CondIndep m' (generateFrom {s}) (generateFrom {t}) hm' μ
 
 /-- A family of functions defined on the same space `Ω` and taking values in possibly different
@@ -327,7 +383,7 @@ generate on `Ω` is conditionally independent. For a function `g` with codomain 
 `m`, the generated σ-algebra is `m.comap g`.
 See `ProbabilityTheory.iCondIndepFun_iff_condExp_inter_preimage_eq_mul`. -/
 def iCondIndepFun {β : ι → Type*} [m : ∀ x : ι, SigmaAlgebra (β x)]
-    (f : ∀ x : ι, Ω → β x) (μ : Measure Ω := by volume_tac) [IsFiniteMeasure μ] : Prop :=
+    (f : ∀ x : ι, Ω → β x) (μ : Measure Ω := by volume_tac) : Prop :=
   iCondIndep m' hm' (fun x ↦ SigmaAlgebra.comap (f x) (m x)) μ
 
 /-- Two functions are conditionally independent if the two σ-algebras they generate are
@@ -337,7 +393,7 @@ See `ProbabilityTheory.condIndepFun_iff_condExp_inter_preimage_eq_mul`.
 We use the notation `X ⟂ᵢ[Z, hZ; μ] Y` to write that `X` and `Y` are conditionally independent
 given (the σ-algebra generated by) `Z` (scoped in `ProbabilityTheory`). -/
 def CondIndepFun {β γ : Type*} [SigmaAlgebra β] [SigmaAlgebra γ]
-    (f : Ω → β) (g : Ω → γ) (μ : Measure Ω := by volume_tac) [IsFiniteMeasure μ] : Prop :=
+    (f : Ω → β) (g : Ω → γ) (μ : Measure Ω := by volume_tac) : Prop :=
   CondIndep m' (SigmaAlgebra.comap f inferInstance) (SigmaAlgebra.comap g inferInstance) hm' μ
 
 end
@@ -362,7 +418,6 @@ it compares. -/
 section Domain
 
 variable {m' m₁ m₂ : SigmaAlgebra Ω} {mΩ : SigmaAlgebra Ω} {hm' : m' ≤ mΩ} {μ : Measure Ω}
-  [IsFiniteMeasure μ]
 
 lemma iCondIndep.nullMeasurableSet {m : ι → SigmaAlgebra Ω} (h : iCondIndep m' hm' m μ) :
     ∀ i, ∀ s ∈ m i, NullMeasurableSet s μ :=
@@ -409,6 +464,54 @@ lemma CondIndepFun.nullMeasurable_right {β γ : Type*} {mβ : SigmaAlgebra β}
     NullMeasurable g μ :=
   fun _ ht ↦ CondIndepSets.nullMeasurableSet_right h _ ⟨_, ht, rfl⟩
 
+/-- Binary independence tested on measurable preimages. Every event on either side
+has a conditional probability, including when its partner is empty. -/
+theorem condIndepFun_iff_condEventProb {β γ : Type*} [SigmaAlgebra β] [SigmaAlgebra γ]
+    {f : Ω → β} {g : Ω → γ} :
+    CondIndepFun m' hm' f g μ ↔
+      ∃ (hf : ∀ s, MeasurableSet s → HasCondEventProb m' μ (f ⁻¹' s))
+        (hg : ∀ t, MeasurableSet t → HasCondEventProb m' μ (g ⁻¹' t)),
+      ∀ s t (hs : MeasurableSet s) (ht : MeasurableSet t),
+        ∃ hi : HasCondEventProb m' μ (f ⁻¹' s ∩ g ⁻¹' t),
+          condEventProb hi = condEventProb (hf s hs) * condEventProb (hg t ht) := by
+  constructor
+  · exact fun h ↦ ⟨fun s hs ↦ h.domain_left _ ⟨s, hs, rfl⟩,
+      fun t ht ↦ h.domain_right _ ⟨t, ht, rfl⟩,
+      fun s t hs ht ↦ h.factorization _ _ ⟨s, hs, rfl⟩ ⟨t, ht, rfl⟩⟩
+  rintro ⟨hf, hg, h⟩
+  refine ⟨?_, ?_, ?_⟩
+  · rintro _ ⟨s, hs, rfl⟩
+    exact hf s hs
+  · rintro _ ⟨t, ht, rfl⟩
+    exact hg t ht
+  · rintro _ _ ⟨s, hs, rfl⟩ ⟨t, ht, rfl⟩
+    exact h s t hs ht
+
+/-- Indexed independence tested on measurable preimages, including the empty product. -/
+theorem iCondIndepFun_iff_condEventProb {β : ι → Type*} [m : ∀ i, SigmaAlgebra (β i)]
+    {f : ∀ i, Ω → β i} :
+    iCondIndepFun m' hm' f μ ↔
+      ∃ hf : ∀ i, ∀ s ∈ m i, HasCondEventProb m' μ (f i ⁻¹' s),
+      ∀ (S : Finset ι) {s : ∀ i, Set (β i)} (hs : ∀ i ∈ S, s i ∈ m i),
+        ∃ hi : HasCondEventProb m' μ (⋂ i ∈ S, f i ⁻¹' s i),
+          condEventProb hi = ∏ i : S, condEventProb (hf i _ (hs i i.2)) := by
+  constructor
+  · exact fun h ↦ ⟨fun i s hs ↦ h.domain i _ ⟨s, hs, rfl⟩,
+      fun S s hs ↦ h.factorization S fun i u ↦ ⟨s i, hs i u, rfl⟩⟩
+  rintro ⟨hf, h⟩
+  refine ⟨?_, fun S t ht ↦ ?_⟩
+  · rintro i _ ⟨s, hs, rfl⟩
+    exact hf i s hs
+  have ht' : ∀ i ∈ S, ∃ s ∈ m i, f i ⁻¹' s = t i := ht
+  choose! s hs he using ht'
+  obtain ⟨hi, eq⟩ := h S hs
+  have e := Set.iInter₂_congr he
+  refine ⟨e ▸ hi, (condEventProb_congr (Filter.EventuallyEq.of_eq e.symm)).trans
+    (eq.trans ?_)⟩
+  apply Finset.prod_congr rfl
+  intro i _
+  exact condEventProb_congr (Filter.EventuallyEq.of_eq (he i i.2))
+
 end Domain
 
 /-! ### One choice of versions suffices
@@ -430,7 +533,8 @@ theorem iCondIndepSets.of_isCondExp {π : ι → Set (Set Ω)}
       (∀ i ∈ s, IsCondExp m' μ ((f i).indicator fun _ ↦ (1 : ℝ)) (g i)) ∧
         IsCondExp m' μ ((⋂ i ∈ s, f i).indicator fun _ ↦ (1 : ℝ)) (∏ i ∈ s, g i)) :
     iCondIndepSets m' hm' π μ := by
-  refine ⟨hπ, fun s f hf g' hg' ↦ ?_⟩
+  refine iCondIndepSets.of_forall_isCondExp hπ
+    (fun s f hf g' hg' ↦ ?_)
   obtain ⟨g, hg, hprod⟩ := h s hf
   exact hprod.congr_right (eventuallyEq_prod fun i hi ↦
     (hg i hi).ae_eq hm' (integrable_indicator_one (hπ i _ (hf i hi))) (hg' i hi))
@@ -445,7 +549,8 @@ theorem CondIndepSets.of_isCondExp {s1 s2 : Set (Set Ω)}
         IsCondExp m' μ (t2.indicator fun _ ↦ (1 : ℝ)) g2 ∧
           IsCondExp m' μ ((t1 ∩ t2).indicator fun _ ↦ (1 : ℝ)) (g1 * g2)) :
     CondIndepSets m' hm' s1 s2 μ := by
-  refine ⟨hs1, hs2, fun t1 t2 ht1 ht2 g1' g2' hg1' hg2' ↦ ?_⟩
+  refine CondIndepSets.of_forall_isCondExp hs1 hs2
+    (fun t1 t2 ht1 ht2 g1' g2' hg1' hg2' ↦ ?_)
   obtain ⟨g1, g2, hg1, hg2, hprod⟩ := h t1 t2 ht1 ht2
   exact hprod.congr_right ((hg1.ae_eq hm' (integrable_indicator_one (hs1 t1 ht1)) hg1').mul
     (hg2.ae_eq hm' (integrable_indicator_one (hs2 t2 ht2)) hg2'))
@@ -469,7 +574,7 @@ lemma iCondIndepSets_iff (π : ι → Set (Set Ω)) (μ : Measure Ω) [IsFiniteM
     iCondIndepSets m' hm' π μ ↔ ∀ (s : Finset ι) {f : ι → Set Ω}, (∀ i ∈ s, f i ∈ π i) →
       ∀ ⦃g : ι → Ω → ℝ⦄, (∀ i ∈ s, IsCondExp m' μ ((f i).indicator fun _ ↦ (1 : ℝ)) (g i)) →
         IsCondExp m' μ ((⋂ i ∈ s, f i).indicator fun _ ↦ (1 : ℝ)) (∏ i ∈ s, g i) :=
-  ⟨fun h ↦ h.isCondExp_biInter, fun h ↦ ⟨hπ, h⟩⟩
+  ⟨fun h ↦ h.isCondExp_biInter, iCondIndepSets.of_forall_isCondExp hπ⟩
 
 /-- A family of sets of null-measurable sets is conditionally independent exactly when
 `μ⟦⋂ i ∈ s, f i | m'⟧ = ∏ i : s, μ⟦f i | m'⟧` for every finite set of indices `s` and sets
@@ -491,7 +596,7 @@ lemma condIndepSets_iff (s1 s2 : Set (Set Ω)) (μ : Measure Ω) [IsFiniteMeasur
       IsCondExp m' μ (t1.indicator fun _ ↦ (1 : ℝ)) g1 →
       IsCondExp m' μ (t2.indicator fun _ ↦ (1 : ℝ)) g2 →
         IsCondExp m' μ ((t1 ∩ t2).indicator fun _ ↦ (1 : ℝ)) (g1 * g2) :=
-  ⟨fun h ↦ h.isCondExp_inter, fun h ↦ ⟨hs1, hs2, h⟩⟩
+  ⟨fun h ↦ h.isCondExp_inter, CondIndepSets.of_forall_isCondExp hs1 hs2⟩
 
 /-- Two sets of null-measurable sets are conditionally independent exactly when
 `μ⟦t₁ ∩ t₂ | m'⟧ = μ⟦t₁ | m'⟧ * μ⟦t₂ | m'⟧` for all `t₁ ∈ s₁` and `t₂ ∈ s₂`, as germs along
@@ -545,7 +650,7 @@ theorem condIndepSets_singleton_iff_condExp {μ : Measure Ω} [IsFiniteMeasure �
     (forall_isCondExp_mul_iff hm' (hs.inter ht) hs ht)
 
 lemma iCondIndep_iff_iCondIndepSets (m : ι → SigmaAlgebra Ω)
-    (μ : @Measure Ω mΩ) [IsFiniteMeasure μ] :
+    (μ : @Measure Ω mΩ) :
     iCondIndep m' hm' m μ ↔ iCondIndepSets m' hm' (fun x ↦ (m x : Set (Set Ω))) μ :=
   Iff.rfl
 
@@ -572,7 +677,7 @@ end
 section CondIndep
 
 lemma condIndep_iff_condIndepSets (m' m₁ m₂ : SigmaAlgebra Ω) {mΩ : SigmaAlgebra Ω}
-    (hm' : m' ≤ mΩ) (μ : Measure Ω) [IsFiniteMeasure μ] :
+    (hm' : m' ≤ mΩ) (μ : Measure Ω) :
     CondIndep m' m₁ m₂ hm' μ
       ↔ CondIndepSets m' hm' (m₁ : Set (Set Ω)) (m₂ : Set (Set Ω)) μ :=
   Iff.rfl
@@ -601,17 +706,17 @@ end CondIndep
 
 variable (m' : SigmaAlgebra Ω) {mΩ : SigmaAlgebra Ω} (hm' : m' ≤ mΩ)
 
-lemma iCondIndepSet_iff_iCondIndep (s : ι → Set Ω) (μ : Measure Ω) [IsFiniteMeasure μ] :
+lemma iCondIndepSet_iff_iCondIndep (s : ι → Set Ω) (μ : Measure Ω) :
     iCondIndepSet m' hm' s μ ↔ iCondIndep m' hm' (fun i ↦ generateFrom {s i}) μ :=
   Iff.rfl
 
-lemma condIndepSet_iff_condIndep (s t : Set Ω) (μ : Measure Ω) [IsFiniteMeasure μ] :
+lemma condIndepSet_iff_condIndep (s t : Set Ω) (μ : Measure Ω) :
     CondIndepSet m' hm' s t μ ↔ CondIndep m' (generateFrom {s}) (generateFrom {t}) hm' μ :=
   Iff.rfl
 
 lemma iCondIndepFun_iff_iCondIndep {β : ι → Type*}
     (m : ∀ x : ι, SigmaAlgebra (β x)) (f : ∀ x : ι, Ω → β x)
-    (μ : Measure Ω) [IsFiniteMeasure μ] :
+    (μ : Measure Ω) :
     iCondIndepFun m' hm' f μ
       ↔ iCondIndep m' hm' (fun x ↦ SigmaAlgebra.comap (f x) (m x)) μ :=
   Iff.rfl
@@ -641,7 +746,7 @@ lemma iCondIndepFun_iff_condExp {β : ι → Type*}
   iCondIndep_iff_condExp m' hm' _ μ fun i _ hs ↦ (hf i).measurable'.comap_le hs
 
 lemma condIndepFun_iff_condIndep {β γ : Type*} [mβ : SigmaAlgebra β]
-    [mγ : SigmaAlgebra γ] (f : Ω → β) (g : Ω → γ) (μ : Measure Ω) [IsFiniteMeasure μ] :
+    [mγ : SigmaAlgebra γ] (f : Ω → β) (g : Ω → γ) (μ : Measure Ω) :
     CondIndepFun m' hm' f g μ
       ↔ CondIndep m' (SigmaAlgebra.comap f mβ) (SigmaAlgebra.comap g mγ) hm' μ :=
   Iff.rfl
@@ -676,33 +781,32 @@ end DefinitionLemmas
 section CondIndepSets
 
 variable {m' : SigmaAlgebra Ω} {mΩ : SigmaAlgebra Ω} {hm' : m' ≤ mΩ} {μ : Measure Ω}
-  [IsFiniteMeasure μ]
 
 @[symm]
 theorem CondIndepSets.symm {s₁ s₂ : Set (Set Ω)}
     (h : CondIndepSets m' hm' s₁ s₂ μ) : CondIndepSets m' hm' s₂ s₁ μ :=
-  ⟨h.nullMeasurableSet_right, h.nullMeasurableSet_left, fun t₁ t₂ ht₁ ht₂ g₁ g₂ hg₁ hg₂ ↦ by
+  ⟨h.domain_right, h.domain_left, fun a b ha hb ↦ by
     rw [Set.inter_comm, mul_comm]
-    exact h.isCondExp_inter t₂ t₁ ht₂ ht₁ hg₂ hg₁⟩
+    exact h.factorization b a hb ha⟩
 
 theorem condIndepSets_of_condIndepSets_of_le_left {s₁ s₂ s₃ : Set (Set Ω)}
     (h_indep : CondIndepSets m' hm' s₁ s₂ μ) (h31 : s₃ ⊆ s₁) :
     CondIndepSets m' hm' s₃ s₂ μ :=
-  ⟨fun s hs ↦ h_indep.nullMeasurableSet_left s (h31 hs), h_indep.nullMeasurableSet_right,
-    fun t₁ t₂ ht₁ ht₂ ↦ h_indep.isCondExp_inter t₁ t₂ (h31 ht₁) ht₂⟩
+  ⟨fun s hs ↦ h_indep.domain_left s (h31 hs), h_indep.domain_right,
+    fun t₁ t₂ ht₁ ht₂ ↦ h_indep.factorization t₁ t₂ (h31 ht₁) ht₂⟩
 
 theorem condIndepSets_of_condIndepSets_of_le_right {s₁ s₂ s₃ : Set (Set Ω)}
     (h_indep : CondIndepSets m' hm' s₁ s₂ μ) (h32 : s₃ ⊆ s₂) :
     CondIndepSets m' hm' s₁ s₃ μ :=
-  ⟨h_indep.nullMeasurableSet_left, fun s hs ↦ h_indep.nullMeasurableSet_right s (h32 hs),
-    fun t₁ t₂ ht₁ ht₂ ↦ h_indep.isCondExp_inter t₁ t₂ ht₁ (h32 ht₂)⟩
+  ⟨h_indep.domain_left, fun s hs ↦ h_indep.domain_right s (h32 hs),
+    fun t₁ t₂ ht₁ ht₂ ↦ h_indep.factorization t₁ t₂ ht₁ (h32 ht₂)⟩
 
 theorem CondIndepSets.union {s₁ s₂ s' : Set (Set Ω)}
     (h₁ : CondIndepSets m' hm' s₁ s' μ) (h₂ : CondIndepSets m' hm' s₂ s' μ) :
     CondIndepSets m' hm' (s₁ ∪ s₂) s' μ :=
-  ⟨fun s hs ↦ hs.elim (h₁.nullMeasurableSet_left s) (h₂.nullMeasurableSet_left s),
-    h₁.nullMeasurableSet_right, fun t₁ t₂ ht₁ ht₂ ↦
-      ht₁.elim (h₁.isCondExp_inter t₁ t₂ · ht₂) (h₂.isCondExp_inter t₁ t₂ · ht₂)⟩
+  ⟨fun s hs ↦ hs.elim (h₁.domain_left s) (h₂.domain_left s),
+    h₁.domain_right, fun t₁ t₂ ht₁ ht₂ ↦
+      ht₁.elim (h₁.factorization t₁ t₂ · ht₂) (h₂.factorization t₁ t₂ · ht₂)⟩
 
 @[simp]
 theorem CondIndepSets.union_iff {s₁ s₂ s' : Set (Set Ω)} :
@@ -711,28 +815,28 @@ theorem CondIndepSets.union_iff {s₁ s₂ s' : Set (Set Ω)} :
   ⟨fun h ↦ ⟨condIndepSets_of_condIndepSets_of_le_left h Set.subset_union_left,
     condIndepSets_of_condIndepSets_of_le_left h Set.subset_union_right⟩, fun h ↦ h.1.union h.2⟩
 
-/-- The null-measurability of the sets of `s'` is needed for an empty family. -/
+/-- The conditional probability domain of the sets of `s'` is needed for an empty family. -/
 theorem CondIndepSets.iUnion {s : ι → Set (Set Ω)} {s' : Set (Set Ω)}
-    (hs' : ∀ t ∈ s', NullMeasurableSet t μ) (hyp : ∀ n, CondIndepSets m' hm' (s n) s' μ) :
+    (hs' : ∀ t ∈ s', HasCondEventProb m' μ t) (hyp : ∀ n, CondIndepSets m' hm' (s n) s' μ) :
     CondIndepSets m' hm' (⋃ n, s n) s' μ := by
   refine ⟨fun t ht ↦ ?_, hs', fun t₁ t₂ ht₁ ht₂ ↦ ?_⟩
   · obtain ⟨n, hn⟩ := Set.mem_iUnion.1 ht
-    exact (hyp n).nullMeasurableSet_left t hn
+    exact (hyp n).domain_left t hn
   · obtain ⟨n, hn⟩ := Set.mem_iUnion.1 ht₁
-    exact (hyp n).isCondExp_inter t₁ t₂ hn ht₂
+    exact (hyp n).factorization t₁ t₂ hn ht₂
 
-/-- The null-measurability of the sets of `s'` is needed for an empty set of indices. -/
+/-- The conditional probability domain of the sets of `s'` is needed for an empty set of indices. -/
 theorem CondIndepSets.biUnion {s : ι → Set (Set Ω)} {s' : Set (Set Ω)}
-    {u : Set ι} (hs' : ∀ t ∈ s', NullMeasurableSet t μ)
+    {u : Set ι} (hs' : ∀ t ∈ s', HasCondEventProb m' μ t)
     (hyp : ∀ n ∈ u, CondIndepSets m' hm' (s n) s' μ) :
     CondIndepSets m' hm' (⋃ n ∈ u, s n) s' μ := by
   refine ⟨fun t ht ↦ ?_, hs', fun t₁ t₂ ht₁ ht₂ ↦ ?_⟩
   · simp_rw [Set.mem_iUnion] at ht
     obtain ⟨n, hn, ht⟩ := ht
-    exact (hyp n hn).nullMeasurableSet_left t ht
+    exact (hyp n hn).domain_left t ht
   · simp_rw [Set.mem_iUnion] at ht₁
     obtain ⟨n, hn, ht₁⟩ := ht₁
-    exact (hyp n hn).isCondExp_inter t₁ t₂ ht₁ ht₂
+    exact (hyp n hn).factorization t₁ t₂ ht₁ ht₂
 
 theorem CondIndepSets.inter {s₁ s' : Set (Set Ω)} (s₂ : Set (Set Ω))
     (h₁ : CondIndepSets m' hm' s₁ s' μ) :
@@ -756,7 +860,6 @@ end CondIndepSets
 section CondIndep
 
 variable {m' m₁ m₂ m₃ : SigmaAlgebra Ω} {mΩ : SigmaAlgebra Ω} {hm' : m' ≤ mΩ} {μ : Measure Ω}
-  [IsFiniteMeasure μ]
 
 @[symm]
 theorem CondIndep.symm (h : CondIndep m' m₁ m₂ hm' μ) : CondIndep m' m₂ m₁ hm' μ :=
@@ -764,13 +867,14 @@ theorem CondIndep.symm (h : CondIndep m' m₁ m₂ hm' μ) : CondIndep m' m₂ m
 
 end CondIndep
 
-/-- The null-measurability of the sets of `m₁` is the domain of conditional independence. -/
+/-- For finite measures, null-measurability of the sets of `m₁` suffices for this result. -/
 theorem condIndep_bot_right (m₁ : SigmaAlgebra Ω) {m' : SigmaAlgebra Ω} {mΩ : SigmaAlgebra Ω}
     {hm' : m' ≤ mΩ} {μ : Measure Ω} [IsFiniteMeasure μ] (hm₁ : ∀ s ∈ m₁, NullMeasurableSet s μ) :
     CondIndep m' m₁ ⊥ hm' μ := by
   have h_bot : ∀ t ∈ (⊥ : SigmaAlgebra Ω), t = ∅ ∨ t = Set.univ := fun t ht ↦
     SigmaAlgebra.mem_bot_iff.1 ht
-  refine ⟨hm₁, fun t ht ↦ ?_, fun t₁ t₂ _ ht₂ g₁ g₂ hg₁ hg₂ ↦ ?_⟩
+  refine CondIndepSets.of_forall_isCondExp hm₁ (fun t ht ↦ ?_)
+    (fun t₁ t₂ _ ht₂ g₁ g₂ hg₁ hg₂ ↦ ?_)
   · rcases h_bot t ht with rfl | rfl
     exacts [nullMeasurableSet_empty, nullMeasurableSet_univ]
   · rcases h_bot t₂ ht₂ with rfl | rfl
@@ -797,14 +901,17 @@ section CondIndep
 variable {m' m₁ m₂ m₃ m₄ : SigmaAlgebra Ω} {mΩ : SigmaAlgebra Ω} {hm' : m' ≤ mΩ} {μ : Measure Ω}
   [IsFiniteMeasure μ]
 
+omit [IsFiniteMeasure μ] in
 theorem condIndep_of_condIndep_of_le_left (h_indep : CondIndep m' m₁ m₂ hm' μ) (h31 : m₃ ≤ m₁) :
     CondIndep m' m₃ m₂ hm' μ :=
   condIndepSets_of_condIndepSets_of_le_left h_indep fun _ hs ↦ h31 hs
 
+omit [IsFiniteMeasure μ] in
 theorem condIndep_of_condIndep_of_le_right (h_indep : CondIndep m' m₁ m₂ hm' μ) (h32 : m₃ ≤ m₂) :
     CondIndep m' m₁ m₃ hm' μ :=
   condIndepSets_of_condIndepSets_of_le_right h_indep fun _ hs ↦ h32 hs
 
+omit [IsFiniteMeasure μ] in
 /-- Conditional independence passes to σ-algebras whose sets are almost everywhere equal to sets of
 the original ones: if `m₁` and `m₂` are conditionally independent given `m'`, so are sub-σ-algebras
 `m₃` of `eventuallySigmaAlgebra m₁ (ae μ)` and `m₄` of `eventuallySigmaAlgebra m₂ (ae μ)`, since
@@ -812,17 +919,17 @@ almost everywhere equal sets have the same versions of their conditional probabi
 theorem CondIndep.of_le_eventuallySigmaAlgebra (h : CondIndep m' m₁ m₂ hm' μ)
     (h₃ : m₃ ≤ eventuallySigmaAlgebra m₁ (ae μ)) (h₄ : m₄ ≤ eventuallySigmaAlgebra m₂ (ae μ)) :
     CondIndep m' m₃ m₄ hm' μ := by
-  refine ⟨fun t ht ↦ ?_, fun t ht ↦ ?_, fun t₁ t₂ ht₁ ht₂ g₁ g₂ hg₁ hg₂ ↦ ?_⟩
+  refine ⟨fun t ht ↦ ?_, fun t ht ↦ ?_, fun t₁ t₂ ht₁ ht₂ ↦ ?_⟩
   · obtain ⟨s, hs, hts⟩ := h₃ ht
-    exact (h.nullMeasurableSet_left s hs).congr hts.symm
+    exact (h.domain_left s hs).congr hts.symm
   · obtain ⟨s, hs, hts⟩ := h₄ ht
-    exact (h.nullMeasurableSet_right s hs).congr hts.symm
+    exact (h.domain_right s hs).congr hts.symm
   obtain ⟨s₁, hs₁, h₁⟩ := h₃ ht₁
   obtain ⟨s₂, hs₂, h₂⟩ := h₄ ht₂
-  exact (CondIndepSets.isCondExp_inter h s₁ s₂ hs₁ hs₂
-    (hg₁.congr_left (indicator_ae_eq_of_ae_eq_set h₁))
-    (hg₂.congr_left (indicator_ae_eq_of_ae_eq_set h₂))).congr_left
-    (indicator_ae_eq_of_ae_eq_set (h₁.inter h₂)).symm
+  obtain ⟨hi, he⟩ := h.factorization s₁ s₂ hs₁ hs₂
+  refine ⟨hi.congr (h₁.inter h₂).symm, ?_⟩
+  exact (condEventProb_congr (h₁.inter h₂)).trans
+    (he.trans (congrArg₂ (· * ·) (condEventProb_congr h₁.symm) (condEventProb_congr h₂.symm)))
 
 /-- A σ-algebra contained in `m'` is conditionally independent given `m'` of every σ-algebra of
 null-measurable sets: the indicator of a set of `m'` is a version of its conditional probability,
@@ -833,7 +940,8 @@ theorem condIndep_of_le_left (hm₁ : m₁ ≤ m') (hm₂ : ∀ s ∈ m₂, Null
     CondIndep m' m₁ m₂ hm' μ := by
   have hm₁' : ∀ s ∈ m₁, NullMeasurableSet s μ := fun s hs ↦
     (measurableSet_iff_mem.2 (hm' (hm₁ hs))).nullMeasurableSet
-  refine ⟨hm₁', hm₂, fun t₁ t₂ ht₁ ht₂ g₁ g₂ hg₁ hg₂ ↦ ?_⟩
+  refine CondIndepSets.of_forall_isCondExp hm₁' hm₂
+    (fun t₁ t₂ ht₁ ht₂ g₁ g₂ hg₁ hg₂ ↦ ?_)
   have h_meas : AEStronglyMeasurable[m'] (t₁.indicator fun _ ↦ (1 : ℝ)) μ :=
     (stronglyMeasurable_const.indicator (hm₁ ht₁)).aestronglyMeasurable
   have h_eq : t₁.indicator (fun _ ↦ (1 : ℝ)) =ᵐ[μ] g₁ :=
@@ -863,12 +971,14 @@ theorem condIndep_of_le_eventuallySigmaAlgebra_right (hm₁ : ∀ s ∈ m₁, Nu
     (hm₂ : m₂ ≤ eventuallySigmaAlgebra m' (ae μ)) : CondIndep m' m₁ m₂ hm' μ :=
   (condIndep_of_le_eventuallySigmaAlgebra_left hm₂ hm₁).symm
 
+omit [IsFiniteMeasure μ] in
 theorem iCondIndep_of_iCondIndep_of_le {m₁ m₂ : ι → SigmaAlgebra Ω}
     (h_indep : iCondIndep m' hm' m₂ μ) (h_le : ∀ i, m₁ i ≤ m₂ i) :
     iCondIndep m' hm' m₁ μ :=
-  ⟨fun i s hs ↦ h_indep.nullMeasurableSet i s (h_le i hs), fun s _f hf ↦
-    iCondIndepSets.isCondExp_biInter h_indep s fun i hi ↦ h_le i (hf i hi)⟩
+  ⟨fun i s hs ↦ h_indep.domain i s (h_le i hs), fun s _f hf ↦
+    iCondIndepSets.factorization h_indep s fun i hi ↦ h_le i (hf i hi)⟩
 
+omit [IsFiniteMeasure μ] in
 /-- Conditional independence of a family passes to σ-algebras whose sets are almost everywhere
 equal to sets of the original ones: if the family `m₁` is conditionally independent given `m'`, so
 is every family `m₂` with `m₂ i ≤ eventuallySigmaAlgebra (m₁ i) (ae μ)` for all `i`, since almost
@@ -876,14 +986,15 @@ everywhere equal sets have the same versions of their conditional probabilities.
 theorem iCondIndep.of_le_eventuallySigmaAlgebra {m₁ m₂ : ι → SigmaAlgebra Ω}
     (h : iCondIndep m' hm' m₁ μ) (h_le : ∀ i, m₂ i ≤ eventuallySigmaAlgebra (m₁ i) (ae μ)) :
     iCondIndep m' hm' m₂ μ := by
-  refine ⟨fun i t ht ↦ ?_, fun S f hf g hg ↦ ?_⟩
+  refine ⟨fun i t ht ↦ ?_, fun S f hf ↦ ?_⟩
   · obtain ⟨s, hs, hts⟩ := h_le i ht
-    exact (h.nullMeasurableSet i s hs).congr hts.symm
+    exact (h.domain i s hs).congr hts.symm
   have hex : ∀ i ∈ S, ∃ s ∈ m₁ i, f i =ᵐ[μ] s := fun i hi ↦ h_le i (hf i hi)
   choose! k hk hfk using hex
-  exact (h.isCondExp_biInter S hk fun i hi ↦
-    (hg i hi).congr_left (indicator_ae_eq_of_ae_eq_set (hfk i hi))).congr_left
-    (indicator_ae_eq_of_ae_eq_set (S.eventuallyEqSet_iInter hfk)).symm
+  obtain ⟨hi, he⟩ := h.factorization S hk
+  have e := S.eventuallyEqSet_iInter hfk
+  refine ⟨hi.congr e.symm, (condEventProb_congr e).trans (he.trans ?_)⟩
+  exact Finset.prod_congr rfl fun i _ ↦ condEventProb_congr (hfk i i.2).symm
 
 end CondIndep
 
@@ -910,14 +1021,12 @@ end CondIndepSet
 section FromiCondIndepToCondIndep
 
 variable {m' : SigmaAlgebra Ω} {mΩ : SigmaAlgebra Ω} {hm' : m' ≤ mΩ} {μ : Measure Ω}
-  [IsFiniteMeasure μ]
 
 theorem iCondIndepSets.condIndepSets {s : ι → Set (Set Ω)}
     (h_indep : iCondIndepSets m' hm' s μ) {i j : ι} (hij : i ≠ j) :
     CondIndepSets m' hm' (s i) (s j) μ := by
   classical
-  refine ⟨h_indep.nullMeasurableSet i, h_indep.nullMeasurableSet j,
-    fun t₁ t₂ ht₁ ht₂ g₁ g₂ hg₁ hg₂ ↦ ?_⟩
+  refine ⟨h_indep.domain i, h_indep.domain j, fun t₁ t₂ ht₁ ht₂ ↦ ?_⟩
   have hf_m : ∀ x ∈ ({i, j} : Finset ι), (if x = i then t₁ else t₂) ∈ s x := by
     intro x hx
     rcases Finset.mem_insert.mp hx with hx | hx
@@ -925,17 +1034,19 @@ theorem iCondIndepSets.condIndepSets {s : ι → Set (Set Ω)}
       exact ht₁
     · rw [Finset.mem_singleton.mp hx, ite_eq_right hij.symm]
       exact ht₂
-  have hg_m : ∀ x ∈ ({i, j} : Finset ι), IsCondExp m' μ
-      ((if x = i then t₁ else t₂).indicator fun _ ↦ (1 : ℝ)) (if x = i then g₁ else g₂) := by
-    intro x hx
-    rcases Finset.mem_insert.mp hx with hx | hx
-    · simp only [ite_eq_left hx]
-      exact hg₁
-    · simp only [Finset.mem_singleton.mp hx, ite_eq_right hij.symm]
-      exact hg₂
-  have h := h_indep.isCondExp_biInter {i, j} hf_m hg_m
-  rw [Finset.set_biInter_insert, Finset.set_biInter_singleton, Finset.prod_pair hij] at h
-  simpa only [↓reduceIte, ite_eq_right hij.symm] using h
+  let p (x : ι) := if hx : x ∈ ({i, j} : Finset ι) then
+    condEventProb (h_indep.domain x _ (hf_m x hx)) else 1
+  have he : ∃ hd : HasCondEventProb m' μ
+      (⋂ x ∈ ({i, j} : Finset ι), if x = i then t₁ else t₂),
+      condEventProb hd = ∏ x ∈ ({i, j} : Finset ι), p x := by
+    obtain ⟨hd, e⟩ := h_indep.factorization {i, j} hf_m
+    refine ⟨hd, ?_⟩
+    rw [e, ← Finset.prod_coe_sort {i, j} p]
+    apply Finset.prod_congr rfl
+    intro x _
+    simp only [p, dite_eq_left x.2]
+  rw [Finset.prod_pair hij] at he
+  simpa [p, hij.symm] using he
 
 theorem iCondIndep.condIndep {m : ι → SigmaAlgebra Ω}
     (h_indep : iCondIndep m' hm' m μ) {i j : ι} (hij : i ≠ j) :
@@ -964,22 +1075,21 @@ section FromSigmaAlgebrasToSetsOfSets
   generating π-systems -/
 
 variable {m' : SigmaAlgebra Ω} {mΩ : SigmaAlgebra Ω} {hm' : m' ≤ mΩ} {μ : Measure Ω}
-  [IsFiniteMeasure μ]
 
 theorem iCondIndep.iCondIndepSets {m : ι → SigmaAlgebra Ω}
     {s : ι → Set (Set Ω)} (hms : ∀ n, m n = generateFrom (s n))
     (h_indep : iCondIndep m' hm' m μ) :
     iCondIndepSets m' hm' s μ :=
-  ⟨fun i t ht ↦ h_indep.nullMeasurableSet i t ((hms i).symm ▸ mem_generateFrom ht),
-    fun S _f hfs ↦ iCondIndepSets.isCondExp_biInter h_indep S fun x hxS ↦
+  ⟨fun i t ht ↦ h_indep.domain i t ((hms i).symm ▸ mem_generateFrom ht),
+    fun S _f hfs ↦ iCondIndepSets.factorization h_indep S fun x hxS ↦
       ((hms x).symm ▸ mem_generateFrom (hfs x hxS) : _ ∈ m x)⟩
 
 theorem CondIndep.condIndepSets {s1 s2 : Set (Set Ω)}
     (h_indep : CondIndep m' (generateFrom s1) (generateFrom s2) hm' μ) :
     CondIndepSets m' hm' s1 s2 μ :=
-  ⟨fun t ht ↦ h_indep.nullMeasurableSet_left t (mem_generateFrom ht),
-    fun t ht ↦ h_indep.nullMeasurableSet_right t (mem_generateFrom ht),
-    fun t1 t2 ht1 ht2 ↦ CondIndepSets.isCondExp_inter h_indep t1 t2 (mem_generateFrom ht1)
+  ⟨fun t ht ↦ h_indep.domain_left t (mem_generateFrom ht),
+    fun t ht ↦ h_indep.domain_right t (mem_generateFrom ht),
+    fun t1 t2 ht1 ht2 ↦ CondIndepSets.factorization h_indep t1 t2 (mem_generateFrom ht1)
       (mem_generateFrom ht2)⟩
 
 end FromSigmaAlgebrasToSetsOfSets
@@ -1004,7 +1114,8 @@ theorem CondIndepSets.condIndep
     nullMeasurableSet_of_mem_generateFrom hyp.nullMeasurableSet_left hs
   have h2 : ∀ s ∈ generateFrom p2, NullMeasurableSet s μ := fun s hs ↦
     nullMeasurableSet_of_mem_generateFrom hyp.nullMeasurableSet_right hs
-  refine ⟨h1, h2, fun t1 t2 ht1 ht2 g1 g2 hg1 hg2 ↦ ?_⟩
+  refine CondIndepSets.of_forall_isCondExp h1 h2
+    (fun t1 t2 ht1 ht2 g1 g2 hg1 hg2 ↦ ?_)
   have step : ∀ u ∈ p1, ∀ ⦃gu : Ω → ℝ⦄, IsCondExp m' μ (u.indicator fun _ ↦ (1 : ℝ)) gu →
       IsCondExp m' μ ((t2 ∩ u).indicator fun _ ↦ (1 : ℝ)) (g2 * gu) := fun u hu gu hgu ↦ by
     have h := isCondExp_inter_of_mem_generateFrom hm' hp2 hyp.nullMeasurableSet_right
@@ -1023,55 +1134,48 @@ theorem CondIndepSets.condIndep'
     CondIndep m' (generateFrom p1) (generateFrom p2) hm' μ :=
   hyp.condIndep hp1 hp2 rfl rfl
 
+omit [IsFiniteMeasure μ] in
 theorem condIndepSets_piiUnionInter_of_disjoint {s : ι → Set (Set Ω)}
     {S T : Set ι} (h_indep : iCondIndepSets m' hm' s μ) (hST : Disjoint S T) :
     CondIndepSets m' hm' (piiUnionInter s S) (piiUnionInter s T) μ := by
-  have h_meas : ∀ U : Set ι, ∀ t ∈ piiUnionInter s U, NullMeasurableSet t μ := by
-    rintro U _ ⟨p, -, f, hf, rfl⟩
-    exact .biInter p.countable_toSet fun i hi ↦ h_indep.nullMeasurableSet i _ (hf i hi)
-  refine CondIndepSets.of_isCondExp (h_meas S) (h_meas T) ?_
-  rintro t1 t2 ⟨p1, hp1, f1, ht1_m, ht1_eq⟩ ⟨p2, hp2, f2, ht2_m, ht2_eq⟩
   classical
-  have h_disj : Disjoint p1 p2 := Finset.disjoint_left.2 fun i hi1 hi2 ↦
-    Set.disjoint_left.1 hST (hp1 hi1) (hp2 hi2)
-  let g i := ite (i ∈ p1) (f1 i) Set.univ ∩ ite (i ∈ p2) (f2 i) Set.univ
-  have hg1 : ∀ i ∈ p1, g i = f1 i := fun i hi ↦ by
-    simp [g, hi, Finset.disjoint_left.1 h_disj hi]
-  have hg2 : ∀ i ∈ p2, g i = f2 i := fun i hi ↦ by
-    simp [g, hi, Finset.disjoint_right.1 h_disj hi]
-  have hgm : ∀ i ∈ p1 ∪ p2, g i ∈ s i := by
+  have hd (U : Set ι) : ∀ t ∈ piiUnionInter s U, HasCondEventProb m' μ t := by
+    rintro _ ⟨p, -, f, hf, rfl⟩
+    exact (h_indep.factorization p hf).choose
+  refine ⟨hd S, hd T, ?_⟩
+  rintro t₁ t₂ ⟨p, hp, f, hf, ht₁⟩ ⟨q, hq, g, hg, ht₂⟩
+  have hpq : Disjoint p q := Finset.disjoint_left.mpr fun _ hi hj ↦
+    Set.disjoint_left.mp hST (hp hi) (hq hj)
+  let k i := if i ∈ p then f i else g i
+  have hk : ∀ i ∈ p ∪ q, k i ∈ s i := by
     intro i hi
-    rcases Finset.mem_union.1 hi with hi | hi
-    · rw [hg1 i hi]
-      exact ht1_m i hi
-    · rw [hg2 i hi]
-      exact ht2_m i hi
-  have h_inter : t1 ∩ t2 = ⋂ i ∈ p1 ∪ p2, g i := by
-    rw [ht1_eq, ht2_eq]
+    by_cases h : i ∈ p
+    · simpa only [k, ite_eq_left h] using hf i h
+    · simpa only [k, ite_eq_right h] using hg i ((Finset.mem_union.mp hi).resolve_left h)
+  have h₁ : t₁ = ⋂ i ∈ p, k i := ht₁.trans (Set.iInter₂_congr fun i hi ↦
+    (ite_eq_left hi : k i = f i).symm)
+  have h₂ : t₂ = ⋂ i ∈ q, k i := ht₂.trans (Set.iInter₂_congr fun i hi ↦
+    (ite_eq_right (Finset.disjoint_right.mp hpq hi) : k i = g i).symm)
+  have hu : t₁ ∩ t₂ = ⋂ i ∈ p ∪ q, k i := by
+    rw [h₁, h₂]
     ext x
     simp only [Set.mem_inter_iff, Set.mem_iInter, Finset.mem_union]
-    constructor
-    · rintro ⟨h1, h2⟩ i (hi | hi)
-      · rw [hg1 i hi]
-        exact h1 i hi
-      · rw [hg2 i hi]
-        exact h2 i hi
-    · intro h
-      exact ⟨fun i hi ↦ hg1 i hi ▸ h i (Or.inl hi), fun i hi ↦ hg2 i hi ▸ h i (Or.inr hi)⟩
-  -- versions of the conditional probabilities of the sets `g i`
-  choose! k hk using fun i (hi : i ∈ p1 ∪ p2) ↦
-    exists_isCondExp_indicator hm' (h_indep.nullMeasurableSet i _ (hgm i hi))
-  refine ⟨∏ i ∈ p1, k i, ∏ i ∈ p2, k i, ?_, ?_, ?_⟩
-  · rw [ht1_eq]
-    refine h_indep.isCondExp_biInter p1 ht1_m fun i hi ↦ ?_
-    rw [← hg1 i hi]
-    exact hk i (Finset.mem_union_left _ hi)
-  · rw [ht2_eq]
-    refine h_indep.isCondExp_biInter p2 ht2_m fun i hi ↦ ?_
-    rw [← hg2 i hi]
-    exact hk i (Finset.mem_union_right _ hi)
-  · rw [h_inter, ← Finset.prod_union h_disj]
-    exact h_indep.isCondExp_biInter (p1 ∪ p2) hgm hk
+    exact ⟨fun h i hi ↦ hi.elim (h.1 i) (h.2 i),
+      fun h ↦ ⟨fun i hi ↦ h i (.inl hi), fun i hi ↦ h i (.inr hi)⟩⟩
+  let v (i : ι) := if hi : i ∈ p ∪ q then condEventProb (h_indep.domain i _ (hk i hi)) else 1
+  have hprod (r : Finset ι) (hr : r ⊆ p ∪ q) (t : Set Ω) (ht : t = ⋂ i ∈ r, k i)
+      (h : HasCondEventProb m' μ t) : condEventProb h = ∏ i ∈ r, v i := by
+    subst t
+    obtain ⟨_, he⟩ := h_indep.factorization r (fun i hi ↦ hk i (hr hi))
+    rw [he, ← Finset.prod_coe_sort r v]
+    exact Finset.prod_congr rfl fun i _ ↦ by simp only [v, dite_eq_left (hr i.2)]
+  have hdom : HasCondEventProb m' μ (t₁ ∩ t₂) := by
+    rw [hu]
+    exact (h_indep.factorization _ hk).choose
+  refine ⟨hdom, ?_⟩
+  rw [hprod _ (Finset.subset_union_left (s₂ := q)) _ h₁,
+    hprod _ (Finset.subset_union_right (s₁ := p)) _ h₂,
+    hprod _ (Finset.Subset.refl _) _ hu, Finset.prod_union hpq]
 
 theorem iCondIndepSet.condIndep_generateFrom_of_disjoint {s : ι → Set Ω}
     (hs : iCondIndepSet m' hm' s μ) (S T : Set ι) (hST : Disjoint S T) :
@@ -1091,7 +1195,7 @@ theorem condIndep_iSup_of_disjoint {m : ι → SigmaAlgebra Ω}
     (generateFrom_piiUnionInter m S).symm (generateFrom_piiUnionInter m T).symm
     (condIndepSets_piiUnionInter_of_disjoint h_indep hST)
 
-/-- The null-measurability of the sets of `m₁` is needed for an empty family. -/
+/-- For finite measures, null-measurability of the sets of `m₁` is needed for an empty family. -/
 theorem condIndep_iSup_of_directed_le {m : ι → SigmaAlgebra Ω}
     (h_indep : ∀ i, CondIndep m' (m i) m₁ hm' μ) (hm₁ : ∀ s ∈ m₁, NullMeasurableSet s μ)
     (hm : Directed (· ≤ ·) m) :
@@ -1101,7 +1205,7 @@ theorem condIndep_iSup_of_directed_le {m : ι → SigmaAlgebra Ω}
   have hp_supr_pi : IsPiSystem (⋃ n, p n) := isPiSystem_iUnion_of_directed_le p hp hm
   have h_gen' : m₁ = generateFrom (m₁ : Set (Set Ω)) := (SigmaAlgebra.generateFrom_self m₁).symm
   have h_pi_system_indep : CondIndepSets m' hm' (⋃ n, p n) m₁ μ :=
-    CondIndepSets.iUnion hm₁ h_indep
+    CondIndepSets.iUnion (fun t ht ↦ .of_sigmaFinite hm' (hm₁ t ht)) h_indep
   exact CondIndepSets.condIndep hp_supr_pi (SigmaAlgebra.isPiSystem m₁)
     (SigmaAlgebra.iSup_eq_generateFrom _) h_gen' h_pi_system_indep
 
@@ -1138,43 +1242,14 @@ theorem condIndep_iSup_of_antitone [SemilatticeInf ι] {m : ι → SigmaAlgebra 
     CondIndep m' (⨆ i, m i) m₁ hm' μ :=
   condIndep_iSup_of_directed_le h_indep hm₁ hm.directed_le
 
+omit [IsFiniteMeasure μ] in
 theorem iCondIndepSets.piiUnionInter_of_notMem {π : ι → Set (Set Ω)} {a : ι} {S : Finset ι}
     (hp_ind : iCondIndepSets m' hm' π μ) (haS : a ∉ S) :
-    CondIndepSets m' hm' (piiUnionInter π S) (π a) μ := by
-  have h_meas : ∀ t ∈ piiUnionInter π S, NullMeasurableSet t μ := by
-    rintro _ ⟨p, -, f, hf, rfl⟩
-    exact .biInter p.countable_toSet fun i hi ↦ hp_ind.nullMeasurableSet i _ (hf i hi)
-  refine CondIndepSets.of_isCondExp h_meas (hp_ind.nullMeasurableSet a) ?_
-  rintro t1 t2 ⟨s, hs_mem, ft1, hft1_mem, ht1_eq⟩ ht2_mem_pia
-  rw [Finset.coe_subset] at hs_mem
-  classical
-  let f := fun n ↦ ite (n = a) t2 (ite (n ∈ s) (ft1 n) Set.univ)
-  have h_f_mem : ∀ n ∈ insert a s, f n ∈ π n := by
-    intro n hn_mem_insert
-    dsimp only [f]
-    rcases Finset.mem_insert.mp hn_mem_insert with hn_mem | hn_mem
-    · simp [hn_mem, ht2_mem_pia]
-    · grind
-  have h_f_mem_pi : ∀ n ∈ s, f n ∈ π n := fun x hxS ↦ h_f_mem x (by simp [hxS])
-  have h_t1 : t1 = ⋂ n ∈ s, f n := by
-    suffices h_forall : ∀ n ∈ s, f n = ft1 n by grind
-    intro n hnS
-    have hn_ne_a : n ≠ a := by rintro rfl; exact haS (hs_mem hnS)
-    simp_rw [f, ite_eq_left hnS, ite_eq_right hn_ne_a]
-  have h_t2 : t2 = f a := by simp [f]
-  have h_t1_inter_t2 : t1 ∩ t2 = ⋂ n ∈ insert a s, f n := by
-    rw [h_t1, h_t2, Finset.set_biInter_insert, Set.inter_comm]
-  have has : a ∉ s := fun has_mem ↦ haS (hs_mem has_mem)
-  -- versions of the conditional probabilities of the sets `f n`
-  choose! k hk using fun n (hn : n ∈ insert a s) ↦
-    exists_isCondExp_indicator hm' (hp_ind.nullMeasurableSet n _ (h_f_mem n hn))
-  refine ⟨∏ n ∈ s, k n, k a, ?_, ?_, ?_⟩
-  · rw [h_t1]
-    exact hp_ind.isCondExp_biInter s h_f_mem_pi fun n hn ↦ hk n (Finset.mem_insert_of_mem hn)
-  · rw [h_t2]
-    exact hk a (Finset.mem_insert_self a s)
-  · rw [h_t1_inter_t2, mul_comm, ← Finset.prod_insert has]
-    exact hp_ind.isCondExp_biInter (insert a s) h_f_mem hk
+    CondIndepSets m' hm' (piiUnionInter π S) (π a) μ :=
+  condIndepSets_of_condIndepSets_of_le_right
+    (condIndepSets_piiUnionInter_of_disjoint hp_ind
+      (show Disjoint (S : Set ι) {a} from Set.disjoint_singleton_right.mpr haS))
+    (subset_piiUnionInter (Set.mem_singleton a))
 
 /-- The σ-algebras generated by conditionally independent π-systems are conditionally independent.
 -/
@@ -1183,8 +1258,10 @@ theorem iCondIndepSets.iCondIndep (m : ι → SigmaAlgebra Ω) (π : ι → Set 
     (h_ind : iCondIndepSets m' hm' π μ) :
     iCondIndep m' hm' m μ := by
   classical
-  refine ⟨fun i s hs ↦ nullMeasurableSet_of_mem_generateFrom (h_ind.nullMeasurableSet i)
-    ((h_generate i) ▸ hs), ?_⟩
+  refine iCondIndepSets.of_forall_isCondExp
+    (fun i s hs ↦ nullMeasurableSet_of_mem_generateFrom (h_ind.nullMeasurableSet i)
+      ((h_generate i) ▸ hs))
+    ?_
   intro s f
   induction s using Finset.induction_on with
   | empty =>
@@ -1285,7 +1362,7 @@ theorem CondIndepSets.condIndepSet_of_mem (hs : s ∈ S) (ht : t ∈ T)
       (condIndepSets_of_condIndepSets_of_le_left h_indep (Set.singleton_subset_iff.2 hs))
       (Set.singleton_subset_iff.2 ht))
 
-theorem CondIndep.condIndepSet_of_measurableSet {μ : Measure Ω} [IsFiniteMeasure μ]
+theorem CondIndep.condIndepSet_of_measurableSet {μ : Measure Ω}
     (h_indep : CondIndep m' m₁ m₂ hm' μ) {s t : Set Ω} (hs : s ∈ m₁)
     (ht : t ∈ m₂) :
     CondIndepSet m' hm' s t μ :=
@@ -1293,13 +1370,15 @@ theorem CondIndep.condIndepSet_of_measurableSet {μ : Measure Ω} [IsFiniteMeasu
     (condIndep_of_condIndep_of_le_left h_indep (generateFrom_le (Set.singleton_subset_iff.2 hs)))
     (generateFrom_le (Set.singleton_subset_iff.2 ht))
 
-theorem condIndep_iff_forall_condIndepSet (μ : Measure Ω) [IsFiniteMeasure μ] :
+theorem condIndep_iff_forall_condIndepSet (μ : Measure Ω) :
     CondIndep m' m₁ m₂ hm' μ ↔ ∀ s t, s ∈ m₁ → t ∈ m₂
       → CondIndepSet m' hm' s t μ :=
   ⟨fun h _ _ hs ht ↦ h.condIndepSet_of_measurableSet hs ht, fun h ↦
-    ⟨fun s hs ↦ (h s ∅ hs m₂.empty_mem).nullMeasurableSet_left,
-      fun t ht ↦ (h ∅ t m₁.empty_mem ht).nullMeasurableSet_right,
-      fun s t hs ht ↦ CondIndepSets.isCondExp_inter (h s t hs ht) s t
+    ⟨fun s hs ↦ CondIndepSets.domain_left (h s ∅ hs m₂.empty_mem) s
+        (mem_generateFrom (Set.mem_singleton s)),
+      fun t ht ↦ CondIndepSets.domain_right (h ∅ t m₁.empty_mem ht) t
+        (mem_generateFrom (Set.mem_singleton t)),
+      fun s t hs ht ↦ CondIndepSets.factorization (h s t hs ht) s t
         (mem_generateFrom (Set.mem_singleton s)) (mem_generateFrom (Set.mem_singleton t))⟩⟩
 
 end CondIndepSet
@@ -1377,6 +1456,7 @@ theorem iCondIndepFun_iff_condExp_inter_preimage_eq_mul {β : ι → Type*}
     forall_isCondExp_prod_iff hm' (.biInter S.countable_toSet fun i hi ↦ hf i (h_sets i hi))
       fun i hi ↦ hf i (h_sets i hi)
 
+omit [IsFiniteMeasure μ] in
 /-- The null-measurability of `f` and `g` comes from either side: on the right, from the
 preimages of `Set.univ` under the other function. -/
 theorem condIndepFun_iff_condIndepSet_preimage {mβ : SigmaAlgebra β} {mβ' : SigmaAlgebra β'} :
@@ -1385,19 +1465,21 @@ theorem condIndepFun_iff_condIndepSet_preimage {mβ : SigmaAlgebra β} {mβ' : S
   refine ⟨fun h s t hs ht ↦ CondIndep.condIndepSet_of_measurableSet h ⟨s, hs, rfl⟩ ⟨t, ht, rfl⟩,
     fun h ↦ ⟨?_, ?_, ?_⟩⟩
   · rintro _ ⟨s, hs, rfl⟩
-    exact (h s Set.univ hs .univ).nullMeasurableSet_left
+    exact CondIndepSets.domain_left (h s Set.univ hs .univ) _ (mem_generateFrom rfl)
   · rintro _ ⟨t, ht, rfl⟩
-    exact (h Set.univ t .univ ht).nullMeasurableSet_right
+    exact CondIndepSets.domain_right (h Set.univ t .univ ht) _ (mem_generateFrom rfl)
   · rintro _ _ ⟨s, hs, rfl⟩ ⟨t, ht, rfl⟩
-    exact CondIndepSets.isCondExp_inter (h s t hs ht) _ _
+    exact CondIndepSets.factorization (h s t hs ht) _ _
       (mem_generateFrom (Set.mem_singleton _)) (mem_generateFrom (Set.mem_singleton _))
 
+omit [IsFiniteMeasure μ] in
 @[symm]
 theorem CondIndepFun.symm {mβ : SigmaAlgebra β} {mβ' : SigmaAlgebra β'}
     {f : Ω → β} {g : Ω → β'} (hfg : CondIndepFun m' hm' f g μ) :
     CondIndepFun m' hm' g f μ :=
   CondIndep.symm hfg
 
+omit [IsFiniteMeasure μ] in
 /-- Conditional independence of random variables is invariant under almost everywhere equality. -/
 theorem CondIndepFun.congr {mβ : SigmaAlgebra β} {mβ' : SigmaAlgebra β'} {f' : Ω → β}
     {g' : Ω → β'} (hfg : CondIndepFun m' hm' f g μ) (hf : f =ᵐ[μ] f') (hg : g =ᵐ[μ] g') :
@@ -1413,6 +1495,7 @@ private lemma comap_comp_le {γ : Type*} {mβ : SigmaAlgebra β} {mγ : SigmaAlg
   rintro _ ⟨A, hA, rfl⟩
   exact ⟨φ ⁻¹' A, hφ hA, Set.preimage_comp.symm⟩
 
+omit [IsFiniteMeasure μ] in
 theorem CondIndepFun.comp {γ γ' : Type*} {_mβ : SigmaAlgebra β} {_mβ' : SigmaAlgebra β'}
     {_mγ : SigmaAlgebra γ} {_mγ' : SigmaAlgebra γ'} {φ : β → γ} {ψ : β' → γ'}
     (hfg : CondIndepFun m' hm' f g μ) (hφ : Measurable φ) (hψ : Measurable ψ) :
@@ -1420,23 +1503,25 @@ theorem CondIndepFun.comp {γ γ' : Type*} {_mβ : SigmaAlgebra β} {_mβ' : Sig
   condIndep_of_condIndep_of_le_right (condIndep_of_condIndep_of_le_left hfg (comap_comp_le hφ f))
     (comap_comp_le hψ g)
 
-/-- The null-measurability of `X` is the domain of conditional independence. -/
+/-- For finite measures, null-measurability of `X` suffices for this result. -/
 lemma condIndepFun_const_left {mβ : SigmaAlgebra β} {mβ' : SigmaAlgebra β'}
     (c : β) {X : Ω → β'} (hX : NullMeasurable X μ) :
     CondIndepFun m' hm' (fun _ ↦ c) X μ := by
   rw [CondIndepFun, SigmaAlgebra.comap_const]
   exact condIndep_bot_left _ fun _ hs ↦ hX.measurable'.comap_le hs
 
-/-- The null-measurability of `X` is the domain of conditional independence. -/
+/-- For finite measures, null-measurability of `X` suffices for this result. -/
 lemma condIndepFun_const_right {mβ : SigmaAlgebra β} {mβ' : SigmaAlgebra β'}
     {X : Ω → β} (hX : NullMeasurable X μ) (c : β') :
     CondIndepFun m' hm' X (fun _ ↦ c) μ :=
   (condIndepFun_const_left c hX).symm
 
+omit [IsFiniteMeasure μ] in
 theorem CondIndepFun.neg_right {_mβ : SigmaAlgebra β} {_mβ' : SigmaAlgebra β'} [Neg β']
     [MeasurableNeg β'] (hfg : CondIndepFun m' hm' f g μ) :
     CondIndepFun m' hm' f (-g) μ := hfg.comp measurable_id measurable_neg
 
+omit [IsFiniteMeasure μ] in
 theorem CondIndepFun.neg_left {_mβ : SigmaAlgebra β} {_mβ' : SigmaAlgebra β'} [Neg β]
     [MeasurableNeg β] (hfg : CondIndepFun m' hm' f g μ) :
     CondIndepFun m' hm' (-f) g μ := hfg.comp measurable_neg measurable_id
@@ -1483,6 +1568,7 @@ lemma condIndepFun_self_right {mβ : SigmaAlgebra β} {mβ' : SigmaAlgebra β'}
 section iCondIndepFun
 variable {β : ι → Type*} {m : ∀ i, SigmaAlgebra (β i)} {f : ∀ i, Ω → β i}
 
+omit [IsFiniteMeasure μ] in
 /-- Conditional independence of a family of random variables is invariant under almost everywhere
 equality. -/
 theorem iCondIndepFun_congr {g : ∀ i, Ω → β i} (h : ∀ i, f i =ᵐ[μ] g i) :
@@ -1494,10 +1580,11 @@ theorem iCondIndepFun_congr {g : ∀ i, Ω → β i} (h : ∀ i, f i =ᵐ[μ] g 
 
 alias ⟨iCondIndepFun.congr, _⟩ := iCondIndepFun_congr
 
-/-- The null-measurability of the functions is the domain of conditional independence. -/
+/-- For finite measures, null-measurability of the functions suffices for this result. -/
 lemma iCondIndepFun.of_subsingleton [Subsingleton ι] (hf : ∀ i, NullMeasurable (f i) μ) :
     iCondIndepFun m' hm' f μ := by
-  refine ⟨fun i _ hs ↦ (hf i).measurable'.comap_le hs, fun s t _ g hg ↦ ?_⟩
+  refine iCondIndepSets.of_forall_isCondExp (fun i _ hs ↦ (hf i).measurable'.comap_le hs)
+    (fun s t _ g hg ↦ ?_)
   rcases Finset.eq_empty_or_nonempty s with rfl | ⟨i, hi⟩
   · simp only [Finset.notMem_empty, Set.iInter_of_empty, Set.iInter_univ, Finset.prod_empty]
     exact isCondExp_indicator_univ 1
@@ -1764,6 +1851,7 @@ theorem iCondIndepFun.condIndepFun_prod_range_succ {f : ℕ → Ω → β}
 
 end CommMonoid
 
+omit [IsFiniteMeasure μ] in
 theorem iCondIndepSet.iCondIndepFun_indicator [Zero β] [One β] {m : SigmaAlgebra β}
     {s : ι → Set Ω} (hs : iCondIndepSet m' hm' s μ) :
     iCondIndepFun m' hm' (fun n ↦ (s n).indicator fun _ω ↦ (1 : β)) μ :=

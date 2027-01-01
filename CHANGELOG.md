@@ -16,6 +16,12 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Conditional independence.** The binary and indexed predicates now require unique
+  conditional event probabilities for the factors and intersections they test. A σ-finite
+  trim suffices. On localizable trims finite cuts must recover the event measure.
+  The finite-measure characterizations remain available.
+  See [#72](https://github.com/KiringYJ/fidelitylib/issues/72).
+
 - **Binary conditioning.** `exists_condKernel_binary_iff` and
   `hasUniqueCondKernel_binary_iff` classify Markov disintegrations for conditioning
   on one event, including infinite cells and arbitrary target σ-algebras.

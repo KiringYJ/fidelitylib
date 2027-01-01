@@ -19,6 +19,8 @@ is measurable with respect to the tail σ-algebra `limsup s atTop` has probabili
 * `measure_zero_or_one_of_measurableSet_limsup_atTop`: Kolmogorov's 0-1 law. Any set which is
   measurable with respect to the tail σ-algebra `limsup s atTop` of an independent sequence of
   σ-algebras `s` has probability 0 or 1.
+* `IsCondEventProb.ae_eq_zero_or_one_of_condIndepSet_self`: a conditional probability of
+  a conditionally self-independent event is zero or one almost everywhere, for any measure.
 * `MeasureTheory.IsCondExp.ae_eq_zero_or_one_of_measurableSet_limsup_atTop`: Kolmogorov's 0-1 law
   given a sub-σ-algebra `m`. For a sequence of σ-algebras `s` that are conditionally independent
   given `m`, every version of the conditional probability of a set of `limsup s atTop` is `0` or `1`
@@ -84,23 +86,42 @@ lemma measure_eq_zero_or_one_of_indep_self [IsFiniteMeasure μ] (hm : Indep m m 
     μ t = 0 ∨ μ t = 1 := by
   simpa using Kernel.measure_eq_zero_or_one_of_indep_self hm ht
 
-/-- Every version `g` of the conditional probability of a set that is conditionally independent of
-itself given `m` is `0` or `1` almost everywhere: by the conditional independence, `g * g` is also a
-version, so `g = g * g` almost everywhere. -/
-theorem _root_.MeasureTheory.IsCondExp.ae_eq_zero_or_one_of_condIndepSet_self
-    (hm : m ≤ m0) [IsFiniteMeasure μ] {t : Set Ω} (h_indep : CondIndepSet m hm t t μ)
-    {g : Ω → ℝ} (hg : IsCondExp m μ (t.indicator fun _ ↦ (1 : ℝ)) g) :
+/-- The product of versions for conditionally independent events represents their intersection. -/
+theorem IsCondEventProb.mul_of_condIndepSet {hm : m ≤ m0} {t u : Set Ω} {g k : Ω → ℝ}
+    (hg : IsCondEventProb m μ t g) (hk : IsCondEventProb m μ u k)
+    (h : CondIndepSet m hm t u μ) : IsCondEventProb m μ (t ∩ u) (g * k) := by
+  obtain ⟨hi, he⟩ := CondIndepSets.factorization h t u
+    (mem_generateFrom (Set.mem_singleton t)) (mem_generateFrom (Set.mem_singleton u))
+  apply (mem_condEventProb_iff hi).mp
+  rw [Filter.Germ.mem_def, Filter.Germ.coe_mul, he]
+  exact congrArg₂ (· * ·) (Filter.Germ.mem_def.mp ((mem_condEventProb_iff _).mpr hg))
+    (Filter.Germ.mem_def.mp ((mem_condEventProb_iff _).mpr hk))
+
+/-- Conditional self-independence makes the probability class idempotent. This only
+uses the event domains supplied by conditional independence. -/
+theorem IsCondEventProb.ae_eq_zero_or_one_of_condIndepSet_self
+    (hm : m ≤ m0) {t : Set Ω} (h_indep : CondIndepSet m hm t t μ)
+    {g : Ω → ℝ} (hg : IsCondEventProb m μ t g) :
     ∀ᵐ ω ∂μ, g ω = 0 ∨ g ω = 1 := by
-  have ht := h_indep.nullMeasurableSet_left
-  have h_mul := (condIndepSet_iff m hm t t μ ht ht).1 h_indep hg hg
+  have ht := CondIndepSets.domain_left h_indep t (mem_generateFrom (Set.mem_singleton t))
+  have h_mul := hg.mul_of_condIndepSet hg h_indep
   rw [Set.inter_self] at h_mul
-  filter_upwards [hg.ae_eq hm ((integrable_const 1).indicator₀ ht) h_mul] with ω hω
+  filter_upwards [ht.unique hg h_mul] with ω hω
   rw [Pi.mul_apply] at hω
   have h0 : g ω * (g ω - 1) = 0 := by
     rw [mul_sub, mul_one, ← hω, sub_self]
   rcases mul_eq_zero.1 h0 with h | h
   · exact Or.inl h
   · exact Or.inr (sub_eq_zero.1 h)
+
+/-- For finite measures the zero-one conclusion holds for every version of the Bochner
+conditional expectation of the indicator. -/
+theorem _root_.MeasureTheory.IsCondExp.ae_eq_zero_or_one_of_condIndepSet_self
+    (hm : m ≤ m0) [IsFiniteMeasure μ] {t : Set Ω} (h_indep : CondIndepSet m hm t t μ)
+    {g : Ω → ℝ} (hg : IsCondExp m μ (t.indicator fun _ ↦ (1 : ℝ)) g) :
+    ∀ᵐ ω ∂μ, g ω = 0 ∨ g ω = 1 :=
+  IsCondEventProb.ae_eq_zero_or_one_of_condIndepSet_self hm h_indep
+    ((isCondEventProb_iff_isCondExp hm h_indep.nullMeasurableSet_left).mpr hg)
 
 /-- A version `g` of the conditional probability of a null-measurable set `t` of finite measure
 given `m` is `0` or `1` almost everywhere exactly when `t` is almost everywhere equal to a set of
@@ -162,23 +183,61 @@ theorem _root_.MeasureTheory.IsCondExp.ae_eq_zero_or_one_iff (hm : m ≤ m0) {t 
     filter_upwards [hg.ae_eq hm hf hs_ver] with ω hω
     by_cases hω' : ω ∈ s <;> simp [hω, hω']
 
-/-- A σ-algebra is conditionally independent of itself given `m'` exactly when each of its sets is
-almost everywhere equal to a set of `m'`, that is, when it is contained in
-`eventuallySigmaAlgebra m' (ae μ)`; sufficiency is `condIndep_of_le_eventuallySigmaAlgebra_left`.
-Conversely, if it is conditionally independent of itself, every version of the conditional
-probability of each of its sets is `0` or `1` almost everywhere
-(`MeasureTheory.IsCondExp.ae_eq_zero_or_one_of_condIndepSet_self`), hence each of its sets is
-almost everywhere equal to a set of `m'` (`MeasureTheory.IsCondExp.ae_eq_zero_or_one_iff`). -/
+/-- For a self-independent σ-algebra, every event agrees almost everywhere with a
+conditioning event. The event and its complement have versions with disjoint supports.
+Testing both versions avoids subtracting infinite measures. -/
+theorem CondIndep.le_eventuallySigmaAlgebra_of_self {m' m₁ mΩ : SigmaAlgebra Ω}
+    {hm' : m' ≤ mΩ} {μ : Measure Ω} (h : CondIndep m' m₁ m₁ hm' μ) :
+    m₁ ≤ eventuallySigmaAlgebra m' (ae μ) := by
+  intro t ht
+  obtain ⟨g, hg⟩ := (h.domain_left t ht).exists_version
+  obtain ⟨k, hk⟩ := (h.domain_right tᶜ (m₁.compl_mem ht)).exists_version
+  obtain ⟨u, hu, he⟩ := hg.aestronglyMeasurable
+  have hu' := hg.congr he
+  have hp := hu'.mul_of_condIndepSet hk (h.condIndepSet_of_measurableSet ht (m₁.compl_mem ht))
+  rw [Set.inter_compl_self] at hp
+  have hz : u * k =ᵐ[μ] fun _ ↦ (0 : ℝ) := by
+    have h₀ : IsCondEventProb m' μ ∅ (fun _ ↦ (0 : ℝ)) := by
+      simpa using (isCondEventProb_indicator (μ := μ) hm' m'.empty_mem)
+    exact (h.domain_left ∅ m₁.empty_mem).unique hp h₀
+  let s := {x | u x ≠ 0}
+  have hs : s ∈ m' := m'.compl_mem (hu.measurable (measurableSet_singleton 0))
+  refine ⟨s, hs, ae_eq_set.mpr ⟨?_, ?_⟩⟩
+  · rw [Set.sdiff_eq, Set.inter_comm, ← hu'.setLIntegral_eq _ (m'.compl_mem hs)]
+    refine setLIntegral_eq_zero (hm' (m'.compl_mem hs)) fun x hx ↦ ?_
+    have hx' : u x = 0 := not_not.mp hx
+    simp [hx']
+  · rw [Set.sdiff_eq, ← hk.setLIntegral_eq _ hs]
+    refine lintegral_eq_zero_of_ae_eq_zero ?_
+    filter_upwards [ae_restrict_mem (show MeasurableSet s from hm' hs), ae_restrict_of_ae hz]
+      with x hx hx'
+    have hkx : k x = 0 := (mul_eq_zero.mp hx').resolve_left hx
+    simp [hkx]
+
+/-- With a semifinite trim, a σ-algebra is conditionally independent of itself exactly
+when its events agree almost everywhere with conditioning events. Semifiniteness supplies
+uniqueness of the indicator versions in the reverse direction. -/
 theorem condIndep_self_iff {m' m₁ : SigmaAlgebra Ω} {mΩ : SigmaAlgebra Ω} {hm' : m' ≤ mΩ}
-    {μ : Measure Ω} [IsFiniteMeasure μ] :
+    {μ : Measure Ω} [Semifinite (μ.trim hm')] :
     CondIndep m' m₁ m₁ hm' μ ↔ m₁ ≤ eventuallySigmaAlgebra m' (ae μ) := by
-  refine ⟨fun h t ht ↦ ?_, fun h ↦ condIndep_of_le_eventuallySigmaAlgebra_left h
-    (h.trans (eventuallySigmaAlgebra_mono hm'))⟩
-  have ht' := h.nullMeasurableSet_left t ht
-  obtain ⟨g, -, hg⟩ :=
-    exists_stronglyMeasurable_isCondExp hm' ((integrable_const (1 : ℝ)).indicator₀ ht')
-  exact (hg.ae_eq_zero_or_one_iff hm' ht').1
-    (hg.ae_eq_zero_or_one_of_condIndepSet_self hm' (h.condIndepSet_of_measurableSet ht ht))
+  refine ⟨CondIndep.le_eventuallySigmaAlgebra_of_self, fun h ↦ ?_⟩
+  suffices h' : CondIndep m' m' m' hm' μ from h'.of_le_eventuallySigmaAlgebra h h
+  refine ⟨fun _ ht ↦ .of_measurable hm' ht, fun _ hu ↦ .of_measurable hm' hu,
+    fun t u ht hu ↦ ⟨.of_measurable hm' (m'.inter_mem ht hu), ?_⟩⟩
+  rw [condEventProb_eq_indicator _ (m'.inter_mem ht hu), condEventProb_eq_indicator _ ht,
+    condEventProb_eq_indicator _ hu, ← Filter.Germ.coe_mul]
+  exact congrArg (fun g : Ω → ℝ ↦ (g : Filter.Germ (ae μ) ℝ)) Set.inter_indicator_one
+
+/-- Exact self-independence criterion for an arbitrary base measure. The whole event
+forces semifiniteness, and the other events must be conditioning events modulo null sets. -/
+theorem condIndep_self_iff_semifinite_and_le {m' m₁ mΩ : SigmaAlgebra Ω}
+    {hm' : m' ≤ mΩ} {μ : Measure Ω} :
+    CondIndep m' m₁ m₁ hm' μ ↔
+      Semifinite (μ.trim hm') ∧ m₁ ≤ eventuallySigmaAlgebra m' (ae μ) := by
+  refine ⟨fun h ↦ ⟨(hasCondEventProb_univ_iff hm').mp (h.domain_left _ m₁.univ_mem),
+    h.le_eventuallySigmaAlgebra_of_self⟩, ?_⟩
+  rintro ⟨_, h⟩
+  exact condIndep_self_iff.mpr h
 
 open Filter
 

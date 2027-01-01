@@ -8,8 +8,8 @@ import Mathlib.Probability.Moments.SubGaussian
 These tests check that conditional independence and the conditionally sub-Gaussian property are
 stated with conditional expectations, for every finite measure on every measurable space, without a
 standard Borel space or a conditional expectation kernel; that conditional independence carries the
-null-measurability of the sets whose conditional probabilities it compares and needs a finite
-measure; that the π-system lemmas, Kolmogorov's zero-one law, and the sum of conditionally
+null-measurability of the sets whose conditional probabilities it compares for arbitrary
+measures, that the π-system lemmas, Kolmogorov's zero-one law, and the sum of conditionally
 sub-Gaussian variables hold on every space; that the characterizations through the conditional
 expectation kernel hold under the class of the joint law of `(ω, ω)`; and that those through the
 conditional distributions given a random variable hold on every space for almost everywhere
@@ -208,16 +208,11 @@ example : CondIndep ⊥ (generateFrom {({false} : Set Bool)}) ⊤ bot_le (Measur
   · simp
   · exact fun s _ ↦ (Set.toFinite s).measurableSet.nullMeasurableSet
 
-/-! ### Conditional independence needs a finite measure -/
+/-! ### The event domains are part of conditional independence -/
 
-/--
-error: failed to synthesize instance of type class
-  IsFiniteMeasure ℙ
-
-Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
--/
-#guard_msgs in
-example : Prop := CondIndep (⊥ : SigmaAlgebra ℝ) ⊥ ⊥ bot_le (volume : Measure ℝ)
+example {Ω : Type*} {m mΩ : SigmaAlgebra Ω} {hm : m ≤ mΩ}
+    {μ : @Measure Ω mΩ} (h : CondIndep m ⊥ ⊥ hm μ) : HasCondEventProb m μ Set.univ :=
+  CondIndepSets.domain_left h _ (SigmaAlgebra.univ_mem _)
 
 /-! ### Characterizations through the conditional expectation kernel -/
 
