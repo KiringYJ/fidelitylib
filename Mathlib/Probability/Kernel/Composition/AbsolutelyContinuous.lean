@@ -8,6 +8,8 @@ module
 public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 public import Mathlib.Probability.Kernel.RadonNikodym
 
+import Mathlib.Probability.Kernel.Disintegration.FiniteReference
+
 /-!
 # Absolute continuity of the composition of measures and kernels
 
@@ -18,8 +20,9 @@ Results that hold without that assumption are in files about the definitions of 
 products, like `Mathlib/Probability/Kernel/Composition/MeasureCompProd.lean` and
 `Mathlib/Probability/Kernel/Composition/MeasureComp.lean`.
 
-The assumption ensures the measurability of the sets where two kernels are absolutely continuous
-or mutually singular.
+For s-finite kernels this assumption gives a jointly measurable support for the singular
+part of each row. Finite references preserve the null sets used here, even when absolute
+continuity does not give a density against the original kernel.
 
 ## Main statements
 
@@ -33,23 +36,39 @@ open ProbabilityTheory Filter
 
 open scoped ENNReal
 
-namespace MeasureTheory.Measure
+open MeasureTheory
 
 variable {α β : Type*} {mα : SigmaAlgebra α} {mβ : SigmaAlgebra β}
-  {μ ν : Measure α} {κ η : Kernel α β} [IsFiniteKernel κ] [IsFiniteKernel η]
+  {μ ν : Measure α} {κ η : Kernel α β} [IsSFiniteKernel κ] [IsSFiniteKernel η]
   [SigmaAlgebra.CountableOrCountablyGenerated α β]
+
+/-- A single measurable set supports all the rowwise singular parts. Off this set each
+row is absolutely continuous with respect to the reference row. -/
+lemma ProbabilityTheory.Kernel.exists_measurable_singular_support (κ η : Kernel α β)
+    [IsSFiniteKernel κ] [IsSFiniteKernel η] :
+    ∃ S : Set (α × β), MeasurableSet S ∧ ∀ a, η a (Prod.mk a ⁻¹' S) = 0 ∧
+      (κ a).restrict (Prod.mk a ⁻¹' S)ᶜ ≪ η a := by
+  obtain ⟨K, _, hK⟩ := Kernel.exists_finite_reference κ
+  obtain ⟨L, _, hL⟩ := Kernel.exists_finite_reference η
+  obtain ⟨f, _, S, hS, hs⟩ := Kernel.exists_isRNDeriv_support K L
+  refine ⟨S, hS, fun a ↦ ⟨(hL a).1 (hs a).1, ?_⟩⟩
+  refine ((hK a).1.restrict _).trans ?_
+  rw [← (hs a).2]
+  exact (MeasureTheory.withDensity_absolutelyContinuous _ _).trans (hL a).2
+
+namespace MeasureTheory.Measure
 
 lemma MutuallySingular.compProd_of_right (μ ν : Measure α) (hκη : ∀ᵐ a ∂μ, κ a ⟂ₘ η a) :
     μ ⊗ₘ κ ⟂ₘ ν ⊗ₘ η := by
-  obtain ⟨f, hf, S, hS, h⟩ := Kernel.exists_isRNDeriv_support κ η
+  obtain ⟨S, hS, h⟩ := Kernel.exists_measurable_singular_support κ η
   symm
   refine ⟨S, hS, ?_⟩
   rw [compProd_apply hS, compProd_apply hS.compl]
   have h1 a : η a (Prod.mk a ⁻¹' S) = 0 := (h a).1
   have h2 : ∀ᵐ a ∂μ, κ a (Prod.mk a ⁻¹' S)ᶜ = 0 := by
     filter_upwards [hκη] with a ha
-    rw [← Measure.restrict_eq_zero, ← (h a).2]
-    exact hf.withDensity_eq_zero_of_mutuallySingular ha
+    rw [← Measure.restrict_eq_zero]
+    exact eq_zero_of_absolutelyContinuous_of_mutuallySingular (h a).2 (ha.restrict _)
   simp [h1, lintegral_congr_ae h2]
 
 lemma MutuallySingular.compProd_of_right' (μ ν : Measure α) (hκη : ∀ᵐ a ∂ν, κ a ⟂ₘ η a) :
@@ -64,7 +83,7 @@ lemma mutuallySingular_compProd_right_iff :
 
 lemma AbsolutelyContinuous.kernel_of_compProd (h : μ ⊗ₘ κ ≪ ν ⊗ₘ η) :
     ∀ᵐ a ∂μ, κ a ≪ η a := by
-  obtain ⟨f, _, S, hS, hs⟩ := Kernel.exists_isRNDeriv_support κ η
+  obtain ⟨S, hS, hs⟩ := Kernel.exists_measurable_singular_support κ η
   have hzero : (ν ⊗ₘ η) S = 0 := by
     rw [compProd_apply hS]
     exact lintegral_eq_zero_of_ae_eq_zero (ae_of_all _ fun a ↦ (hs a).1)
@@ -74,8 +93,7 @@ lemma AbsolutelyContinuous.kernel_of_compProd (h : μ ⊗ₘ κ ≪ ν ⊗ₘ η
   have he := (hs a).2
   rw [Measure.restrict_eq_self_of_ae_mem (s := (Prod.mk a ⁻¹' S)ᶜ)
     (measure_eq_zero_iff_ae_notMem.1 ha)] at he
-  rw [← he]
-  exact MeasureTheory.withDensity_absolutelyContinuous _ _
+  exact he
 
 lemma absolutelyContinuous_compProd_iff' [∀ a, NeZero (κ a)] :
     μ ⊗ₘ κ ≪ ν ⊗ₘ η ↔ μ ≪ ν ∧ ∀ᵐ a ∂μ, κ a ≪ η a :=

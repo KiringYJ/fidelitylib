@@ -16,6 +16,12 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Kernel densities.** For s-finite kernels, `Kernel.exists_isDensity_iff` tests
+  domination and preservation of zero-infinity sets under countable determination.
+  `Kernel.rnDerivClass` identifies weights giving the same measures.
+  `posterior_eq_of_jointDensity` recovers posterior rows without identifying the original
+  forward rows. See [#70](https://github.com/KiringYJ/fidelitylib/issues/70).
+
 - **Rings and semirings of sets.** Use `SemiringOfSets` and its `generatedRing` for
   member operations. Differences admit finite partitions, and `AddContent.onGeneratedRing`
   gives their common sum. Density and vector measure extension use members of these families.

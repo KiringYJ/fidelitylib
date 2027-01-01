@@ -19,6 +19,11 @@ The canonical `rnDeriv κ η` is the family of row germs when the versions exist
 almost everywhere in each row. This is a separate question from whether the rowwise
 singular measures form a kernel (`HasSingularPart κ η`).
 
+`IsDensity κ η f` requires reconstruction of the entire kernel. Even when ordinary row
+germs are not unique, `rnDerivClass` records the class of versions giving the same weighted
+measures. For s-finite reference rows, `DensityClass.mk_eq_mk_iff_of_sFinite` describes
+this class by ordinary germs on the σ-finite parts and supports on the pure parts.
+
 For finite kernels, a countable parameter space or a countably generated target suffices
 for both constructions. We first obtain bounded joint densities of each kernel with respect
 to their sum. For a countable parameter space we choose by pairs of measures to respect
@@ -295,6 +300,27 @@ theorem IsRNDeriv.withDensity_eq_of_ac (hf : IsRNDeriv κ η f) {a : α} (h : κ
     (η a).withDensity (f a) = κ a :=
   (hf.row a).withDensity_eq_of_ac h
 
+/-- A jointly measurable density reconstructing every row, with no singular remainder. -/
+structure IsDensity (κ η : Kernel α γ) (f : α → γ → ℝ≥0∞) : Prop where
+  /-- Joint measurability, stronger than measurability of the individual sections. -/
+  measurable : Measurable (Function.uncurry f)
+  /-- Reconstruction holds at every parameter. -/
+  row (a : α) : (η a).withDensity (f a) = κ a
+
+theorem IsDensity.isRNDeriv (hf : IsDensity κ η f) : IsRNDeriv κ η f := by
+  refine ⟨hf.measurable, fun a ↦ ?_⟩
+  rw [← hf.row a]
+  exact Measure.IsRNDeriv.of_withDensity _ (hf.measurable.comp measurable_prodMk_left)
+
+theorem IsDensity.absolutelyContinuous (hf : IsDensity κ η f) (a : α) : κ a ≪ η a := by
+  rw [← hf.row a]
+  exact MeasureTheory.withDensity_absolutelyContinuous _ _
+
+theorem isDensity_iff_isRNDeriv_and_ac :
+    IsDensity κ η f ↔ IsRNDeriv κ η f ∧ ∀ a, κ a ≪ η a :=
+  ⟨fun hf ↦ ⟨hf.isRNDeriv, hf.absolutelyContinuous⟩,
+    fun ⟨hf, h⟩ ↦ ⟨hf.measurable, fun a ↦ hf.withDensity_eq_of_ac (h a)⟩⟩
+
 theorem IsRNDeriv.withDensity_eq_zero_of_mutuallySingular (hf : IsRNDeriv κ η f)
     {a : α} (h : κ a ⟂ₘ η a) : (η a).withDensity (f a) = 0 :=
   Measure.eq_zero_of_absolutelyContinuous_of_mutuallySingular
@@ -428,5 +454,109 @@ lemma rnDeriv_withDensity [IsSFiniteKernel κ] (hf : Measurable (Function.uncurr
     [(κ.withDensity f (measurable_withDensity hf)).HasUniqueRNDeriv κ] (a : α) :
     (κ.withDensity f (measurable_withDensity hf)).rnDeriv κ a = (f a : Germ (ae (κ a)) ℝ≥0∞) :=
   (Germ.mem_def.1 ((IsRNDeriv.of_withDensity hf).mem_rnDeriv a)).symm
+
+end ProbabilityTheory.Kernel
+
+namespace MeasureTheory
+
+variable {γ : Type*} [SigmaAlgebra γ] {ν : Measure γ} {f g : γ → ℝ≥0∞}
+
+/-- On a pure zero-or-infinite measure, weighting records exactly the support modulo null
+sets. The values of a positive density, including infinity, are indistinguishable. -/
+theorem withDensity_eq_iff_of_zero_or_top (hf : Measurable f) (hg : Measurable g)
+    (hν : ∀ s, MeasurableSet s → ν s = 0 ∨ ν s = ∞) :
+    ν.withDensity f = ν.withDensity g ↔ ∀ᵐ x ∂ν, f x = 0 ↔ g x = 0 := by
+  constructor
+  · intro h
+    have hfg : ∀ᵐ x ∂ν, f x ≠ 0 → g x ≠ 0 := by
+      rw [← ae_withDensity_iff hf, h, ae_withDensity_iff hg]
+      exact Eventually.of_forall fun _ ↦ id
+    have hgf : ∀ᵐ x ∂ν, g x ≠ 0 → f x ≠ 0 := by
+      rw [← ae_withDensity_iff hg, ← h, ae_withDensity_iff hf]
+      exact Eventually.of_forall fun _ ↦ id
+    filter_upwards [hfg, hgf] with x hx hy
+    exact not_iff_not.mp ⟨hx, hy⟩
+  · intro h
+    ext s hs
+    have hz : ∀ t, MeasurableSet t → ν.restrict s t = 0 ∨ ν.restrict s t = ∞ := by
+      intro t ht
+      rw [Measure.restrict_apply ht]
+      exact hν _ (ht.inter hs)
+    rw [withDensity_apply _ hs, withDensity_apply _ hs,
+      lintegral_eq_measure_support_of_zero_or_top hf.aemeasurable hz,
+      lintegral_eq_measure_support_of_zero_or_top hg.aemeasurable hz]
+    exact measure_congr ((ae_restrict_of_ae h).mono fun _ hx ↦ propext (not_congr hx))
+
+/-- The two independent tests for equality of weighted s-finite measures. -/
+theorem withDensity_eq_iff_of_sFinite [SFinite ν] (hf : Measurable f) (hg : Measurable g) :
+    ν.withDensity f = ν.withDensity g ↔
+      f =ᵐ[ν.restrict ν.sigmaFiniteSet] g ∧
+      ∀ᵐ x ∂ν.restrict ν.sigmaFiniteSetᶜ, f x = 0 ↔ g x = 0 := by
+  have hs : MeasurableSet ν.sigmaFiniteSet := measurableSet_sigmaFiniteSet
+  rw [← withDensity_eq_iff_of_sigmaFinite hf.aemeasurable hg.aemeasurable,
+    ← withDensity_eq_iff_of_zero_or_top hf hg
+      (fun s _ ↦ restrict_compl_sigmaFiniteSet_eq_zero_or_top ν s),
+    ← restrict_withDensity hs, ← restrict_withDensity hs, ← restrict_withDensity hs.compl,
+    ← restrict_withDensity hs.compl]
+  refine ⟨fun h ↦ by rw [h]; exact ⟨rfl, rfl⟩, fun ⟨h₁, h₂⟩ ↦ ?_⟩
+  exact (Measure.restrict_add_restrict_compl hs).symm.trans
+    ((congrArg₂ (· + ·) h₁ h₂).trans (Measure.restrict_add_restrict_compl hs))
+
+end MeasureTheory
+
+namespace ProbabilityTheory.Kernel
+
+variable {α γ : Type*} [SigmaAlgebra α] [SigmaAlgebra γ] {κ η : Kernel α γ}
+  {f g : α → γ → ℝ≥0∞}
+
+/-- Jointly measurable functions modulo equality of all the weighted reference measures.
+This quotient does not require the reference kernel to be s-finite. -/
+def DensityClass (η : Kernel α γ) : Type _ :=
+  Quotient (Setoid.ker fun f : {f : α → γ → ℝ≥0∞ // Measurable (Function.uncurry f)} ↦
+    fun a ↦ (η a).withDensity (f.val a))
+
+/-- The class of a jointly measurable weight. -/
+noncomputable def DensityClass.mk (η : Kernel α γ) (f : α → γ → ℝ≥0∞)
+    (hf : Measurable (Function.uncurry f)) : DensityClass η :=
+  Quotient.mk _ ⟨f, hf⟩
+
+theorem DensityClass.mk_eq_mk_iff {hf : Measurable (Function.uncurry f)}
+    {hg : Measurable (Function.uncurry g)} :
+    mk η f hf = mk η g hg ↔ ∀ a, (η a).withDensity (f a) = (η a).withDensity (g a) :=
+  Quotient.eq.trans funext_iff
+
+/-- On s-finite rows, equality of classes means equality almost everywhere on each
+σ-finite part and equality of zero sets modulo null sets on each pure part. -/
+theorem DensityClass.mk_eq_mk_iff_of_sFinite [∀ a, SFinite (η a)]
+    {hf : Measurable (Function.uncurry f)} {hg : Measurable (Function.uncurry g)} :
+    mk η f hf = mk η g hg ↔ ∀ a,
+      f a =ᵐ[(η a).restrict (η a).sigmaFiniteSet] g a ∧
+      ∀ᵐ x ∂(η a).restrict (η a).sigmaFiniteSetᶜ, f a x = 0 ↔ g a x = 0 := by
+  rw [mk_eq_mk_iff]
+  exact forall_congr' fun a ↦ withDensity_eq_iff_of_sFinite
+    (hf.comp measurable_prodMk_left) (hg.comp measurable_prodMk_left)
+
+theorem existsUnique_densityClass (h : ∃ f, IsRNDeriv κ η f) :
+    ∃! c : DensityClass η, ∃ f, ∃ hf : IsRNDeriv κ η f, DensityClass.mk η f hf.measurable = c := by
+  obtain ⟨f, hf⟩ := h
+  refine ⟨_, ⟨f, hf, rfl⟩, ?_⟩
+  rintro _ ⟨g, hg, rfl⟩
+  exact DensityClass.mk_eq_mk_iff.mpr (hg.withDensity_eq_of_isRNDeriv hf)
+
+/-- The class of jointly measurable derivatives, requiring only existence of a version.
+Use `rnDeriv` for the finer family of ordinary germs when those are unique. -/
+noncomputable def rnDerivClass (κ η : Kernel α γ) (h : ∃ f, IsRNDeriv κ η f) :
+    DensityClass η :=
+  (existsUnique_densityClass h).exists.choose
+
+theorem mk_eq_rnDerivClass_iff (h : ∃ f, IsRNDeriv κ η f)
+    (hf : Measurable (Function.uncurry f)) :
+    DensityClass.mk η f hf = κ.rnDerivClass η h ↔ IsRNDeriv κ η f := by
+  obtain ⟨g, hg, he⟩ := (existsUnique_densityClass h).exists.choose_spec
+  unfold rnDerivClass
+  rw [← he, DensityClass.mk_eq_mk_iff]
+  refine ⟨fun e ↦ ⟨hf, fun a ↦ ?_⟩, fun h' ↦ h'.withDensity_eq_of_isRNDeriv hg⟩
+  obtain ⟨s, hs, hdec⟩ := (hg.row a).exists_singular
+  exact ⟨hf.comp measurable_prodMk_left, s, hs, by rw [e a, ← hdec]⟩
 
 end ProbabilityTheory.Kernel

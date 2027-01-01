@@ -6,6 +6,7 @@ Authors: Rémy Degenne
 module
 
 public import Mathlib.Probability.Kernel.CompProdEqIff
+public import Mathlib.Probability.Kernel.Composition.JointDensity
 public import Mathlib.Probability.Kernel.Composition.Lemmas
 public import Mathlib.Probability.Kernel.Disintegration.Unique
 public import Mathlib.Probability.Kernel.Deterministic
@@ -63,6 +64,11 @@ kernel and every prior in a countably generated space.
   The condition is true for countable `Ω`, and whenever `κ ω ≪ ν` for an s-finite `ν` and
   `μ`-almost every `ω`: see `Measure.absolutelyContinuous_comp_of_countable` and
   `Measure.absolutelyContinuous_comp_of_absolutelyContinuous`.
+
+* `absolutelyContinuous_joint_iff` and `posterior_eq_of_jointDensity` give the joint
+  density formulation for σ-finite prior and data law. Reversed sections always reconstruct
+  the swapped joint and normalize almost everywhere. Identifying the original forward rows
+  is a separate question treated in `Mathlib.Probability.Kernel.Composition.JointDensity`.
 
 ## Notation
 
@@ -1063,6 +1069,75 @@ lemma mem_posterior_of_compProd_eq_swap_comp [(κ ∘ₘ μ).HasCompProd η]
   mem_posterior_of_compProd_eq <| by rw [h, Measure.swap_comp]
 
 end Semifinite
+
+section JointDensity
+
+variable [μ.HasCompProd κ] [SFinite μ] [SFinite (κ ∘ₘ μ)] {r : Ω × 𝓧 → ℝ≥0∞}
+
+/-- Reversing a joint density disintegrates the swapped law without any uniqueness assumption. -/
+lemma isCondKernel_swap_of_jointDensity (hr : Measurable r)
+    (h : μ ⊗ₘ κ = (μ.productBySections (κ ∘ₘ μ)).withDensity r) :
+    let g := fun x ω ↦ r (ω, x)
+    let hg : Measurable (Function.uncurry g) := hr.comp measurable_swap
+    ((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).IsCondKernel
+      ((Kernel.const 𝓧 μ).withDensity g (Kernel.measurable_withDensity hg)) := by
+  let g := fun x ω ↦ r (ω, x)
+  have hg : Measurable (Function.uncurry g) := hr.comp measurable_swap
+  have := Kernel.IsSFiniteKernel.withDensity (Kernel.const 𝓧 μ) hg
+  refine Measure.IsCondKernel.of_compProd_eq (fst_map_swap_compProd κ μ) ?_
+  rw [Measure.compProd_withDensity hg, Measure.compProd_const, h]
+  ext s hs
+  rw [withDensity_apply _ hs, Measure.map_apply hs, withDensity_apply _ (measurable_swap hs),
+    ← Measure.productBySections_swap (μ := μ) (ν := κ ∘ₘ μ)]
+  exact setLIntegral_map hs (hr.comp measurable_swap) measurable_swap
+
+/-- The reversed sections have mass one almost everywhere, even without uniqueness. -/
+lemma ae_isProbabilityMeasure_of_jointDensity [Semifinite (κ ∘ₘ μ)] (hr : Measurable r)
+    (h : μ ⊗ₘ κ = (μ.productBySections (κ ∘ₘ μ)).withDensity r) :
+    ∀ᵐ x ∂(κ ∘ₘ μ), IsProbabilityMeasure (μ.withDensity fun ω ↦ r (ω, x)) := by
+  have : Semifinite ((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).fst := by
+    rw [fst_map_swap_compProd]
+    infer_instance
+  have := isCondKernel_swap_of_jointDensity hr h
+  rw [← fst_map_swap_compProd]
+  exact Measure.IsCondKernel.ae_isProbabilityMeasure _
+    ((Kernel.const 𝓧 μ).withDensity (fun x ω ↦ r (ω, x))
+      (Kernel.measurable_withDensity (hr.comp measurable_swap)))
+
+/-- **Bayes' theorem from a joint density**. Uniqueness of the posterior class identifies
+whole rows simultaneously. No forward row identification is assumed. -/
+lemma posterior_eq_of_jointDensity [Semifinite (κ ∘ₘ μ)]
+    [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel]
+    {η : Kernel 𝓧 Ω} (hη : η ∈ κ†μ) (hr : Measurable r)
+    (h : μ ⊗ₘ κ = (μ.productBySections (κ ∘ₘ μ)).withDensity r) :
+    ∀ᵐ x ∂(κ ∘ₘ μ), η x = μ.withDensity (fun ω ↦ r (ω, x)) := by
+  have : Semifinite ((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).fst := by
+    rw [fst_map_swap_compProd]
+    infer_instance
+  have := isCondKernel_swap_of_jointDensity hr h
+  rw [← fst_map_swap_compProd]
+  exact Kernel.AEClass.eventuallyEq_of_mem (mem_posterior_iff_mem_condKernel.mp hη)
+    (Measure.IsCondKernel.mem_condKernel (η :=
+      (Kernel.const 𝓧 μ).withDensity (fun x ω ↦ r (ω, x))
+        (Kernel.measurable_withDensity (hr.comp measurable_swap))))
+
+end JointDensity
+
+/-- For σ-finite prior and data law, joint domination is exactly the condition for a
+full joint density. Its class is the ordinary product-a.e. Radon–Nikodym derivative. -/
+lemma absolutelyContinuous_joint_iff [μ.HasCompProd κ] [SigmaFinite μ]
+    [SigmaFinite (κ ∘ₘ μ)] :
+    μ ⊗ₘ κ ≪ μ.productBySections (κ ∘ₘ μ) ↔
+      ∃ r, Measurable r ∧ μ ⊗ₘ κ = (μ.productBySections (κ ∘ₘ μ)).withDensity r := by
+  constructor
+  · intro h
+    have hs : SigmaFinite (μ ⊗ₘ κ).snd := by rw [Measure.snd_compProd]; infer_instance
+    have := SigmaFinite.of_map (μ ⊗ₘ κ) measurable_snd.aemeasurable hs
+    obtain ⟨r, hr⟩ := Measure.exists_isRNDeriv (μ ⊗ₘ κ) (μ.productBySections (κ ∘ₘ μ))
+    exact ⟨r, hr.measurable, (hr.withDensity_eq_of_ac h).symm⟩
+  · rintro ⟨r, _, h⟩
+    rw [h]
+    exact withDensity_absolutelyContinuous _ _
 
 /-- **Bayes' theorem** for a countable parameter space: for every representative `η` of
 `κ†μ` and `κ ∘ₘ μ`-almost every `x`, `η x` is `μ` weighted by the densities of the measures `κ ω`
