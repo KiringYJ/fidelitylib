@@ -49,7 +49,7 @@ class of kernels associated with the conditional expectation with respect to `m`
 
 ## Main statements
 
-* `mem_condDistrib_iff`: if the law of `X` is σ-finite, a kernel `η` for which `μ.map X ⊗ₘ η`
+* `mem_condDistrib_iff`: if the law of `X` is semifinite, a kernel `η` for which `μ.map X ⊗ₘ η`
   exists represents `condDistrib Y X μ` if and only if `μ.map (fun a ↦ (X a, Y a)) = μ.map X ⊗ₘ η`.
 * `isCondExp_condDistrib_real`: for every representative `η`, every measurable set `s` with
   `μ (Y ⁻¹' s) ≠ ∞`, `a ↦ (η (X a)).real s` is a conditional expectation of the indicator of
@@ -134,19 +134,22 @@ lemma compProd_map_condDistrib (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
   rw [Measure.compProd_congr_measure (Measure.fst_map_prodMk₀ hX hY).symm, Measure.disintegrate]
 
 /-- A kernel `η` with `μ.map (fun x => (X x, Y x)) = μ.map X ⊗ₘ η` represents `condDistrib Y X μ`
-if the law of `X` is σ-finite. -/
+if the law of `X` is semifinite. -/
 lemma mem_condDistrib_of_measure_eq_compProd (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
-    [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel] [SigmaFinite (μ.map X hX)]
+    [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel] [Semifinite (μ.map X hX)]
     [(μ.map X hX).HasCompProd η] (hη : μ.map (fun x => (X x, Y x)) = μ.map X ⊗ₘ η) :
     η ∈ condDistrib Y X μ := by
   have : (μ.map (fun x => (X x, Y x)) (hX.prodMk hY)).IsCondKernel η :=
     .of_compProd_eq (Measure.fst_map_prodMk₀ hX hY) hη.symm
+  have : Semifinite (μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).fst := by
+    rw [Measure.fst_map_prodMk₀ hX hY]
+    infer_instance
   exact (mem_condDistrib_iff_mem_condKernel _).2 Measure.IsCondKernel.mem_condKernel
 
 /-- A kernel `η` for which `μ.map X ⊗ₘ η` exists represents `condDistrib Y X μ` if and only if
-`μ.map (fun x => (X x, Y x)) = μ.map X ⊗ₘ η`, if the law of `X` is σ-finite. -/
+`μ.map (fun x => (X x, Y x)) = μ.map X ⊗ₘ η`, if the law of `X` is semifinite. -/
 lemma mem_condDistrib_iff (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ)
-    [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel] [SigmaFinite (μ.map X hX)]
+    [(μ.map (fun a => (X a, Y a)) (hX.prodMk hY)).HasUniqueCondKernel] [Semifinite (μ.map X hX)]
     [(μ.map X hX).HasCompProd η] :
     η ∈ condDistrib Y X μ ↔ μ.map (fun x => (X x, Y x)) = μ.map X ⊗ₘ η :=
   ⟨fun h ↦ (compProd_map_condDistrib hX hY h).symm, mem_condDistrib_of_measure_eq_compProd hX hY⟩

@@ -44,7 +44,7 @@ The standard Borel space assumption on `Ω` allows us to do so.
 
 * `mem_condExpKernel_iff_of_isMarkovKernel`: a Markov kernel `η` represents `condExpKernel μ hm`
   if and only if `(μ.trim hm) ⊗ₘ η = μ.map (fun ω ↦ (ω, ω))`.
-* `mem_condExpKernel_iff`: if `μ.trim hm` is σ-finite, a kernel `η` for which `(μ.trim hm) ⊗ₘ η`
+* `mem_condExpKernel_iff`: if `μ.trim hm` is semifinite, a kernel `η` for which `(μ.trim hm) ⊗ₘ η`
   exists represents `condExpKernel μ hm` if and only if `(μ.trim hm) ⊗ₘ η = μ.map (fun ω ↦ (ω, ω))`.
 * `isCondExp_integral_condExpKernel` identifies the conditional expectation from the
   fiber integrals of any representative. The family exists for complete targets by
@@ -200,16 +200,19 @@ lemma compProd_trim_condExpKernel [(μ.trim hm).HasCompProd η] (hη : η ∈ co
   exact Measure.disintegrate _ η
 
 /-- A kernel `η` with `(μ.trim hm) ⊗ₘ η = μ.map (fun ω ↦ (ω, ω))` represents `condExpKernel μ hm`
-if `μ.trim hm` is σ-finite. -/
-lemma mem_condExpKernel_of_compProd_eq [SigmaFinite (μ.trim hm)] [(μ.trim hm).HasCompProd η]
+if `μ.trim hm` is semifinite. -/
+lemma mem_condExpKernel_of_compProd_eq [Semifinite (μ.trim hm)] [(μ.trim hm).HasCompProd η]
     (h : (μ.trim hm) ⊗ₘ η = condExpJointLaw μ hm) :
     η ∈ condExpKernel μ hm := by
   have : (condExpJointLaw μ hm).IsCondKernel η := .of_compProd_eq (fst_condExpJointLaw μ hm) h
+  have : Semifinite (@Measure.fst Ω Ω m mΩ (condExpJointLaw μ hm)) := by
+    rw [fst_condExpJointLaw μ hm]
+    infer_instance
   exact mem_condExpKernel_iff_mem_condKernel.2 Measure.IsCondKernel.mem_condKernel
 
 /-- A kernel `η` for which `(μ.trim hm) ⊗ₘ η` exists represents `condExpKernel μ hm` if and only if
-`(μ.trim hm) ⊗ₘ η = μ.map (fun ω ↦ (ω, ω))`, if `μ.trim hm` is σ-finite. -/
-lemma mem_condExpKernel_iff [SigmaFinite (μ.trim hm)] [(μ.trim hm).HasCompProd η] :
+`(μ.trim hm) ⊗ₘ η = μ.map (fun ω ↦ (ω, ω))`, if `μ.trim hm` is semifinite. -/
+lemma mem_condExpKernel_iff [Semifinite (μ.trim hm)] [(μ.trim hm).HasCompProd η] :
     η ∈ condExpKernel μ hm ↔ (μ.trim hm) ⊗ₘ η = condExpJointLaw μ hm :=
   ⟨compProd_trim_condExpKernel, mem_condExpKernel_of_compProd_eq⟩
 

@@ -8,41 +8,47 @@ module
 public import Mathlib.Probability.Kernel.CompProdEqIff
 public import Mathlib.Probability.Kernel.Disintegration.Integral
 
+import Mathlib.MeasureTheory.SetAlgebra
 import Mathlib.Probability.Kernel.Deterministic
 
 /-!
 # Uniqueness of conditional kernels
 
-We prove that conditional kernels with values in a countably generated space are unique almost
-everywhere: two kernels that disintegrate a measure `ρ` whose first marginal is σ-finite agree
-`ρ.fst`-almost everywhere, and two kernels that disintegrate a kernel `κ` agree `fst κ a`-almost
-everywhere at every `a` at which `fst κ a` is σ-finite. With the existence of a Markov
-disintegration (`Mathlib/Probability/Kernel/Disintegration/StandardBorel.lean`), such a measure has
-a unique conditional kernel when the space is a nonempty standard Borel space. Every representative
-of a conditional kernel disintegrates the measure or kernel. A kernel represents
-`MeasureTheory.Measure.condKernel ρ` exactly when it disintegrates `ρ` and is a probability measure
-almost everywhere, which every disintegration of a measure with a σ-finite first marginal is, and
-the representatives of `ProbabilityTheory.Kernel.condKernel κ` satisfy the corresponding condition
-in every fiber. A disintegration on an infinite strip need not have probability rows. See
+For a measure `ρ` with semifinite first marginal, two disintegrations agree `ρ.fst`-almost
+everywhere on each fixed measurable event. For a countably generated target they agree as
+measures outside a single null set. The same conclusions hold for disintegrations of a kernel
+`κ` in each fiber where `fst κ a` is semifinite.
+
+Semifiniteness does not supply existence. A σ-finite first marginal and a nonempty standard
+Borel target suffice for the existence of a Markov disintegration
+(`Mathlib.Probability.Kernel.Disintegration.StandardBorel`) and hence a unique conditional kernel.
+A kernel represents `MeasureTheory.Measure.condKernel ρ` exactly when it disintegrates `ρ` and
+is a probability measure almost everywhere. Semifiniteness of the first marginal makes the
+second condition automatic. Representatives of `ProbabilityTheory.Kernel.condKernel κ` satisfy
+the corresponding condition in each fiber. A disintegration on an infinite strip need not have
+probability rows. See `Mathlib.MeasureTheory.Measure.Semifinite` for finite-measure tests,
+`Mathlib.Probability.Kernel.Disintegration.Semifinite` for the doubling obstruction, and
 `Mathlib.Probability.Kernel.Disintegration.SFinite` for the exact Markov criterion.
 Within σ-finite measures, a σ-finite first marginal is also necessary for a Markov
 disintegration (`MeasureTheory.Measure.IsCondKernel.sigmaFinite_fst`).
 
 ## Main statements
 
+* `MeasureTheory.Measure.IsCondKernel.ae_eq_apply`: a.e. uniqueness on each fixed measurable event.
 * `MeasureTheory.Measure.IsCondKernel.ae_eq`: a.e. uniqueness of conditional kernels of a measure.
 * `MeasureTheory.Measure.hasUniqueCondKernel_of_sigmaFinite_fst`: a measure whose first marginal is
   σ-finite has a unique conditional kernel, for a nonempty standard Borel space.
 * `MeasureTheory.Measure.hasUniqueCondKernel_iff_sigmaFinite_fst`: a σ-finite measure has a unique
   conditional kernel if and only if its first marginal is σ-finite.
+* `ProbabilityTheory.Kernel.IsCondKernel.ae_eq_apply`: a.e. uniqueness per fiber on a fixed event.
 * `ProbabilityTheory.Kernel.IsCondKernel.ae_eq`: a.e. uniqueness of conditional kernels of a kernel.
 * `MeasureTheory.Measure.mem_condKernel_iff_isCondKernel_and_ae_isProbabilityMeasure`: a kernel
   represents `ρ.condKernel` if and only if it disintegrates `ρ` and is a probability measure almost
   everywhere.
-* `MeasureTheory.Measure.mem_condKernel_iff`: for a measure whose first marginal is σ-finite, a
+* `MeasureTheory.Measure.mem_condKernel_iff`: for a measure whose first marginal is semifinite, a
   kernel represents `ρ.condKernel` if and only if it disintegrates `ρ`.
 * `ProbabilityTheory.Kernel.mem_condKernel_iff`: a kernel represents `κ.condKernel` if and only if
-  it disintegrates `κ`, provided each first marginal is σ-finite.
+  it disintegrates `κ`, provided each first marginal is semifinite.
 * `ProbabilityTheory.Kernel.sectR_mem_condKernel_of_mem`: the section over `a` of a representative
   of `κ.condKernel` represents the conditional kernel of the measure `κ a`.
 * `MeasureTheory.Measure.hasUniqueCondKernel_map_prodMk_comp`: the joint law of `X` and `f ∘ X`
@@ -87,61 +93,48 @@ private lemma isMarkovKernel_patch (η η₀ : Kernel γ Ω) [IsMarkovKernel η�
   · rw [show patch η η₀ c = η₀ c from ite_eq_right hc]
     infer_instance⟩
 
-private lemma isFiniteKernel_patch_zero (η : Kernel γ Ω) : IsFiniteKernel (patch η 0) :=
-  ⟨⟨1, ENNReal.one_lt_top, fun c ↦ by
-    by_cases hc : η c univ = 1
-    · rw [show patch η 0 c = η c from ite_eq_left hc, hc]
-    · rw [show patch η 0 c = 0 from ite_eq_right hc]
-      simp⟩⟩
-
 end ProbabilityTheory.Kernel
 
 namespace MeasureTheory.Measure
 
-variable {ρ : Measure (α × Ω)} [SigmaFinite ρ.fst]
+variable {ρ : Measure (α × Ω)}
 
 /-! ### Uniqueness of conditional kernels of a measure -/
 
-/-- Two conditional kernels of a measure `ρ` whose first marginal is σ-finite agree
+/-- Two conditional kernels of a measure `ρ` whose first marginal is semifinite agree
 `ρ.fst`-almost everywhere on a measurable set.
 
 With values in a countably generated space, `MeasureTheory.Measure.IsCondKernel.ae_eq` gives the
 stronger statement that the kernels agree almost everywhere, not just on a given measurable set. -/
-theorem IsCondKernel.ae_eq_apply (η η' : Kernel α Ω) [ρ.IsCondKernel η] [ρ.IsCondKernel η']
+theorem IsCondKernel.ae_eq_apply [Semifinite ρ.fst] (η η' : Kernel α Ω)
+    [ρ.IsCondKernel η] [ρ.IsCondKernel η']
     {s : Set Ω} (hs : MeasurableSet s) :
     ∀ᵐ x ∂ρ.fst, η x s = η' x s := by
-  refine ae_eq_of_forall_setLIntegral_eq_of_sigmaFinite
+  refine ae_eq_of_forall_setLIntegral_eq_of_semifinite
     (Kernel.measurable_coe η hs) (Kernel.measurable_coe η' hs) (fun t ht _ ↦ ?_)
   have h (ξ : Kernel α Ω) [ρ.IsCondKernel ξ] : ∫⁻ x in t, ξ x s ∂ρ.fst = ρ (t ×ˢ s) := by
     conv_rhs => rw [← ρ.disintegrate ξ]
     exact (compProd_apply_prod ht hs).symm
   rw [h η, h η']
 
-/-- A conditional kernel of a measure whose first marginal is σ-finite agrees almost everywhere
-with a finite conditional kernel: the kernel equal to it where it is a probability measure, which
-it is almost everywhere (`MeasureTheory.Measure.IsCondKernel.ae_isProbabilityMeasure`), and to zero
-elsewhere. -/
-private lemma IsCondKernel.exists_isFiniteKernel_ae_eq (η : Kernel α Ω) [ρ.IsCondKernel η] :
-    ∃ ξ : Kernel α Ω, IsFiniteKernel ξ ∧ ρ.IsCondKernel ξ ∧ ⇑η =ᵐ[ρ.fst] ⇑ξ := by
-  have := Kernel.isFiniteKernel_patch_zero η
-  have h_eq : ⇑η =ᵐ[ρ.fst] ⇑(Kernel.patch η 0) := by
-    filter_upwards [IsCondKernel.ae_isProbabilityMeasure ρ η] with a ha
-    exact (Kernel.patch_apply_of_isProbabilityMeasure ha).symm
-  exact ⟨_, this, ⟨inferInstance, by rw [← compProd_congr h_eq, ρ.disintegrate η]⟩, h_eq⟩
-
-/-- Two conditional kernels of a measure `ρ` whose first marginal is σ-finite, with values in a
-countably generated space, agree `ρ.fst`-almost everywhere: they agree almost everywhere with
-finite conditional kernels, which agree almost everywhere
-(`ProbabilityTheory.Kernel.ae_eq_of_compProd_eq`). -/
-theorem IsCondKernel.ae_eq [SigmaAlgebra.CountablyGenerated Ω] (η η' : Kernel α Ω)
-    [ρ.IsCondKernel η] [ρ.IsCondKernel η'] :
+/-- For a semifinite first marginal and a countably generated target, two disintegrations agree
+almost everywhere as measures. Outside one null set both rows are probability measures and agree
+on a countable generating algebra. -/
+theorem IsCondKernel.ae_eq [Semifinite ρ.fst] [SigmaAlgebra.CountablyGenerated Ω]
+    (η η' : Kernel α Ω) [ρ.IsCondKernel η] [ρ.IsCondKernel η'] :
     ∀ᵐ x ∂ρ.fst, η x = η' x := by
-  obtain ⟨ξ, _, _, hξ⟩ := IsCondKernel.exists_isFiniteKernel_ae_eq (ρ := ρ) η
-  obtain ⟨ξ', _, _, hξ'⟩ := IsCondKernel.exists_isFiniteKernel_ae_eq (ρ := ρ) η'
-  filter_upwards [hξ, hξ',
-    Kernel.ae_eq_of_compProd_eq ((ρ.disintegrate ξ).trans (ρ.disintegrate ξ').symm)]
-    with x h h' h''
-  rw [h, h', h'']
+  let C := generateSetAlgebra (countableGeneratingSet Ω)
+  have hc : C.Countable := countable_generateSetAlgebra countable_countableGeneratingSet
+  have hgen : ‹SigmaAlgebra Ω› = generateFrom C :=
+    (generateFrom_generateSetAlgebra_eq.trans generateFrom_countableGeneratingSet).symm
+  have hC : ∀ᵐ x ∂ρ.fst, ∀ s ∈ C, η x s = η' x s := by
+    refine (ae_ball_iff hc).2 fun s hs ↦ IsCondKernel.ae_eq_apply η η' ?_
+    rw [hgen]
+    exact mem_generateFrom hs
+  filter_upwards [hC, IsCondKernel.ae_isProbabilityMeasure ρ η,
+    IsCondKernel.ae_isProbabilityMeasure ρ η'] with x hx h h'
+  exact ext_of_generate_finite C hgen isSetAlgebra_generateSetAlgebra.isPiSystem hx
+    (h.measure_univ.trans h'.measure_univ.symm)
 
 /-- A measure on `α × Ω` whose first marginal is σ-finite, for a nonempty standard Borel space `Ω`,
 has a unique conditional kernel. This includes every finite measure; instances supply the
@@ -149,8 +142,8 @@ has a unique conditional kernel. This includes every finite measure; instances s
 (`MeasureTheory.Measure.sigmaFinite_fst_compProd`) and of a joint law
 (`MeasureTheory.Measure.sigmaFinite_fst_map_prodMk`). -/
 -- see Note [lower instance priority]
-instance (priority := 100) hasUniqueCondKernel_of_sigmaFinite_fst [StandardBorelSpace Ω]
-    [Nonempty Ω] : ρ.HasUniqueCondKernel :=
+instance (priority := 100) hasUniqueCondKernel_of_sigmaFinite_fst [SigmaFinite ρ.fst]
+    [StandardBorelSpace Ω] [Nonempty Ω] : ρ.HasUniqueCondKernel :=
   ⟨ρ.exists_isMarkovKernel_isCondKernel, fun η η' _ _ _ _ ↦ IsCondKernel.ae_eq η η'⟩
 
 /-- Within σ-finite measures, a Markov disintegration forces a σ-finite first marginal: for a
@@ -258,7 +251,7 @@ theorem mem_condKernel_iff_of_isMarkovKernel {ρ : Measure (α × Ω)} [ρ.HasUn
   exact Kernel.AEClass.mem_of_eventuallyEq hη₀ (HasUniqueCondKernel.ae_eq_of_isCondKernel η₀ η)
 
 /-- A Markov kernel `κ` represents the conditional kernel of `μ ⊗ₘ κ`, when `μ ⊗ₘ κ` has a unique
-conditional kernel, for example when `μ` is σ-finite. -/
+conditional kernel, for example when `μ` is σ-finite and `Ω` is nonempty standard Borel. -/
 lemma mem_condKernel_compProd (μ : Measure α) (κ : Kernel α Ω) [IsMarkovKernel κ]
     [(μ ⊗ₘ κ).HasUniqueCondKernel] : κ ∈ (μ ⊗ₘ κ).condKernel :=
   mem_condKernel_iff_of_isMarkovKernel.2 (.of_compProd_eq (fst_compProd μ κ) rfl)
@@ -283,21 +276,21 @@ theorem mem_condKernel_iff_isCondKernel_and_ae_isProbabilityMeasure {ρ : Measur
     ⟨inferInstance, by rw [← compProd_congr h_eq, ρ.disintegrate η]⟩
   exact Kernel.AEClass.mem_of_eventuallyEq (mem_condKernel_iff_of_isMarkovKernel.2 this) h_eq.symm
 
-/-- A kernel represents `ρ.condKernel`, for a measure `ρ` whose first marginal is σ-finite, if and
+/-- A kernel represents `ρ.condKernel`, for a measure `ρ` whose first marginal is semifinite, if and
 only if it disintegrates `ρ`, since such a disintegration is a probability measure almost
 everywhere (`MeasureTheory.Measure.IsCondKernel.ae_isProbabilityMeasure`). A unique conditional
 kernel alone does not suffice for a finite kernel that is not Markov: see
 `Counterexamples/CondKernel.lean`. -/
-theorem mem_condKernel_iff [ρ.HasUniqueCondKernel] {η : Kernel α Ω} :
+theorem mem_condKernel_iff [Semifinite ρ.fst] [ρ.HasUniqueCondKernel] {η : Kernel α Ω} :
     η ∈ ρ.condKernel ↔ ρ.IsCondKernel η :=
   ⟨isCondKernel_of_mem_condKernel, fun _ ↦
     mem_condKernel_iff_isCondKernel_and_ae_isProbabilityMeasure.2
       ⟨‹_›, IsCondKernel.ae_isProbabilityMeasure ρ η⟩⟩
 
-/-- Every conditional kernel of a measure `ρ` whose first marginal is σ-finite represents
+/-- Every conditional kernel of a measure `ρ` whose first marginal is semifinite represents
 `ρ.condKernel`. -/
-theorem IsCondKernel.mem_condKernel [ρ.HasUniqueCondKernel] {η : Kernel α Ω}
-    [ρ.IsCondKernel η] : η ∈ ρ.condKernel :=
+theorem IsCondKernel.mem_condKernel [Semifinite ρ.fst] [ρ.HasUniqueCondKernel]
+    {η : Kernel α Ω} [ρ.IsCondKernel η] : η ∈ ρ.condKernel :=
   mem_condKernel_iff.2 ‹_›
 
 /-- Scaling a measure by a nonzero constant keeps its conditional kernel, whenever both measures
@@ -477,12 +470,22 @@ namespace ProbabilityTheory.Kernel
 
 variable {κ : Kernel α (β × Ω)}
 
+/-- In each fiber with semifinite first marginal, two disintegrations agree almost everywhere
+on any fixed measurable event, without a countability assumption on the target. -/
+theorem IsCondKernel.ae_eq_apply (η η' : Kernel (α × β) Ω) [κ.IsCondKernel η]
+    [κ.IsCondKernel η'] (a : α) [Semifinite (fst κ a)] {s : Set Ω} (hs : MeasurableSet s) :
+    ∀ᵐ b ∂(fst κ a), η (a, b) s = η' (a, b) s := by
+  have := IsCondKernel.isCondKernel_sectR κ η a
+  have := IsCondKernel.isCondKernel_sectR κ η' a
+  rw [fst_apply_eq_fst]
+  exact Measure.IsCondKernel.ae_eq_apply (ρ := κ a) (sectR η a) (sectR η' a) hs
+
 /-- Two conditional kernels of a kernel `κ` with values in a countably generated space agree
-`fst κ a`-almost everywhere at every `a` at which `fst κ a` is σ-finite, since their sections there
-are conditional kernels of the measure `κ a`
+`fst κ a`-almost everywhere whenever `fst κ a` is semifinite, since their sections are
+conditional kernels of the measure `κ a`
 (`ProbabilityTheory.Kernel.IsCondKernel.isCondKernel_sectR`). -/
 theorem IsCondKernel.ae_eq [SigmaAlgebra.CountablyGenerated Ω] (η η' : Kernel (α × β) Ω)
-    [κ.IsCondKernel η] [κ.IsCondKernel η'] (a : α) [SigmaFinite (fst κ a)] :
+    [κ.IsCondKernel η] [κ.IsCondKernel η'] (a : α) [Semifinite (fst κ a)] :
     ∀ᵐ b ∂(fst κ a), η (a, b) = η' (a, b) := by
   have := IsCondKernel.isCondKernel_sectR κ η a
   have := IsCondKernel.isCondKernel_sectR κ η' a
@@ -491,9 +494,9 @@ theorem IsCondKernel.ae_eq [SigmaAlgebra.CountablyGenerated Ω] (η η' : Kernel
   simpa using hb
 
 /-- The section over `a` of a conditional kernel of `κ` represents the conditional kernel of the
-measure `κ a`, when `fst κ a` is σ-finite. -/
+measure `κ a`, when `fst κ a` is semifinite. -/
 lemma IsCondKernel.sectR_mem_condKernel {η : Kernel (α × β) Ω} [κ.IsCondKernel η] (a : α)
-    [(κ a).HasUniqueCondKernel] [SigmaFinite (fst κ a)] :
+    [(κ a).HasUniqueCondKernel] [Semifinite (fst κ a)] :
     sectR η a ∈ (κ a).condKernel := by
   have := IsCondKernel.isCondKernel_sectR κ η a
   exact Measure.IsCondKernel.mem_condKernel
@@ -543,21 +546,21 @@ theorem mem_condKernel_iff_of_isMarkovKernel {η : Kernel (α × β) Ω} [IsMark
   mem_condKernel_iff_isCondKernel_and_ae_isProbabilityMeasure.trans
     (and_iff_left fun _ ↦ ae_of_all _ fun _ ↦ inferInstance)
 
-section SigmaFiniteFibers
+section SemifiniteFibers
 
-variable [∀ a, SigmaFinite (κ.fst a)]
+variable [∀ a, Semifinite (κ.fst a)]
 
-/-- Over σ-finite marginal fibers, every disintegration belongs to the conditional class. -/
+/-- Over semifinite marginal fibers, every disintegration belongs to the conditional class. -/
 theorem IsCondKernel.mem_condKernel {η : Kernel (α × β) Ω} [κ.IsCondKernel η] :
     η ∈ condKernel κ :=
   mem_condKernel_iff_isCondKernel_and_ae_isProbabilityMeasure.2
     ⟨inferInstance, fun a ↦ IsCondKernel.ae_isProbabilityMeasure κ η a⟩
 
-/-- For σ-finite marginal fibers, membership is equivalent to disintegration. -/
+/-- For semifinite marginal fibers, membership is equivalent to disintegration. -/
 theorem mem_condKernel_iff {η : Kernel (α × β) Ω} : η ∈ condKernel κ ↔ κ.IsCondKernel η :=
   ⟨isCondKernel_of_mem_condKernel, fun _ ↦ IsCondKernel.mem_condKernel⟩
 
-end SigmaFiniteFibers
+end SemifiniteFibers
 
 /-- The section over `a` of a representative of `condKernel κ` represents the conditional kernel of
 the measure `κ a`. -/

@@ -5,7 +5,7 @@ Authors: Yaël Dillies, Kin Yau James Wong, Rémy Degenne
 -/
 module
 
-public import Mathlib.MeasureTheory.Function.AEEqOfLIntegral
+public import Mathlib.MeasureTheory.Measure.Semifinite
 public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 
 /-!
@@ -149,12 +149,12 @@ lemma IsCondKernel.isMarkovKernel [MeasurableSingletonClass α] (hρ : ∀ a, ρ
     (hρ_top : ∀ a, ρ.fst {a} ≠ ∞ := by measure_singleton_ne_top) :
     IsMarkovKernel ρCond := ⟨fun a ↦ isProbabilityMeasure _ _ (hρ a) (hρ_top a)⟩
 
-/-- A disintegration of a measure whose first marginal is σ-finite is a probability measure almost
+/-- A disintegration of a measure whose first marginal is semifinite is a probability measure almost
 everywhere, since `ρ.fst t = ∫⁻ a in t, ρCond a univ ∂ρ.fst` for every measurable `t`. -/
-lemma IsCondKernel.ae_isProbabilityMeasure [SigmaFinite ρ.fst] :
+lemma IsCondKernel.ae_isProbabilityMeasure [Semifinite ρ.fst] :
     ∀ᵐ a ∂ρ.fst, IsProbabilityMeasure (ρCond a) := by
   have h : ∀ᵐ a ∂ρ.fst, ρCond a univ = 1 := by
-    refine ae_eq_of_forall_setLIntegral_eq_of_sigmaFinite (f := fun a ↦ ρCond a univ)
+    refine ae_eq_of_forall_setLIntegral_eq_of_semifinite (f := fun a ↦ ρCond a univ)
       (g := fun _ ↦ 1) (ρCond.measurable_coe .univ) measurable_const fun t ht _ ↦ ?_
     rw [← compProd_apply_prod ht .univ, ρ.disintegrate ρCond, setLIntegral_const, one_mul,
       fst_apply ht, prod_univ]
@@ -204,11 +204,14 @@ lemma IsCondKernel.isCondKernel_sectR [κ.IsCondKernel κCond] (a : α) :
   rw [Measure.compProd_apply hs, compProd_apply hs, ← fst_apply_eq_fst]
   rfl
 
-/-- On the fiber over a point `a` at which `κ.fst a` is σ-finite, a conditional kernel of `κ` is
-almost everywhere a probability measure, as are the disintegrations of a measure with a σ-finite
+instance semifinite_fst_apply (κ : Kernel α (β × Ω)) (a : α) [Semifinite (fst κ a)] :
+    Semifinite (κ a).fst := by rw [← fst_apply_eq_fst]; infer_instance
+
+/-- On the fiber over a point `a` at which `κ.fst a` is semifinite, a conditional kernel of `κ` is
+almost everywhere a probability measure, as are the disintegrations of a measure with a semifinite
 first marginal (`MeasureTheory.Measure.IsCondKernel.ae_isProbabilityMeasure`). -/
 lemma IsCondKernel.ae_isProbabilityMeasure [κ.IsCondKernel κCond] (a : α)
-    [SigmaFinite (κ.fst a)] :
+    [Semifinite (κ.fst a)] :
     ∀ᵐ b ∂(κ.fst a), IsProbabilityMeasure (κCond (a, b)) := by
   have := IsCondKernel.isCondKernel_sectR κ κCond a
   rw [fst_apply_eq_fst]

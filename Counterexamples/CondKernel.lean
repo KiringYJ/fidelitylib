@@ -25,8 +25,8 @@ that the measures with a unique conditional kernel and those with a unique condi
 
 ## An infinite point mass: σ-finiteness of `ρ.fst` is not necessary
 
-The first marginal of `∞ • dirac ((), 0)` on `Unit × ℝ` is `∞ • dirac ()`, which is not σ-finite
-(`Counterexample.CondKernel.not_sigmaFinite_fst_infDirac`). The constant kernel `dirac 0`
+The first marginal of `∞ • dirac ((), 0)` on `Unit × ℝ` is `∞ • dirac ()`, which is not even
+semifinite (`Counterexample.CondKernel.not_semifinite_fst_infDirac`). The constant kernel `dirac 0`
 disintegrates it, and every Markov kernel that does is this kernel, since the set `univ ×ˢ {0}ᶜ`
 is null. So the measure has a unique conditional kernel
 (`Counterexample.CondKernel.hasUniqueCondKernel_infDirac`). The finite kernel `2 • dirac 0`, which
@@ -64,8 +64,10 @@ projection that no disintegration into probability measures exists; see also
 Let `ρ` be the sum of the composition-product of counting measure on `ℝ` with the constant kernel
 `gaussianReal 0 1` and the image of Lebesgue measure on `[0, 1]` under `a ↦ (a, 0)`
 (`Counterexample.CondKernel.countGaussianAddSegment`). Its first marginal is counting measure plus
-Lebesgue measure on `[0, 1]`, which gives every singleton mass `1`. Testing against singletons
-determines a conditional cdf everywhere, and the constant cdf of `gaussianReal 0 1` is one, so `ρ`
+Lebesgue measure on `[0, 1]`, which gives every singleton mass `1`. The marginal is therefore
+semifinite (`Counterexample.CondKernel.semifinite_fst_countGaussianAddSegment`).
+Singleton tests determine a conditional cdf everywhere. The constant cdf of `gaussianReal 0 1`
+is one, so `ρ`
 has a unique conditional cdf (`Counterexample.CondKernel.hasUniqueCondCDF_countGaussianAddSegment`).
 Testing a disintegration `η` against `{a} ×ˢ {0}` gives `η a {0} = 0` for every `a`, because the
 Gaussian fibers have no atoms; then `ρ.fst ⊗ₘ η` gives `univ ×ˢ {0}` mass `0`, while `ρ` gives it
@@ -107,10 +109,17 @@ lemma fst_infDirac : infDirac.fst = ∞ • Measure.dirac () := by
     Measure.dirac_apply' _ (measurable_fst hs), Measure.dirac_apply' _ hs]
   rfl
 
-/-- The first marginal of `infDirac` is not σ-finite. -/
-lemma not_sigmaFinite_fst_infDirac : ¬ SigmaFinite infDirac.fst := by
+/-- Every positive set for the first marginal of `infDirac` has infinite mass. -/
+lemma not_semifinite_fst_infDirac : ¬ Semifinite infDirac.fst := by
   rw [fst_infDirac]
-  exact not_sigmaFinite_top_smul_dirac_unit
+  intro h
+  obtain ⟨s, _, _, hs, hfin⟩ := h.exists_subset_measure_lt_top univ .univ (by simp)
+  obtain ⟨x, hx⟩ := nonempty_of_measure_ne_zero hs.ne'
+  simpa using (measure_mono (singleton_subset_iff.mpr hx)).trans_lt hfin
+
+/-- The first marginal of `infDirac` is not σ-finite. -/
+lemma not_sigmaFinite_fst_infDirac : ¬ SigmaFinite infDirac.fst :=
+  fun _ ↦ not_semifinite_fst_infDirac inferInstance
 
 /-- The constant kernel `dirac 0` disintegrates `infDirac`. -/
 lemma isCondKernel_infDirac :
@@ -316,6 +325,15 @@ lemma fst_countGaussianAddSegment_singleton (a : ℝ) :
   rw [fst_countGaussianAddSegment, Measure.add_apply, Measure.count_singleton,
     Measure.restrict_apply (measurableSet_singleton a),
     measure_mono_null inter_subset_left (measure_singleton a), add_zero]
+
+/-- Semifiniteness of the first marginal does not ensure existence of a disintegration,
+as shown by `not_isCondKernel_countGaussianAddSegment`. -/
+lemma semifinite_fst_countGaussianAddSegment : Semifinite countGaussianAddSegment.fst where
+  exists_subset_measure_lt_top _ _ hs := by
+    obtain ⟨a, ha⟩ := nonempty_of_measure_ne_zero hs.ne'
+    refine ⟨{a}, singleton_subset_iff.mpr ha, measurableSet_singleton a, ?_⟩
+    rw [fst_countGaussianAddSegment_singleton]
+    exact ⟨zero_lt_one, ENNReal.one_lt_top⟩
 
 /-- The constant family `fun _ ↦ cdf (gaussianReal 0 1)` is a conditional cdf of
 `countGaussianAddSegment`. On a finite set the segment contributes nothing, and an infinite set

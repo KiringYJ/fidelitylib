@@ -19,7 +19,7 @@ of kernels (`ProbabilityTheory.Kernel.isCondKernel_of_mem_condKernel`,
 `MeasureTheory.Measure.isCondKernel_of_mem_condKernel`); those about Bochner integrals also assume
 that the conditional kernel agrees almost everywhere with an s-finite kernel
 (`ProbabilityTheory.Kernel.AESFinite`). This holds for every representative and every
-disintegration over a σ-finite marginal. For a kernel only the section at the given parameter
+disintegration over a semifinite marginal. For a kernel only the section at the given parameter
 matters. Some measurability and restriction results also assume an s-finite base.
 
 ## Main statements
@@ -64,7 +64,7 @@ lemma Kernel.AESFinite.of_ae_isProbabilityMeasure {η : Kernel β Ω} {μ : Meas
   exact ⟨⟨ξ, inferInstance, he⟩⟩
 
 instance {κ : Kernel α (β × Ω)} {η : Kernel (α × β) Ω} [κ.IsCondKernel η] (a : α)
-    [SigmaFinite (κ.fst a)] : (Kernel.sectR η a).AESFinite (κ a).fst := by
+    [Semifinite (κ.fst a)] : (Kernel.sectR η a).AESFinite (κ a).fst := by
   rw [← Kernel.fst_apply_eq_fst]
   exact Kernel.AESFinite.of_ae_isProbabilityMeasure
     (Kernel.IsCondKernel.ae_isProbabilityMeasure κ η a)
@@ -168,7 +168,7 @@ lemma aeSFinite_of_mem_condKernel {ρ : Measure (β × Ω)} [ρ.HasUniqueCondKer
   obtain ⟨ξ, _, _, hξ⟩ := ρ.exists_isMarkovKernel_mem_condKernel
   exact ⟨⟨ξ, inferInstance, Kernel.AEClass.eventuallyEq_of_mem hη hξ⟩⟩
 
-instance {ρ : Measure (β × Ω)} {η : Kernel β Ω} [ρ.IsCondKernel η] [SigmaFinite ρ.fst] :
+instance {ρ : Measure (β × Ω)} {η : Kernel β Ω} [ρ.IsCondKernel η] [Semifinite ρ.fst] :
     η.AESFinite ρ.fst :=
   Kernel.AESFinite.of_ae_isProbabilityMeasure (IsCondKernel.ae_isProbabilityMeasure ρ η)
 

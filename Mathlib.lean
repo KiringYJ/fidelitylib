@@ -5851,6 +5851,7 @@ public import Mathlib.MeasureTheory.Measure.Regular
 public import Mathlib.MeasureTheory.Measure.RegularityCompacts
 public import Mathlib.MeasureTheory.Measure.ResolventTransform
 public import Mathlib.MeasureTheory.Measure.Restrict
+public import Mathlib.MeasureTheory.Measure.Semifinite
 public import Mathlib.MeasureTheory.Measure.SeparableMeasure
 public import Mathlib.MeasureTheory.Measure.Stieltjes
 public import Mathlib.MeasureTheory.Measure.Sub
@@ -6645,6 +6646,7 @@ public import Mathlib.Probability.Kernel.Disintegration.InfiniteStrip
 public import Mathlib.Probability.Kernel.Disintegration.Integral
 public import Mathlib.Probability.Kernel.Disintegration.MeasurableStieltjes
 public import Mathlib.Probability.Kernel.Disintegration.SFinite
+public import Mathlib.Probability.Kernel.Disintegration.Semifinite
 public import Mathlib.Probability.Kernel.Disintegration.StandardBorel
 public import Mathlib.Probability.Kernel.Disintegration.Tilt
 public import Mathlib.Probability.Kernel.Disintegration.Unique

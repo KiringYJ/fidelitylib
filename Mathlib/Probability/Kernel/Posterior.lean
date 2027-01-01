@@ -41,7 +41,7 @@ kernel and every prior in a countably generated space.
 
 * `mem_posterior_iff_of_isMarkovKernel`: a Markov kernel `η` represents `κ†μ` if and only if
   `(κ ∘ₘ μ) ⊗ₘ η = (μ ⊗ₘ κ).map Prod.swap`.
-* `mem_posterior_iff`: if `κ ∘ₘ μ` is σ-finite, a kernel `η` for which `(κ ∘ₘ μ) ⊗ₘ η` exists
+* `mem_posterior_iff`: if `κ ∘ₘ μ` is semifinite, a kernel `η` for which `(κ ∘ₘ μ) ⊗ₘ η` exists
   represents `κ†μ` if and only if `(κ ∘ₘ μ) ⊗ₘ η = (μ ⊗ₘ κ).map Prod.swap`.
 * `posterior_comp_self`: `η ∘ₘ κ ∘ₘ μ = μ` for a Markov kernel `κ` and every representative `η` of
   `κ†μ`.
@@ -100,7 +100,7 @@ the conditional kernel of the joint law with swapped coordinates
 It exists when this joint law has a unique conditional kernel, in particular when `Ω` is a
 nonempty standard Borel space and `κ ∘ₘ μ` is σ-finite
 (`ProbabilityTheory.sigmaFinite_fst_map_swap_compProd`). A kernel for which
-`(κ ∘ₘ μ) ⊗ₘ η` exists represents it if and only if it has this property, when `κ ∘ₘ μ` is σ-finite
+`(κ ∘ₘ μ) ⊗ₘ η` exists represents it iff it has this property, when `κ ∘ₘ μ` is semifinite
 (`mem_posterior_iff`), and a Markov representative exists
 (`exists_isMarkovKernel_mem_posterior`). -/
 noncomputable
@@ -672,34 +672,37 @@ end RadonNikodym
 
 end AbsolutelyContinuous
 
-section SigmaFinite
+section Semifinite
 
 variable [μ.HasCompProd κ]
   [((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).HasUniqueCondKernel]
-  [SigmaFinite (κ ∘ₘ μ)] {η : Kernel 𝓧 Ω}
+  [Semifinite (κ ∘ₘ μ)] {η : Kernel 𝓧 Ω}
 
-/-- A kernel with the main property of the posterior represents it, if `κ ∘ₘ μ` is σ-finite. -/
+/-- A kernel with the main property of the posterior represents it, if `κ ∘ₘ μ` is semifinite. -/
 lemma mem_posterior_of_compProd_eq [(κ ∘ₘ μ).HasCompProd η]
     (h : (κ ∘ₘ μ) ⊗ₘ η = (μ ⊗ₘ κ).map Prod.swap) :
     η ∈ κ†μ := by
   have : ((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).IsCondKernel η :=
     .of_compProd_eq (fst_map_swap_compProd κ μ) h
+  have : Semifinite ((μ ⊗ₘ κ).map Prod.swap measurable_swap.aemeasurable).fst := by
+    rw [fst_map_swap_compProd κ μ]
+    infer_instance
   exact mem_posterior_iff_mem_condKernel.2 Measure.IsCondKernel.mem_condKernel
 
 /-- A kernel for which `(κ ∘ₘ μ) ⊗ₘ η` exists represents the posterior if and only if it has its
-main property, if `κ ∘ₘ μ` is σ-finite. -/
+main property, if `κ ∘ₘ μ` is semifinite. -/
 lemma mem_posterior_iff [(κ ∘ₘ μ).HasCompProd η] :
     η ∈ κ†μ ↔ (κ ∘ₘ μ) ⊗ₘ η = (μ ⊗ₘ κ).map Prod.swap :=
   ⟨compProd_posterior_eq_map_swap, mem_posterior_of_compProd_eq⟩
 
 /-- A kernel `η` with `(κ ∘ₘ μ) ⊗ₘ η = Kernel.swap Ω 𝓧 ∘ₘ μ ⊗ₘ κ` represents the posterior, if
-`κ ∘ₘ μ` is σ-finite. -/
+`κ ∘ₘ μ` is semifinite. -/
 lemma mem_posterior_of_compProd_eq_swap_comp [(κ ∘ₘ μ).HasCompProd η]
     (h : ((κ ∘ₘ μ) ⊗ₘ η) = Kernel.swap Ω 𝓧 ∘ₘ μ ⊗ₘ κ) :
     η ∈ κ†μ :=
   mem_posterior_of_compProd_eq <| by rw [h, Measure.swap_comp]
 
-end SigmaFinite
+end Semifinite
 
 /-- **Bayes' theorem** for a countable parameter space: for every representative `η` of
 `κ†μ` and `κ ∘ₘ μ`-almost every `x`, `η x` is `μ` weighted by the densities of the measures `κ ω`
