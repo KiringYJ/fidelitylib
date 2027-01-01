@@ -6614,6 +6614,7 @@ public import Mathlib.Probability.Independence.Process.HasIndepIncrements.IsGaus
 public import Mathlib.Probability.Independence.ZeroOne
 public import Mathlib.Probability.Kernel.AEClass
 public import Mathlib.Probability.Kernel.Basic
+public import Mathlib.Probability.Kernel.BinaryCondExp
 public import Mathlib.Probability.Kernel.Category.SFinKer
 public import Mathlib.Probability.Kernel.Category.Stoch
 public import Mathlib.Probability.Kernel.CompProdEqIff
@@ -6640,6 +6641,7 @@ public import Mathlib.Probability.Kernel.Defs
 public import Mathlib.Probability.Kernel.DensityExistence
 public import Mathlib.Probability.Kernel.Deterministic
 public import Mathlib.Probability.Kernel.Disintegration.Basic
+public import Mathlib.Probability.Kernel.Disintegration.Binary
 public import Mathlib.Probability.Kernel.Disintegration.CDFToKernel
 public import Mathlib.Probability.Kernel.Disintegration.CondCDF
 public import Mathlib.Probability.Kernel.Disintegration.Density
@@ -6647,12 +6649,14 @@ public import Mathlib.Probability.Kernel.Disintegration.FiniteReference
 public import Mathlib.Probability.Kernel.Disintegration.InfiniteStrip
 public import Mathlib.Probability.Kernel.Disintegration.Integral
 public import Mathlib.Probability.Kernel.Disintegration.MeasurableStieltjes
+public import Mathlib.Probability.Kernel.Disintegration.ProbabilityFactor
 public import Mathlib.Probability.Kernel.Disintegration.SFinite
 public import Mathlib.Probability.Kernel.Disintegration.Semifinite
 public import Mathlib.Probability.Kernel.Disintegration.StandardBorel
 public import Mathlib.Probability.Kernel.Disintegration.Tilt
 public import Mathlib.Probability.Kernel.Disintegration.Unique
 public import Mathlib.Probability.Kernel.Disintegration.Versions
+public import Mathlib.Probability.Kernel.Disintegration.ZeroOneFactor
 public import Mathlib.Probability.Kernel.FiberwiseAE
 public import Mathlib.Probability.Kernel.Integral
 public import Mathlib.Probability.Kernel.Invariance

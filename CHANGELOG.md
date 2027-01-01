@@ -16,6 +16,11 @@ When tagging a release, move its notes under the Fidelity tag and release date a
 
 ### Fidelity changes
 
+- **Binary conditioning.** `exists_condKernel_binary_iff` and
+  `hasUniqueCondKernel_binary_iff` classify Markov disintegrations for conditioning
+  on one event, including infinite cells and arbitrary target σ-algebras.
+  See [#106](https://github.com/KiringYJ/fidelitylib/issues/106).
+
 - **Kernel densities.** For s-finite kernels, `Kernel.exists_isDensity_iff` tests
   domination and preservation of zero-infinity sets under countable determination.
   `Kernel.rnDerivClass` identifies weights giving the same measures.
